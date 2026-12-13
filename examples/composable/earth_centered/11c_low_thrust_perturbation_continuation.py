@@ -5,7 +5,6 @@ Run: python examples/composable/earth_centered/11c_low_thrust_perturbation_conti
 
 from __future__ import annotations
 
-from dataclasses import replace
 from time import perf_counter
 
 import numpy as np
@@ -48,64 +47,54 @@ speed = np.sqrt(MU / TARGET_RADIUS_M)
 target = state(
     [TARGET_RADIUS_M, 0, 0], [0, speed * np.cos(inclination), speed * np.sin(inclination)]
 )
-transfer = Phase(
-    name="electric_raise_and_plane_change",
-    mode="low_thrust",
-    spacecraft=spacecraft,
-    dynamics=Dynamics(mu_m3ps2=MU),
-    initial_state=initial,
-    final_state=target,
-    tof_bounds_s=(32 * 3600.0, 32.2 * 3600.0),
-    initial_guess=guesses.low_thrust_qlaw(throttle=0.85, plane_tol_deg=0.05),
-    constraints=[
-        constraints.state(initial, where="Front"),
-        constraints.min_radius(6_900_000),
-        constraints.semi_major_axis(TARGET_RADIUS_M, where="Back"),
-        constraints.eccentricity(0.0, where="Back"),
-        constraints.inclination_deg(TARGET_INCLINATION_DEG, where="Back"),
-    ],
-)
-mission = Mission(
-    name="Low-thrust perturbation continuation",
-    initial_epoch=INITIAL_EPOCH,
-    phases=[transfer],
-    objectives=[objectives.minimize_propellant()],
-    mesh_nsegs_transfer=160,
-    solver_options=SolverOptions(
-        print_level=0,
-        max_ls_iters=5,
-        transcription_mode="LGL5",
-        enable_adaptive_mesh=False,
-        asset_threads=(1, 1),
-    ),
-)
 
+mission_name = "Low-thrust perturbation continuation"
 stages = [
     ("two_body", Perturbations()),
     ("j2", Perturbations(j2=True)),
     ("earth_8x8", Perturbations(spherical_harmonics=gravity)),
     ("earth_8x8_sun_moon", Perturbations(spherical_harmonics=gravity, sun=True, moon=True)),
 ]
-previous_solution = None
+# Q-law initializes the first stage. Each subsequent stage starts with the
+# previous solution's mass, time and control history.
+initial_guess = guesses.low_thrust_qlaw(throttle=0.85, plane_tol_deg=0.05)
 solutions = []
 for label, perturbations in stages:
-    # Q-law initializes only the first solve. Later stages reuse solved mass,
-    # time, and every control sample, not just the plotting [R,V,t] trajectory.
-    initial_guess = (
-        transfer.initial_guess
-        if previous_solution is None
-        else previous_solution.trajectory_guess()
-    )
-    phase = replace(
-        transfer,
+    transfer = Phase(
+        name="electric_raise_and_plane_change",
+        mode="low_thrust",
+        spacecraft=spacecraft,
         dynamics=Dynamics(
             mu_m3ps2=MU,
             perturbations=perturbations,
             third_body_table_step_s=600.0,
         ),
+        initial_state=initial,
+        final_state=target,
+        tof_bounds_s=(32 * 3600.0, 32.2 * 3600.0),
         initial_guess=initial_guess,
+        constraints=[
+            constraints.state(initial, where="Front"),
+            constraints.min_radius(6_900_000),
+            constraints.semi_major_axis(TARGET_RADIUS_M, where="Back"),
+            constraints.eccentricity(0.0, where="Back"),
+            constraints.inclination_deg(TARGET_INCLINATION_DEG, where="Back"),
+        ],
     )
-    stage_mission = replace(mission, name=f"{mission.name}: {label}", phases=[phase])
+    stage_mission = Mission(
+        name=f"{mission_name}: {label}",
+        initial_epoch=INITIAL_EPOCH,
+        phases=[transfer],
+        objectives=[objectives.minimize_propellant()],
+        mesh_nsegs_transfer=160,
+        solver_options=SolverOptions(
+            print_level=0,
+            max_ls_iters=5,
+            transcription_mode="LGL5",
+            enable_adaptive_mesh=False,
+            asset_threads=(1, 1),
+        ),
+    )
     started = perf_counter()
     solution = stage_mission.solve()
     if not solution.ok or solution.result is None:
@@ -116,7 +105,7 @@ for label, perturbations in stages:
     for row in solution.result.info["constraint_report"]:
         print(row)
     solutions.append(solution)
-    previous_solution = solution
+    initial_guess = solution.trajectory_guess()
 
 # These are four solves of the same transfer, not four successive flight arcs.
 # A successful feasibility recovery satisfies constraints; fuel optimality
@@ -145,11 +134,11 @@ for coloring in ("throttle", "firing"):
         color_by=coloring,
         firing_threshold=0.001,
         reference_trajectories=references,
-        title=mission.name,
+        title=mission_name,
     )
     print("Wrote:", output)
 solution.viz().save_diagnostics_html(
-    "diagnostics_low_thrust_perturbation_continuation.html", title=mission.name
+    "diagnostics_low_thrust_perturbation_continuation.html", title=mission_name
 )
 solution.viz().save_propulsion_html("propulsion_low_thrust_continuation.html")
 solution.save_propulsion_csv("propulsion_low_thrust_continuation.csv")

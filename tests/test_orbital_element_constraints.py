@@ -47,6 +47,9 @@ def test_circular_and_equatorial_constraints_have_independent_jacobians():
         assert len(captured.functions) == 3
         assert captured.boundaries == [2, 5]
         assert captured.inequalities[0].compute(vector)[0] < 0
+        # The sense constraint must retain a gradient even exactly in the plane.
+        derivative = captured.inequalities[0].jacobian(vector)[0, 4]
+        assert derivative * vector[4] < 0
         vector[4] *= -1
         assert captured.inequalities[0].compute(vector)[0] > 0
 

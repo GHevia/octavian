@@ -3,8 +3,6 @@
 Run: python examples/composable/earth_centered/11d_circular_equatorial_target.py
 """
 
-from dataclasses import replace
-
 import numpy as np
 
 from octavian import (
@@ -42,38 +40,49 @@ speed = np.sqrt(MU / TARGET_RADIUS_M)
 target = state(
     [TARGET_RADIUS_M, 0, 0], [0, speed * np.cos(inclination), speed * np.sin(inclination)]
 )
-transfer = Phase(
-    name="electric_raise_and_plane_change",
-    mode="low_thrust",
-    spacecraft=spacecraft,
-    dynamics=Dynamics(mu_m3ps2=MU),
-    initial_state=initial,
-    final_state=target,
-    tof_bounds_s=(24 * 3600.0, 24.2 * 3600.0),
+
+
+def build_mission(initial_guess, arrival_constraints):
+    """Keep the vehicle, path limits and transfer time identical in both solves."""
+    transfer = Phase(
+        name="electric_raise_and_plane_change",
+        mode="low_thrust",
+        spacecraft=spacecraft,
+        dynamics=Dynamics(mu_m3ps2=MU),
+        initial_state=initial,
+        final_state=target,
+        tof_bounds_s=(24 * 3600.0, 24.2 * 3600.0),
+        initial_guess=initial_guess,
+        constraints=[
+            constraints.state(initial, where="Front"),
+            constraints.min_radius(6_900_000),
+            constraints.semi_major_axis(TARGET_RADIUS_M, where="Back"),
+            *arrival_constraints,
+        ],
+    )
+    return Mission(
+        name="Circular equatorial low-thrust targeting",
+        initial_epoch=INITIAL_EPOCH,
+        phases=[transfer],
+        objectives=[objectives.minimize_propellant()],
+        mesh_nsegs_transfer=120,
+        solver_options=SolverOptions(
+            print_level=0,
+            max_ls_iters=5,
+            transcription_mode="LGL5",
+            enable_adaptive_mesh=False,
+            asset_threads=(1, 1),
+        ),
+    )
+
+
+mission = build_mission(
     initial_guess=guesses.low_thrust_qlaw(throttle=0.85, plane_tol_deg=0.05),
-    constraints=[
-        constraints.state(initial, where="Front"),
-        constraints.min_radius(6_900_000),
-        constraints.semi_major_axis(TARGET_RADIUS_M, where="Back"),
+    arrival_constraints=[
         constraints.eccentricity(0.0, where="Back"),
         constraints.inclination_deg(TARGET_INCLINATION_DEG, where="Back"),
     ],
 )
-mission = Mission(
-    name="Circular equatorial low-thrust targeting",
-    initial_epoch=INITIAL_EPOCH,
-    phases=[transfer],
-    objectives=[objectives.minimize_propellant()],
-    mesh_nsegs_transfer=120,
-    solver_options=SolverOptions(
-        print_level=0,
-        max_ls_iters=5,
-        transcription_mode="LGL5",
-        enable_adaptive_mesh=False,
-        asset_threads=(1, 1),
-    ),
-)
-
 solution = mission.solve()
 if not solution.ok:
     raise RuntimeError("Automatic circular/equatorial targeting failed.")
@@ -82,19 +91,16 @@ print(solution.summary())
 # Equivalent terminal geometry written explicitly. Zero FPA alone only fixes
 # an apsis; circular speed is also needed. z=vz=0 selects the equatorial plane;
 # the automatic inclination constraint additionally selects prograde sense.
-explicit = replace(
-    transfer,
+explicit_mission = build_mission(
     initial_guess=solution.trajectory_guess(),
-    constraints=[
-        constraints.state(initial, where="Front"),
-        constraints.semi_major_axis(TARGET_RADIUS_M, where="Back"),
+    arrival_constraints=[
         constraints.flight_path_angle_deg(0.0, where="Back"),
-        constraints.velocity_magnitude(np.sqrt(MU / TARGET_RADIUS_M), where="Back"),
+        constraints.velocity_magnitude(speed, where="Back"),
         constraints.state_component("z", 0.0, where="Back"),
         constraints.state_component("vz", 0.0, where="Back"),
     ],
 )
-solution = replace(mission, phases=[explicit]).solve()
+solution = explicit_mission.solve()
 if not solution.ok:
     raise RuntimeError("Explicit circular/equatorial targeting failed.")
 print(solution.summary())
