@@ -41,64 +41,76 @@ target = state(
     [TARGET_RADIUS_M, 0, 0], [0, speed * np.cos(inclination), speed * np.sin(inclination)]
 )
 
+dynamics = Dynamics(mu_m3ps2=MU)
+tof_bounds_s = (24 * 3600.0, 24.2 * 3600.0)
+solver_options = SolverOptions(
+    print_level=0,
+    max_ls_iters=5,
+    transcription_mode="LGL5",
+    enable_adaptive_mesh=False,
+    asset_threads=(1, 1),
+)
 
-def build_mission(initial_guess, arrival_constraints):
-    """Keep the vehicle, path limits and transfer time identical in both solves."""
-    transfer = Phase(
-        name="electric_raise_and_plane_change",
-        mode="low_thrust",
-        spacecraft=spacecraft,
-        dynamics=Dynamics(mu_m3ps2=MU),
-        initial_state=initial,
-        final_state=target,
-        tof_bounds_s=(24 * 3600.0, 24.2 * 3600.0),
-        initial_guess=initial_guess,
-        constraints=[
-            constraints.state(initial, where="Front"),
-            constraints.min_radius(6_900_000),
-            constraints.semi_major_axis(TARGET_RADIUS_M, where="Back"),
-            *arrival_constraints,
-        ],
-    )
-    return Mission(
-        name="Circular equatorial low-thrust targeting",
-        initial_epoch=INITIAL_EPOCH,
-        phases=[transfer],
-        objectives=[objectives.minimize_propellant()],
-        mesh_nsegs_transfer=120,
-        solver_options=SolverOptions(
-            print_level=0,
-            max_ls_iters=5,
-            transcription_mode="LGL5",
-            enable_adaptive_mesh=False,
-            asset_threads=(1, 1),
-        ),
-    )
-
-
-mission = build_mission(
+# Target a circular, prograde equatorial orbit using orbital elements.
+transfer = Phase(
+    name="electric_raise_and_plane_change",
+    mode="low_thrust",
+    spacecraft=spacecraft,
+    dynamics=dynamics,
+    initial_state=initial,
+    final_state=target,
+    tof_bounds_s=tof_bounds_s,
     initial_guess=guesses.low_thrust_qlaw(throttle=0.85, plane_tol_deg=0.05),
-    arrival_constraints=[
+    constraints=[
+        constraints.state(initial, where="Front"),
+        constraints.min_radius(6_900_000),
+        constraints.semi_major_axis(TARGET_RADIUS_M, where="Back"),
         constraints.eccentricity(0.0, where="Back"),
         constraints.inclination_deg(TARGET_INCLINATION_DEG, where="Back"),
     ],
+)
+mission = Mission(
+    name="Circular equatorial low-thrust targeting",
+    initial_epoch=INITIAL_EPOCH,
+    phases=[transfer],
+    objectives=[objectives.minimize_propellant()],
+    mesh_nsegs_transfer=120,
+    solver_options=solver_options,
 )
 solution = mission.solve()
 if not solution.ok:
     raise RuntimeError("Automatic circular/equatorial targeting failed.")
 print(solution.summary())
 
-# Equivalent terminal geometry written explicitly. Zero FPA alone only fixes
-# an apsis; circular speed is also needed. z=vz=0 selects the equatorial plane;
-# the automatic inclination constraint additionally selects prograde sense.
-explicit_mission = build_mission(
+# Solve the same transfer with explicit arrival constraints. Zero flight-path
+# angle and circular speed give a circular orbit. z = vz = 0 sets the plane.
+# The inclination target above also selects prograde motion.
+explicit_transfer = Phase(
+    name="electric_raise_and_plane_change",
+    mode="low_thrust",
+    spacecraft=spacecraft,
+    dynamics=dynamics,
+    initial_state=initial,
+    final_state=target,
+    tof_bounds_s=tof_bounds_s,
     initial_guess=solution.trajectory_guess(),
-    arrival_constraints=[
+    constraints=[
+        constraints.state(initial, where="Front"),
+        constraints.min_radius(6_900_000),
+        constraints.semi_major_axis(TARGET_RADIUS_M, where="Back"),
         constraints.flight_path_angle_deg(0.0, where="Back"),
         constraints.velocity_magnitude(speed, where="Back"),
         constraints.state_component("z", 0.0, where="Back"),
         constraints.state_component("vz", 0.0, where="Back"),
     ],
+)
+explicit_mission = Mission(
+    name="Explicit circular equatorial targeting",
+    initial_epoch=INITIAL_EPOCH,
+    phases=[explicit_transfer],
+    objectives=[objectives.minimize_propellant()],
+    mesh_nsegs_transfer=120,
+    solver_options=solver_options,
 )
 solution = explicit_mission.solve()
 if not solution.ok:
