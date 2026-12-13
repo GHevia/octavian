@@ -539,19 +539,21 @@ class InclinationDeg(OrbitalElementConstraint):
         return {"inc_deg": float(self.inc_deg), "tol_deg": self.tol_deg}
 
     def apply(self, phase: Any, context: ConstraintApplicationContext) -> None:
-        """Apply inclination using the angular-momentum direction cosine."""
+        """Constrain the orbital plane and select the direction of motion."""
         _validate_inertial_orbital_context(context)
         vf = context.vector_functions
         arguments = vf.Arguments(6)
         position, velocity = arguments.tolist([(0, 3), (3, 3)])
         angular_momentum = position.cross(velocity)
-        inclination_cosine = angular_momentum.normalized()[2]
         if self.inc_deg in (0, 180):
             StateComponent("z", 0.0, where=self.where).apply(phase, context)
             StateComponent("vz", 0.0, where=self.where).apply(phase, context)
+            # Only the sign of h_z matters. Normalizing by |h| gives a zero
+            # gradient at either pole, making derivative-based scaling ill-conditioned.
             sense = 1.0 if self.inc_deg == 0 else -1.0
-            phase.addInequalCon(self.where, vf.stack([-sense * inclination_cosine]), range(6))
+            phase.addInequalCon(self.where, vf.stack([-sense * angular_momentum[2]]), range(6))
             return
+        inclination_cosine = angular_momentum.normalized()[2]
         target_cosine = float(np.cos(np.deg2rad(self.inc_deg)))
         if self.tol_deg is None:
             phase.addEqualCon(
