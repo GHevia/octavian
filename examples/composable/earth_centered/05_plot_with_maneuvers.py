@@ -8,12 +8,11 @@ Run:
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import numpy as np
 
 from octavian import (
     Dynamics,
+    Maneuver,
     Mission,
     Phase,
     Spacecraft,
@@ -120,7 +119,14 @@ out2 = "traj_plot_maneuvers_snapped.html"
 snapped = []
 for maneuver in sol.result.maneuvers:
     index = int(np.argmin(np.abs(traj[:, 6] - maneuver.t_s)))
-    snapped.append(replace(maneuver, r_m=traj[index, :3].copy()))
+    snapped.append(
+        Maneuver(
+            r_m=traj[index, :3].copy(),
+            t_s=maneuver.t_s,
+            dv_mps=maneuver.dv_mps,
+            name=maneuver.name,
+        )
+    )
 save_trajectory_html(
     traj,
     out2,

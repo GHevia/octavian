@@ -205,7 +205,7 @@ Important choices:
 | Code | Purpose |
 | --- | --- |
 | `constraints.min_radius(r_min_m, where="Path")` | Keeps the path above the configured altitude floor. |
-| `replace(maneuver, r_m=traj[index, :3])` | Moves maneuver markers to the nearest plotted trajectory sample for cleaner visuals. |
+| `Maneuver(r_m=traj[index, :3].copy(), ...)` | Moves maneuver markers to the nearest plotted trajectory sample for cleaner visuals. |
 | `save_trajectory_html(..., maneuvers=...)` | Writes an inspectable plot with burn markers. |
 
 Expected output:
