@@ -93,16 +93,10 @@ if not solution.ok or solution.result is None:
 
 print(solution.result.summary())
 seed_info = solution.result.info["phase_guess_info"][0]
-powered = solution.result.info["powered_phases"][0]
 print(
     "Spiral seed: "
     f"tof={seed_info['seed_tof_s'] / 3_600.0:.3f} h, "
     f"final radius={seed_info['seed_final_radius_m'] / 1_000.0:.3f} km"
-)
-print(
-    "Propulsion: "
-    f"propellant={powered['propellant_used_kg']:.3f} kg, "
-    f"equivalent dv={powered['equivalent_dv_mps']:.3f} m/s"
 )
 for row in solution.result.info["constraint_report"]:
     print(

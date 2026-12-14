@@ -336,9 +336,23 @@ adaptive refinement was disabled. `SolverOptions` exposes `max_iterations`,
 `feasibility_tolerance`, and `optimality_tolerance` in addition to line-search
 settings. Backend-scaled tolerances are not physical propagation tolerances.
 
-Low-thrust summaries omit the impulsive `total dv` line. Continuous-thrust
-delta-v remains available as `equivalent_dv_mps` in each
-`result.info["powered_phases"]` entry, alongside propellant consumption.
+Read the propulsion lines in `solution.summary()` by propulsion type.
+For example, a maneuver followed by a low-thrust spiral might report
+
+```text
+  impulsive dv: 125.300000 m/s
+  low-thrust equivalent dv: 487.210000 m/s
+  low-thrust propellant used: 0.630000 kg
+```
+
+The impulsive value sums discrete maneuver magnitudes. A purely impulsive
+mission keeps the `total dv` label. A powered flight without impulses omits
+the impulsive line. Low-thrust and chemical phases each have their own
+totals for equivalent delta-v and propellant. Each phase contributes
+`Isp * g0 * ln(initial_mass / final_mass)` to its type's equivalent delta-v.
+Inspect `result.info["powered_phases"]` for per-phase `equivalent_dv_mps`
+and `propellant_used_kg`. The method `result.total_dv_mps()` always counts
+discrete maneuvers only.
 
 Use `solution.validate_dynamics(max_step_s=10)` to reintegrate each solved
 phase's compiled ODE under its control interpolant with independent RK4. The

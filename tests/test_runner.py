@@ -175,3 +175,30 @@ def test_retry_policy_limits_attempt_count(monkeypatch: pytest.MonkeyPatch) -> N
     assert solution.ok is False
     assert calls == 2
     assert len(solution.attempts) == 2
+
+
+def test_summary_separates_impulses_from_powered_phase_totals():
+    from octavian import Maneuver
+
+    result = _result()
+    result.maneuvers = [
+        Maneuver(r_m=[7e6, 0, 0], t_s=0, dv_mps=[3, 4, 0]),
+        Maneuver(r_m=[0, 7e6, 0], t_s=100, dv_mps=[0, -2, 0]),
+    ]
+    assert "total dv: 7.000000 m/s" in result.summary()
+
+    result.info["powered_phases"] = [
+        {"kind": "low_thrust", "equivalent_dv_mps": 50, "propellant_used_kg": 0.3},
+        {"kind": "chemical_burn", "equivalent_dv_mps": 12, "propellant_used_kg": 0.4},
+        {"kind": "low_thrust", "equivalent_dv_mps": 25, "propellant_used_kg": 0.2},
+    ]
+    summary = result.summary()
+    assert "total dv:" not in summary
+    assert "impulsive dv: 7.000000 m/s" in summary
+    assert "low-thrust equivalent dv: 75.000000 m/s" in summary
+    assert "low-thrust propellant used: 0.500000 kg" in summary
+    assert "chemical equivalent dv: 12.000000 m/s" in summary
+    assert "chemical propellant used: 0.400000 kg" in summary
+
+    result.maneuvers.clear()
+    assert "impulsive dv:" not in result.summary()
