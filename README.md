@@ -28,7 +28,7 @@ This package includes:
   markers, RIC state/range/solar phase, and inertial state/elements.
 - STK ``.e``, CCSDS OEM, SPICE BSP/SPK, and CSV trajectory exports with
   explicit epoch, frame, center, and object metadata.
-- [Mean J2 propagation](docs/tutorials/propagation.md#mean-elements-and-short-period-reconstruction) with classical inputs and conversions to and from osculating Cartesian states.
+- [Mean J2 propagation](https://ghevia.github.io/octavian/tutorials/propagation/#mean-elements-and-short-period-reconstruction) with classical inputs and conversions to and from osculating Cartesian states.
 - A consolidated `octavian.propagate` namespace for two-body, CWH, exact RIC,
   coupled relative, relative-element, and CR3BP analysis histories.
 - Dimensional and canonical Earth–Moon/general CR3BP propagation, composable
