@@ -23,14 +23,17 @@ from octavian import (
 from octavian.astro import cartesian_to_classic
 from octavian.viz.plotly import save_trajectory_html
 
-initial_mean = MeanElements(
-    p_m=7_000_000.0,
-    f=0.0,
-    g=0.0,
-    h=np.tan(np.deg2rad(40.0 / 2)),
-    k=0.0,
-    mean_longitude_rad=0.0,
+# The mean orbit is circular. Its phase is measured from the ascending node.
+initial_mean = MeanElements.from_classical(
+    a_m=7_000_000.0,
+    e=0.0,
+    inclination_deg=40.0,
+    raan_deg=0.0,
+    argp_deg=0.0,
+    mean_anomaly_deg=0.0,
 )
+
+# Start the numerical model at the same physical position and velocity.
 initial = mean_to_osculating(initial_mean, central_body=EARTH)
 recovered_mean = osculating_to_mean(initial, central_body=EARTH)
 times_s = np.linspace(0, 2 * 86400.0, 289)
@@ -63,7 +66,9 @@ figure.add_trace(
 figure.add_trace(
     go.Scatter(x=hours, y=[row["e"] for row in elements], name="Osculating e"), row=2, col=1
 )
-figure.add_trace(go.Scatter(x=hours, y=np.zeros_like(hours), name="Mean e"), row=2, col=1)
+figure.add_trace(
+    go.Scatter(x=hours, y=np.full_like(hours, initial_mean.e), name="Mean e"), row=2, col=1
+)
 figure.add_trace(
     go.Scatter(x=hours, y=position_error_m / 1e3, name="Model difference [km]"), row=3, col=1
 )
@@ -85,7 +90,10 @@ np.savez(
     reconstructed=reconstructed,
     numerical=numerical,
 )
-print(f"Initial osculating e: {elements[0]['e']:.6g}; mean e: 0")
+print(f"Mean inclination: {recovered_mean.inclination_deg:.3f} deg")
+print(f"Mean eccentricity: {initial_mean.e:g}")
+print(f"Initial osculating eccentricity: {elements[0]['e']:.6g}")
+print(f"Fourier samples per orbit: {mean_history.samples}")
 print(f"Maximum position difference over two days: {np.max(position_error_m):.1f} m")
 print(
     "First-order truncation accumulates phase error; check numerical propagation for mission accuracy."

@@ -68,55 +68,125 @@ discarding information.
 
 ## Mean Elements And Short-Period Reconstruction
 
-For long unpowered arcs, `propagate.mean_elements` advances secular J2 rates
-without resolving every orbit. `MeanElements` uses modified equinoctial
-coordinates: `[p, f, g, h, k, mean_longitude]`. Here `p` is meters,
-`f=e cos(Ω+ω)`, `g=e sin(Ω+ω)`, `h=tan(i/2)cosΩ`, `k=tan(i/2)sinΩ`,
-and longitude is `Ω+ω+M` in radians. Circular and equatorial orbits are regular;
-the prograde chart excludes the retrograde-equatorial singularity.
+For a long unpowered arc, use `propagate.mean_elements` to study how J2
+rotates the orbit over time. Use `history.to_osculating()` when you need
+instantaneous positions and velocities for a plot or a numerical comparison.
+You can inspect the mean history without paying for Cartesian reconstruction.
+
+### Start from a mean orbit
+
+This example describes a circular mean orbit inclined 40° to Earth's equator.
+The input is a **semi-major axis** measured from Earth's center in meters.
+All four angles are in degrees. Supply **mean anomaly** at the initial epoch.
 
 ```python
-from octavian import MeanElements, mean_to_osculating, osculating_to_mean, propagate
+import numpy as np
+from octavian import EARTH, MeanElements, mean_to_osculating, osculating_to_mean, propagate
 
-mean_initial = osculating_to_mean(initial, central_body=EARTH)
-history = propagate.mean_elements(mean_initial, times_s, central_body=EARTH)
-mean_rows = history.elements                # (N, 6), longitude stays unwrapped
-cartesian_rows = history.to_osculating()    # (N, 7), [R,V,t] in SI
-final_state = mean_to_osculating(
-    MeanElements(*mean_rows[-1]), central_body=EARTH,
+orbit = MeanElements.from_classical(
+    a_m=7_000_000.0,
+    e=0.0,
+    inclination_deg=40.0,
+    raan_deg=0.0,
+    argp_deg=0.0,
+    mean_anomaly_deg=0.0,
 )
+print(orbit.a_m, orbit.e, orbit.inclination_deg)
+
+times_s = np.linspace(0, 2 * 86400, 289)
+history = propagate.mean_elements(orbit, times_s, central_body=EARTH)
+mean_rows = history.elements              # (289, 6), mean longitude stays unwrapped
+cartesian_rows = history.to_osculating()  # (289, 7), x, y, z, vx, vy, vz, time
 ```
 
-The model keeps mean a/e/i constant and advances node, periapsis, and mean
-anomaly with their first-order secular J2 rates. The paired transform uses a
-Fourier primitive of the periodic Gauss rates, with corrections defined to
-have zero average over unperturbed mean longitude. It includes the periodic
-mean-motion contribution to longitude. This defines Octavian's mean-element
-convention; it is **not** a Brouwer-Lyddane, DSST, or SGP4/TLE conversion.
-Use the same body, J2 setting, and `samples` in both transform directions.
-The secular rates follow the standard [J2 perturbation equations](https://ocw.mit.edu/courses/12-540-principles-of-the-global-positioning-system-spring-2012/2e7e22888dd18714ed32cbd3a592c520_MIT12_540S12_lec5.pdf).
+For circular orbits, set the argument of periapsis (`argp_deg`) to zero and
+include its angular offset in the mean anomaly. For equatorial orbits, set
+the right ascension of the ascending node (`raan_deg`) to zero and include
+its offset in the argument of periapsis. When both apply, put the full
+mean longitude in `mean_anomaly_deg`.
 
-`samples=128` sets the Fourier grid per orbit, independently of output times.
-Increase it and check convergence for eccentric orbits. `j2=False` gives
-Keplerian mean-element motion and removes the short-period corrections.
-Transforms cannot infer revolution counts from a Cartesian state; propagation
-retains subsequent revolutions. Times are strictly monotonic elapsed seconds
-relative to the initial elements; backward propagation is supported.
+Output times are strictly increasing or decreasing seconds from the input
+epoch. Use negative times for earlier states. The model keeps mean semi-major
+axis, eccentricity and inclination fixed. The node, periapsis and mean anomaly
+advance at their [first-order secular J2 rates](https://ocw.mit.edu/courses/12-540-principles-of-the-global-positioning-system-spring-2012/2e7e22888dd18714ed32cbd3a592c520_MIT12_540S12_lec5.pdf).
 
-This is a first-order **unpowered, J2-only** analysis model. Neglected second-order
-terms accumulate phase error over long spans. Validate accuracy with
-`propagate.inertial` for the intended orbit and duration. Sun/Moon gravity,
-higher harmonics, drag, SRP, and thrust are not included. The low-thrust Q-law
-option `averaged=True` averages its thrust steering rates; it does not select
-this mean-J2 model or change the optimization dynamics.
+### Start from position and velocity
 
-A mean circular orbit generally has nonzero *osculating* eccentricity. Existing
-mission element constraints target osculating elements. Transforming one mean
-target into a Cartesian endpoint fixes that orbital phase; it does not impose
-a phase-free mean-element constraint. See
-[example 11e](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/11e_mean_element_propagation.py)
-for a circular mean orbit, paired conversion, and an independent numerical J2
-comparison with time-history plots.
+Use a Cartesian `BoundaryState` in the central body's equatorial inertial
+frame, with position in meters and velocity in meters per second. Here we
+generate one from the same orbit so the two starting points can be compared.
+
+```python
+initial = mean_to_osculating(orbit, central_body=EARTH)
+recovered = osculating_to_mean(initial, central_body=EARTH)
+print(recovered.a_m, recovered.e, recovered.inclination_deg)
+```
+
+Use the same central body, `j2` setting and sampling policy in both directions.
+Cartesian coordinates cannot encode completed revolutions. The inverse
+returns a longitude near its principal branch. Subsequent propagation
+preserves revolution counts.
+
+The direct `MeanElements` constructor and each row of `history.elements`
+use the following modified equinoctial coordinates.
+
+| Field | Meaning | Units |
+| --- | --- | --- |
+| `p_m` | Semi-latus rectum, a(1 − e²) | m |
+| `f`, `g` | e cos(Ω + ω), e sin(Ω + ω) | dimensionless |
+| `h`, `k` | tan(i/2) cos Ω, tan(i/2) sin Ω | dimensionless |
+| `mean_longitude_rad` | Ω + ω + M, unwrapped | rad |
+
+### Choose and verify the Fourier grid
+
+The output times control **when** you get a state. The Fourier grid controls
+how well the model resolves motion **within one revolution**. Increasing the
+number of output times cannot fix a coarse Fourier grid.
+
+Leave `samples=None` for automatic selection. Octavian starts at 128 samples
+per revolution and doubles the grid to resolve faster motion near periapsis.
+For example, e = 0.9 uses 2,048 samples. If more than 65,536 are needed,
+automatic selection raises an error before allocating the grid. For an
+explicit grid, use an even integer of at least 32. A `RuntimeWarning` means
+the requested grid falls below the periapsis resolution estimate. Octavian
+still uses the value you supplied.
+
+To check sampling accuracy, compare the reconstructed positions on two grids.
+A forward and inverse conversion on a single grid can hide sampling error.
+
+```python
+finer = propagate.mean_elements(orbit, times_s, central_body=EARTH, samples=2 * history.samples)
+difference_m = np.linalg.norm(finer.to_osculating()[:, :3] - cartesian_rows[:, :3], axis=1)
+print(history.samples, difference_m.max())
+```
+
+Compare the maximum difference with your position tolerance. For an eccentric
+orbit, include times near periapsis. With `j2=False` or a zero J2 coefficient,
+motion is Keplerian, no Fourier grid is needed and `history.samples` is zero.
+
+### Interpret the result
+
+Octavian defines short-period corrections to have zero average over
+unperturbed mean longitude. This convention differs from Brouwer–Lyddane,
+DSST and SGP4/TLE elements. See the [implementation notes](../developer-architecture.md#mean-element-analysis)
+for the rate equations and reconstruction.
+
+- Use bound elliptic orbits with positive semi-major axis and 0 ≤ e < 1.
+  The prograde coordinates require 1 + cos(i) ≥ 10⁻⁶, excluding inclinations
+  within about 0.081° of 180°.
+- The first-order model rejects |J2| (R / periapsis radius)² above 0.05.
+  Passing the guard does not guarantee a particular accuracy. Compare against
+  `propagate.inertial` with J2 enabled for the orbit and duration of interest.
+  A finer grid cannot remove accumulated second-order phase error.
+- This unpowered model omits thrust, drag, SRP, third bodies and higher
+  harmonics. Q-law's `averaged=True` controls its thrust steering only.
+- A mean circular orbit generally has nonzero instantaneous eccentricity.
+  Mission element constraints target osculating elements. Converting a mean
+  target to a Cartesian endpoint also fixes the arrival phase.
+
+[Example 11e](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/11e_mean_element_propagation.py)
+compares both models from the same Cartesian state and plots element
+oscillations and accumulated position error over two days.
 
 ## Inertial And Reduced Relative Histories
 

@@ -23,7 +23,8 @@ Short, single-use helpers are inlined; repeated cases use ordinary loops.
 Example 34 retains `solve_family_member` for its substantial continuation solve.
 
 Example 11e demonstrates the [mean-element propagator and transforms](../tutorials/propagation.md#mean-elements-and-short-period-reconstruction).
-It compares a mean circular J2 orbit with Cartesian numerical propagation and
+Start with `MeanElements.from_classical` in meters and degrees. The script
+compares a mean circular J2 orbit with Cartesian numerical propagation and
 plots osculating element oscillations and accumulated model error. It is an
 unpowered analysis example alongside the low-thrust targeting examples.
 
