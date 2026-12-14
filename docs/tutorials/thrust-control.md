@@ -336,6 +336,24 @@ adaptive refinement was disabled. `SolverOptions` exposes `max_iterations`,
 `feasibility_tolerance`, and `optimality_tolerance` in addition to line-search
 settings. Backend-scaled tolerances are not physical propagation tolerances.
 
+Read the propulsion lines in `solution.summary()` by propulsion type.
+For example, a maneuver followed by a low-thrust spiral might report
+
+```text
+  impulsive dv: 125.300000 m/s
+  low-thrust equivalent dv: 487.210000 m/s
+  low-thrust propellant used: 0.630000 kg
+```
+
+The impulsive value sums discrete maneuver magnitudes. A purely impulsive
+mission keeps the `total dv` label. A powered flight without impulses omits
+the impulsive line. Low-thrust and chemical phases each have their own
+totals for equivalent delta-v and propellant. Each phase contributes
+`Isp * g0 * ln(initial_mass / final_mass)` to its type's equivalent delta-v.
+Inspect `result.info["powered_phases"]` for per-phase `equivalent_dv_mps`
+and `propellant_used_kg`. The method `result.total_dv_mps()` always counts
+discrete maneuvers only.
+
 Use `solution.validate_dynamics(max_step_s=10)` to reintegrate each solved
 phase's compiled ODE under its control interpolant with independent RK4. The
 result reports native endpoint state errors. Supply component-wise
@@ -396,7 +414,7 @@ schedule.
 See `examples/composable/earth_centered/11b_low_thrust_plane_change.py` for a
 100 mN, 23 kg small-satellite orbit raise from 7,000 to 7,200 km with a
 two-degree inclination change, reference orbits, and both throttle and firing
-views. Semi-major axis and inclination are equality targets, while arrival
+views. Semi-major axis, circularity, and inclination are equality targets, while arrival
 phase and ascending node remain free. It uses a scheduled 32–32.2 hour arrival window and 120 fixed LGL5 segments for a
 quick tutorial. Select the collocation order explicitly with
 `SolverOptions(transcription_mode="LGL5")`; LGL3 remains the default and LGL7

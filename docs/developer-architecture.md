@@ -181,6 +181,61 @@ of the phase definition.
 - `octavian/viz/matplotlib.py`: static image and desktop trajectory visualization.
 - `octavian/viz/data/`: bundled visualization assets.
 
+## Mean Element Analysis
+
+`octavian.propagate.mean_elements` exposes the secular propagator in
+`octavian/astro/mean_elements.py`. It accepts a mean orbit and elapsed times
+without compiling an ASSET problem. Only the conversions and
+`MeanElementHistory.to_osculating()` evaluate short-period corrections.
+The [propagation tutorial](tutorials/propagation.md#mean-elements-and-short-period-reconstruction)
+defines the fields, units and validity limits.
+
+### From acceleration to rates
+
+`octavian/astro/equinoctial.py` holds the Cartesian conversions, Kepler solve
+and Gauss matrix shared with the Q-law seed generator. Q-law uses **true
+longitude** L. The mean model uses **mean longitude** λ. Both share the five
+shape and orientation elements x = [p, f, g, h, k].
+
+1. Sample λ uniformly over one unperturbed orbit and solve Kepler's equation
+   for L at each point. Project the Cartesian J2 acceleration onto the
+   radial, along-track and orbit-normal axes.
+2. Multiply the Gauss matrix by those components to obtain the five J2
+   rates of x. The normal acceleration also perturbs L directly.
+3. Use the chain rule to map the perturbations of L, f and g into λ.
+   With longitude of periapsis ϖ = atan2(g, f), λ = ϖ + M(e, L − ϖ).
+   Near circularity, λ ≈ L − 2f sin L + 2g cos L. Differentiating this
+   expression avoids division by eccentricity when ϖ is undefined.
+
+### Separate drift from oscillation
+
+For an unperturbed mean motion n, the time derivative of a Fourier mode
+exp(i k λ) multiplies that mode by i k n. Divide the nonzero rate modes by
+i k n to integrate them. The zero mode belongs to secular propagation.
+Leaving the correction's zero coefficient at zero defines the averaging
+convention and prevents double-counting drift.
+
+Integrate x first. Since a = p/(1 − f² − g²) and n = √(μ/a³), a periodic
+change in shape also perturbs mean motion. Differentiating n gives
+
+```text
+δn / n = −3 δp / (2p) − 3 (f δf + g δg) / (1 − f² − g²)
+```
+
+Add δn to the direct J2 longitude rate before integrating λ. Evaluate all
+six series at the input mean longitude. The inverse solves
+`mean = osculating − correction(mean)` by fixed-point iteration.
+
+### Check the numerical implementation
+
+At periapsis the maximum true-to-mean anomaly rate ratio is
+√(1 + e) / (1 − e)^(3/2). The automatic grid uses at least 40 times this
+ratio, limiting the estimated true-anomaly step to 9°. This is a sampling
+heuristic. In `tests/test_mean_elements.py`, compare against a denser grid
+to catch aliasing. Separately compare with Cartesian integration and halve
+J2 to check that the first-order model's residual drops by approximately
+a factor of four. Round trips alone only test that the two maps agree.
+
 ## Solve Flow
 
 The normal mission flow is:

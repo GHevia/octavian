@@ -89,7 +89,7 @@ class RendezvousResult:
         return float(self.traj[-1, -1])
 
     def total_dv_mps(self) -> float:
-        """Return the total maneuver delta-v magnitude.
+        """Sum impulsive maneuver magnitudes, excluding powered-phase equivalent delta-v.
 
         Returns:
             The sum in m/s, or in VU for a canonical CR3BP solve. Returns
@@ -127,7 +127,20 @@ class RendezvousResult:
         if not self.converged and self.info.get("optimizer_converged") is True:
             lines.append("  reported constraint validation: FAILED")
         lines.append(f"  tf: {self.tf_s():.3f} {time_unit}")
-        lines.append(f"  total dv: {self.total_dv_mps():.6f} {velocity_unit}")
+        powered = self.info.get("powered_phases", [])
+        if not powered:
+            lines.append(f"  total dv: {self.total_dv_mps():.6f} {velocity_unit}")
+        elif self.maneuvers:
+            lines.append(f"  impulsive dv: {self.total_dv_mps():.6f} {velocity_unit}")
+
+        # Keep discrete velocity jumps separate from rocket-equation equivalents.
+        for kind, label in (("low_thrust", "low-thrust"), ("chemical_burn", "chemical")):
+            phases = [phase for phase in powered if phase.get("kind") == kind]
+            if phases:
+                equivalent_dv = sum(phase["equivalent_dv_mps"] for phase in phases)
+                propellant = sum(phase["propellant_used_kg"] for phase in phases)
+                lines.append(f"  {label} equivalent dv: {equivalent_dv:.6f} m/s")
+                lines.append(f"  {label} propellant used: {propellant:.6f} kg")
         if np.isfinite(self.last_obj):
             lines.append(f"  last objective: {self.last_obj:.6g}")
         if self.maneuvers:

@@ -17,6 +17,7 @@ user scripts.
 | Three-burn relative topology | composable relative phases | Mission Patterns | `examples/composable/relative/25_relative_three_burn_transfer.py` |
 | Coordinate and representation conversion | `octavian.relative` transforms | Concepts | `examples/composable/relative/18_relative_representations.py` |
 | Analysis-only propagation | `octavian.propagate` | Analysis Propagation | `examples/quick/08_propagation_models.py` |
+| Mean J2 propagation and osculating states | `MeanElements.from_classical`, `propagate.mean_elements` | [Mean elements](tutorials/propagation.md#mean-elements-and-short-period-reconstruction) | `examples/composable/earth_centered/11e_mean_element_propagation.py` |
 | J2 and Sun/Moon gravity | `Perturbations` | Mission Patterns | `examples/composable/earth_centered/10_sun_moon_perturbations.py` |
 | Cannonball drag and SRP | `Cannonball`, `Perturbations` | Cannonball Drag And SRP | `examples/composable/relative/27_cannonball_drag_srp.py` |
 | Solar-phase constraints | `constraints.solar_phase_angle` | Mission Patterns | `examples/composable/relative/20_perturbed_relative_solar.py` |
