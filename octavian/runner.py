@@ -6,10 +6,10 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from .models import RetryPolicy, RunPlan, SolveConfig, Stage
+from .result import RendezvousResult
 from .solution import AttemptLog, Solution
 from .solvers import SolverOptions
 from .solvers.composable import solve_composable_mission
-from .solvers.preconfigured import RendezvousResult
 from .solvers.preconfigured import solve as solve_preconfigured
 from .solvers.rendezvous_adapter import (
     MissionBuildError,

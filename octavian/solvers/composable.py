@@ -63,6 +63,7 @@ from ..relative import (
     cwh_dense_guess,
     select_cwh_rendezvous_seed,
 )
+from ..result import RendezvousResult
 from ..specs import BoundaryState
 from ..time import normalize_time_bounds
 from ..types import Maneuver
@@ -75,7 +76,6 @@ from .compiler import (
     relative_constraint_compiler,
 )
 from .options import SolverOptions
-from .preconfigured import RendezvousResult  # reuse stable result type
 from .relative_environment import (
     build_solar_direction_tables,
 )
