@@ -28,9 +28,7 @@ def requires_composable(mission: Mission) -> bool:
         if phase.variables or phase.constraints or phase.initial_guess is not None:
             return True
         dynamics = phase.dynamics
-        if dynamics is not None and (
-            dynamics.model is not None or dynamics.active_perturbations().is_active()
-        ):
+        if dynamics is not None and (dynamics.model is not None or dynamics.has_perturbations()):
             return True
     return False
 

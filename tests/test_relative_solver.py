@@ -383,6 +383,8 @@ def test_relative_finite_burn_coast_chain_compiles_solves_and_carries_mass() -> 
 
     assert solution.ok
     assert solution.result is not None
+    assert departure_burn.info == coast.info == arrival_burn.info == {}
+    assert len(solution.result.asset_odes) == 3
     assert solution.result.info["state_layouts"] == [
         "coupled_relative_eci_mass_thrust",
         "coupled_relative_eci_mass",

@@ -87,6 +87,7 @@ class PhaseBuild:
     layout: StateLayout = CARTESIAN
     powered_kind: str | None = None
     enable_adaptive_mesh: bool = True
+    ode: Any = None
 
     @property
     def state_dim(self) -> int:
@@ -419,7 +420,7 @@ def ode_for_phase(
         )
         if chief_uses_cannonball_force and chief.initial_mass_kg <= 0.0:
             raise ValueError(
-                f"Chief spacecraft {chief.name!r} requires positive mass " "for drag or SRP."
+                f"Chief spacecraft {chief.name!r} requires positive mass for drag or SRP."
             )
         force_options.update(
             {
@@ -1013,17 +1014,20 @@ def augment_nonlinear_relative_guess(
     return augmented
 
 
-def make_asset_phase(
+def compile_phase(
     phase: Phase,
     guess: Sequence[np.ndarray],
     nsegs: int,
     *,
     carries_mass: bool = False,
     third_body_tables: dict[str, ThirdBodyTable] | None = None,
-):
-    """Compile one user phase into an ASSET phase plus dimensional metadata."""
+    index: int,
+    bounds: tuple[float, float],
+    seed_phase: Phase | None = None,
+) -> PhaseBuild:
+    """Construct one phase and retain its ODE for the public result."""
     prepared_guess, layout, propulsion_kind = prepare_phase_guess(
-        phase,
+        seed_phase or phase,
         guess,
         carries_mass=carries_mass,
     )
@@ -1034,4 +1038,33 @@ def make_asset_phase(
         sun_table=sun_table_for_phase(phase, third_body_tables or {}),
     )
     asset_phase = ode.phase(Tmodes.LGL3, prepared_guess, int(nsegs))
-    return asset_phase, layout, propulsion_kind
+    return PhaseBuild(
+        ph=phase,
+        asset_phase=asset_phase,
+        t_bounds=bounds,
+        index=index,
+        layout=layout,
+        powered_kind=propulsion_kind,
+        ode=ode,
+    )
+
+
+def make_asset_phase(
+    phase: Phase,
+    guess: Sequence[np.ndarray],
+    nsegs: int,
+    *,
+    carries_mass: bool = False,
+    third_body_tables: dict[str, ThirdBodyTable] | None = None,
+):
+    """Compatibility wrapper returning the phase, layout and propulsion kind."""
+    build = compile_phase(
+        phase,
+        guess,
+        nsegs,
+        carries_mass=carries_mass,
+        third_body_tables=third_body_tables,
+        index=0,
+        bounds=phase.tof_bounds_s or (0.0, 1.0),
+    )
+    return build.asset_phase, build.layout, build.powered_kind
