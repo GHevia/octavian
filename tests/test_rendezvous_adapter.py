@@ -1,0 +1,97 @@
+"""Check which mission features can safely use a preconfigured solver."""
+
+import numpy as np
+import pytest
+
+from octavian import (
+    Dynamics,
+    Perturbations,
+    SolveConfig,
+    SolverOptions,
+    constraints,
+    guesses,
+    objectives,
+    state,
+    two_burn_rendezvous,
+)
+from octavian.solvers.rendezvous_adapter import as_composable, requires_composable, to_spec
+
+
+def _mission(*, precoast=False):
+    return two_burn_rendezvous(
+        state([7e6, 0, 0], [0, 7500, 0]),
+        state([0, 7e6, 0], [-7500, 0, 0]),
+        precoast=precoast,
+        nsegs=30,
+        solver_options=SolverOptions(asset_threads=(1, 1)),
+    )
+
+
+@pytest.mark.parametrize(
+    "dynamics",
+    [
+        Dynamics(sun=True),
+        Dynamics(moon=True),
+        Dynamics(drag=True),
+        Dynamics(srp=True),
+        Dynamics(perturbations=Perturbations(third_bodies=("luna",))),
+    ],
+)
+def test_perturbations_cannot_disappear_in_a_two_body_spec(dynamics):
+    mission = _mission()
+    mission.phases[0].dynamics = dynamics
+    assert requires_composable(mission)
+
+
+def test_explicit_empty_perturbations_override_flags():
+    mission = _mission()
+    mission.phases[0].dynamics = Dynamics(moon=True, perturbations=Perturbations())
+    assert not requires_composable(mission)
+
+
+def test_explicit_guess_requires_compilation():
+    mission = _mission()
+    mission.phases[0].initial_guess = guesses.trajectory(
+        [[7e6, 0, 0, 0, 7500, 0, 0], [0, 7e6, 0, -7500, 0, 0, 1400]]
+    )
+    assert requires_composable(mission)
+
+
+def test_explicit_zero_weights_override_defaults():
+    mission = _mission()
+    mission.w_time = 3.0
+    mission.objectives = [objectives.minimize_total_delta_v(0), objectives.minimize_total_time(0)]
+    spec = to_spec(mission)
+    assert spec.dv_weight == spec.w_time == 0.0
+
+
+@pytest.mark.parametrize("precoast", [False, True])
+def test_path_constraint_keeps_rendezvous_endpoints_and_impulses(precoast):
+    pytest.importorskip("asset_asrl", exc_type=ImportError)
+    mission = _mission(precoast=precoast)
+    path_constraint = constraints.min_radius(6.5e6)
+    mission.phases[-1].constraints.append(path_constraint)
+    mission.validate()
+    assert requires_composable(mission)
+    compiled = as_composable(mission)
+    if precoast:
+        assert compiled.phases[1].previous is compiled.phases[0]
+    solution = mission.solve()
+    assert solution.ok
+    assert solution.result.info["backend"] == "asset_composable"
+    assert len(solution.result.maneuvers) == 2
+    np.testing.assert_allclose(solution.result.traj[0, :3], [7e6, 0, 0], atol=1)
+    np.testing.assert_allclose(solution.result.traj[-1, :3], [0, 7e6, 0], atol=1)
+    assert mission.phases[-1].constraints == [path_constraint]
+    assert all(not phase.variables for phase in mission.phases)
+
+
+def test_infeasible_minimum_radius_cannot_report_success():
+    pytest.importorskip("asset_asrl", exc_type=ImportError)
+    mission = _mission()
+    mission.phases[0].constraints.append(constraints.min_radius(8e6))
+    mission.solver_options.enable_adaptive_mesh = False
+    mission.solver_options.max_iterations = 30
+    solution = mission.solve(solve_config=SolveConfig(max_attempts=1, raise_on_fail=False))
+    assert not solution.ok
+    assert solution.result is not None

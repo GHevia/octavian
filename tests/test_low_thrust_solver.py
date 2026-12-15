@@ -188,7 +188,7 @@ def test_qlaw_plane_change_converges_and_reports_physical_thrust(monkeypatch) ->
     # mass and controls, avoid unrelated Lambert seeding, and honor the new
     # mesh rather than interpreting every dense sample as a segment boundary.
     from octavian import Perturbations
-    from octavian.solvers import composable
+    from octavian.solvers.compiler import initial_guesses
 
     guess = solution.trajectory_guess()
     np.testing.assert_allclose(guess.rows[:, 8:11], controls[:, 1:4])
@@ -205,7 +205,7 @@ def test_qlaw_plane_change_converges_and_reports_physical_thrust(monkeypatch) ->
     def unrelated_seed(*args, **kwargs):
         raise AssertionError("A full solved history should bypass automatic seeding")
 
-    monkeypatch.setattr(composable, "_build_guess_single_phase_terminal_position", unrelated_seed)
+    monkeypatch.setattr(initial_guesses, "_automatic_guesses", unrelated_seed)
     perturbed = mission.solve()
     assert perturbed.ok and perturbed.result is not None
     assert perturbed.result.info["phase_guess_info"][0]["guess_kind"] == "explicit_trajectory"

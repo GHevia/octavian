@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -22,7 +22,10 @@ from .coordinates import CoordinateFrame, SolverScaling
 from .exports import Ephemeris
 from .exports.ephemeris import EphemerisFormat
 from .guesses import TrajectoryGuess
-from .solvers.preconfigured import RendezvousResult
+from .result import RendezvousResult
+
+if TYPE_CHECKING:
+    from .viz.solution import SolutionPlots
 
 
 @dataclass(slots=True)
@@ -568,241 +571,11 @@ class Solution:
             interpolation_degree=interpolation_degree,
         )
 
-    def viz(self):
-        """Namespace-style access to visualization helpers."""
-        from .viz import matplotlib as _matplotlib
-        from .viz import plotly as _plotly
+    def viz(self) -> SolutionPlots:
+        """Return a frame-aware plot interface, loading visualization on demand."""
+        from .viz.solution import SolutionPlots
 
-        self_outer = self
-
-        class _Viz:
-            def propulsion_figure(self, *, title: str = "Propulsion histories"):
-                """Plot solved throttle, thrust, mass, propellant, and acceleration."""
-                return _plotly.propulsion_history_figure(
-                    self_outer.phase_propulsion_histories, title=title
-                )
-
-            def save_propulsion_html(
-                self, out_html: str | Path, *, title: str = "Propulsion histories"
-            ) -> None:
-                """Save an interactive propulsion time-history figure."""
-                self.propulsion_figure(title=title).write_html(
-                    str(out_html), include_plotlyjs="cdn"
-                )
-
-            def save_html(
-                self,
-                out_html: str,
-                *,
-                title: str = "trajectory",
-                color_by: str = "phase",
-                firing_threshold: float = 0.001,
-            ) -> None:
-                """Save a frame-aware trajectory plot.
-
-                ``color_by="throttle"`` adds a 0–1 colorbar; ``"firing"``
-                distinguishes firing/coasting using ``firing_threshold``.
-                Both options use solved thrust histories in inertial/RIC views.
-
-                Relative results use RIC axes and a chief marker, rotating
-                CR3BP results show both primaries and Lagrange points, and
-                inertial results retain the Earth-centered trajectory view.
-                """
-                if self_outer.result is None:
-                    raise RuntimeError("No result to visualize")
-                frame = self_outer.frame
-                phase_segments = self_outer.result.info.get("phase_segments")
-                if frame is not None and frame.kind == "relative":
-                    _plotly.save_relative_trajectory_html(
-                        self_outer.result.traj,
-                        out_html,
-                        maneuvers=self_outer.result.maneuvers,
-                        phase_segments=phase_segments,
-                        thrust_histories=self_outer.phase_thrust_trajectories,
-                        color_by=color_by,
-                        firing_threshold=firing_threshold,
-                        title=title,
-                    )
-                    return
-                if frame is not None and frame.kind == "rotating":
-                    if color_by != "phase":
-                        raise ValueError(
-                            "Thrust coloring is available for inertial and relative results."
-                        )
-                    system = self_outer.cr3bp_system
-                    if system is None:
-                        raise RuntimeError(
-                            "Rotating-frame visualization requires CR3BP system metadata"
-                        )
-                    _plotly.save_cr3bp_trajectory_html(
-                        self_outer.result.traj,
-                        out_html,
-                        system=system,
-                        dimensional=self_outer.cr3bp_dimensional is not False,
-                        title=title,
-                    )
-                    return
-                _plotly.save_trajectory_html(
-                    self_outer.result.traj,
-                    out_html,
-                    maneuvers=self_outer.result.maneuvers,
-                    phase_segments=phase_segments,
-                    thrust_histories=self_outer.phase_thrust_trajectories,
-                    color_by=color_by,
-                    firing_threshold=firing_threshold,
-                    title=title,
-                )
-
-            def figure(
-                self,
-                *,
-                title: str = "trajectory",
-                projection: str = "3d",
-            ):
-                """Return a frame-aware Matplotlib trajectory figure.
-
-                Use ``projection="xy"``, ``"xz"``, or ``"yz"`` for a 2D
-                view; the default ``"3d"`` retains all position axes.
-                """
-                if self_outer.result is None:
-                    raise RuntimeError("No result to visualize")
-                frame = self_outer.frame
-                phase_segments = self_outer.result.info.get("phase_segments")
-                if frame is not None and frame.kind == "relative":
-                    return _matplotlib.relative_trajectory_figure(
-                        self_outer.result.traj,
-                        maneuvers=self_outer.result.maneuvers,
-                        phase_segments=phase_segments,
-                        title=title,
-                        projection=projection,
-                    )
-                if frame is not None and frame.kind == "rotating":
-                    system = self_outer.cr3bp_system
-                    if system is None:
-                        raise RuntimeError(
-                            "Rotating-frame visualization requires CR3BP system metadata"
-                        )
-                    return _matplotlib.cr3bp_trajectory_figure(
-                        self_outer.result.traj,
-                        system=system,
-                        dimensional=self_outer.cr3bp_dimensional is not False,
-                        title=title,
-                        projection=projection,
-                    )
-                return _matplotlib.trajectory_figure(
-                    self_outer.result.traj,
-                    maneuvers=self_outer.result.maneuvers,
-                    phase_segments=phase_segments,
-                    title=title,
-                    projection=projection,
-                )
-
-            def save_image(
-                self,
-                out_image: str | Path,
-                *,
-                title: str = "trajectory",
-                projection: str = "3d",
-                dpi: int = 160,
-            ) -> None:
-                """Save a frame-aware Matplotlib trajectory as PNG or JPEG."""
-                _matplotlib.save_figure_image(
-                    self.figure(title=title, projection=projection),
-                    out_image,
-                    dpi=dpi,
-                )
-
-            def show(
-                self,
-                *,
-                title: str = "trajectory",
-                projection: str = "3d",
-            ):
-                """Open a frame-aware trajectory using the Matplotlib GUI backend."""
-                return _matplotlib.show_figure(self.figure(title=title, projection=projection))
-
-            def save_relative_html(
-                self,
-                out_html: str,
-                *,
-                title: str = "relative trajectory",
-                chief_radius_m: float = 0.0,
-            ) -> None:
-                """Save the result explicitly as a chief-centered RIC plot."""
-                if self_outer.result is None:
-                    raise RuntimeError("No result to visualize")
-                _plotly.save_relative_trajectory_html(
-                    self_outer.result.traj,
-                    out_html,
-                    maneuvers=self_outer.result.maneuvers,
-                    phase_segments=self_outer.result.info.get("phase_segments"),
-                    title=title,
-                    chief_radius_m=chief_radius_m,
-                )
-
-            def save_diagnostics_html(
-                self,
-                out_html: str,
-                *,
-                title: str = "trajectory diagnostics",
-            ) -> None:
-                """Save frame-aware state and geometry values over time."""
-                if self_outer.result is None:
-                    raise RuntimeError("No result to visualize")
-                frame = self_outer.frame
-                _plotly.save_trajectory_diagnostics_html(
-                    self_outer.result.traj,
-                    out_html,
-                    frame_kind=(frame.kind if frame is not None else "inertial"),
-                    mu_m3ps2=self_outer.result.info.get("mu_m3ps2"),
-                    solar_directions_ric=self_outer.result.info.get("solar_directions_ric"),
-                    cr3bp_system=self_outer.cr3bp_system,
-                    cr3bp_dimensional=self_outer.cr3bp_dimensional is not False,
-                    title=title,
-                )
-
-            def diagnostics_figure(
-                self,
-                *,
-                title: str = "trajectory diagnostics",
-            ):
-                """Return frame-aware Matplotlib state and geometry panels."""
-                if self_outer.result is None:
-                    raise RuntimeError("No result to visualize")
-                frame = self_outer.frame
-                return _matplotlib.trajectory_diagnostics_figure(
-                    self_outer.result.traj,
-                    frame_kind=(frame.kind if frame is not None else "inertial"),
-                    mu_m3ps2=self_outer.result.info.get("mu_m3ps2"),
-                    solar_directions_ric=self_outer.result.info.get("solar_directions_ric"),
-                    cr3bp_system=self_outer.cr3bp_system,
-                    cr3bp_dimensional=self_outer.cr3bp_dimensional is not False,
-                    title=title,
-                )
-
-            def save_diagnostics_image(
-                self,
-                out_image: str | Path,
-                *,
-                title: str = "trajectory diagnostics",
-                dpi: int = 160,
-            ) -> None:
-                """Save frame-aware Matplotlib diagnostics as PNG or JPEG."""
-                _matplotlib.save_figure_image(
-                    self.diagnostics_figure(title=title),
-                    out_image,
-                    dpi=dpi,
-                )
-
-            def show_diagnostics(
-                self,
-                *,
-                title: str = "trajectory diagnostics",
-            ):
-                """Open frame-aware diagnostics using the Matplotlib GUI backend."""
-                return _matplotlib.show_figure(self.diagnostics_figure(title=title))
-
-        return _Viz()
+        return SolutionPlots(self)
 
 
 def _common_naif_center_id(center_name: str) -> int:

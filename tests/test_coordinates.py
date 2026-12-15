@@ -122,3 +122,19 @@ def test_dynamics_and_solution_report_coordinate_metadata() -> None:
 
     assert solution.frame == sun_frame
     assert solution.scaling == scaling
+
+
+@pytest.mark.parametrize("continuous", [True, False])
+def test_inertial_links_keep_mass_and_attitude_across_impulses(continuous):
+    from octavian.coordinates import CARTESIAN_MASS_EULER_COAST, CARTESIAN_MASS_EULER_THRUST
+    from octavian.solvers.compiler.phase_links import link_groups
+
+    groups = link_groups(
+        CARTESIAN_MASS_EULER_THRUST,
+        CARTESIAN_MASS_EULER_COAST,
+        continuous=continuous,
+        relative=False,
+    )
+    assert groups == (
+        ["R", "V", "M", "Attitude", "t"] if continuous else ["R", "M", "Attitude", "t"]
+    )

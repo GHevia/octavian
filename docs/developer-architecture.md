@@ -11,31 +11,28 @@ and how the pieces fit together. Octavian is organized around four layers:
 The public API should stay Python-first: mission scripts describe what the user
 wants, while backend modules decide how that intent is compiled and solved.
 
-## Current Functionality
+## Where to start
 
-Octavian currently supports:
+Follow one of these paths from a public call to its regression test. All paths
+in the table are relative to `octavian/`. Start with the module that owns the
+decision you want to change.
 
-- quick two-impulse rendezvous and transfer problems,
-- optional precoast before a transfer,
-- composable multi-phase missions with coast, rendezvous, transfer, and
-  chemical-burn modes,
-- continuous and impulsive phase links,
-- boundary state and position constraints,
-- minimum-radius path constraints,
-- relative keep-out, approach-cone, and fixed lighting-angle constraints,
-- terminal orbital-element constraints for semi-major axis, eccentricity, and
-  inclination,
-- finite chemical burns with mass depletion and thrust-direction controls,
-- Earth two-body, J2, Sun, and Moon gravity perturbations in the composable
-  backend,
-- composable CWH, exact Cartesian, coupled chief/deputy, and native
-  relative-element optimization with representation-aware phase links,
-- exact coupled relative finite thrust, deputy mass depletion, and
-  mass-carrying coast phases,
-- ASSET-backed optimization with a targeted retry path for non-monotonic mesh
-  time failures,
-- `Solution` and `RendezvousResult` reporting,
-- Plotly trajectory visualization.
+| Task | Entry point | Implementation | First test under `tests/` |
+| --- | --- | --- | --- |
+| Change an impulsive transfer | `quick.py`, `conops.py` | `solvers/rendezvous_adapter.py` and `solvers/preconfigured.py` | `test_rendezvous_adapter.py`, `test_precoast_bounds.py` |
+| Add a Python constraint | `constraints/__init__.py` | The matching family in `constraints/` | `test_constraint_dispatch.py` and the family tests |
+| Support a file declaration | `config/io.py` | `config/builder.py`, `config/declarations.py`, `config/environment.py` | `test_config_loader.py`, `test_config_solver.py` |
+| Change a seed | `guesses.py` | `solvers/compiler/initial_guesses.py` and its model-specific builders | `test_guesses.py`, `test_qlaw_guess.py` |
+| Add a force | `models.py`, `forces.py` | `dynamics.py`, `relative/dynamics.py`, `solvers/compiler/phase_dynamics.py` | `test_cannonball_forces.py` |
+| Change propagation | `propagate.py` | `astro/`, `relative/` or `cislunar/` | `test_propagation_api.py` and model tests |
+| Change a solver attempt | `mission.py`, `runner.py` | `_asset.py` | `test_runner.py`, `test_asset_retry.py` |
+| Expose a solved quantity | `solution.py` | `solvers/compiler/result_extraction.py`, `result.py` | `test_relative_solver.py`, `test_low_thrust_solver.py` |
+| Add a plot or export | `Solution.viz()`, `Solution.to_ephemeris()` | `viz/solution.py`, `viz/diagnostics.py`, `exports/ephemeris.py` | `test_matplotlib_viz.py`, `test_ephemeris_exports.py` |
+
+For a complete example, trace `examples/quick/01_two_impulse_free_time.py`
+through `Mission.solve()`. Then add `constraints.min_radius(6_500_000)`
+to the rendezvous phase and follow the change in backend. The endpoints and
+impulses stay the same. The second solve also applies the radius bound.
 
 ## Object Model
 
@@ -97,8 +94,12 @@ of the phase definition.
   atmospheres, and pure numerical drag/SRP accelerations shared by analysis and
   solver dynamics.
 - `octavian/guesses.py`: typed user declarations for phase initial guesses.
-- `octavian/constraints.py`: constraint declarations, factory helpers, and the
-  concrete application/report formulas for each declaration.
+- `octavian/constraints/` holds the public factories, declarations and their
+  `apply` and `report` methods. `base.py` defines the protocols and shared
+  validation. `cartesian.py`, `orbital.py`, `geometry.py`, `relative.py` and
+  `cislunar.py` own their respective families. `reporting.py` builds common
+  report rows. Re-export new public names in `__init__.py` so scripts can
+  continue to use `from octavian import constraints`.
 - `octavian/variables.py`: user-facing optimization variables such as
   `ImpulsiveDeltaV`.
 - `octavian/events.py`: boundary events such as impulses.
@@ -142,14 +143,17 @@ of the phase definition.
   the shared protected solve wrapper.
 - `octavian/solvers/options.py`: solver option dataclass shared by ASSET
   backends.
-- `octavian/solvers/preconfigured.py`: ASSET backend for built-in,
-  preconfigured two-impulse free-time and precoast-transfer specs.
+- `octavian/solvers/preconfigured.py` builds the fixed two-impulse free-time
+  and precoast-transfer problems. Both backends use `octavian/solvers/precoast.py`
+  to intersect departure times with the final-time and duration bounds before
+  searching for a Lambert seed.
 - `octavian/solvers/rendezvous.py`: compatibility shim for the old
   preconfigured backend import path.
 - `octavian/solvers/composable.py`: stable composable-solver entry point and
   compilation orchestrator.
-- `octavian/solvers/compiler/phase_compiler.py`: phase classification, state
-  dimensions, dynamics selection, guess shaping, and ASSET phase construction.
+- `octavian/solvers/compiler/phase_compiler.py` prepares guess rows for the
+  native layout and constructs an ASSET phase. See the solve flow below for
+  the surrounding compiler passes.
 - `octavian/solvers/compiler/powered_guessing.py`: pure numerical low-thrust
   spiral estimates and dynamics-integrated powered guess rows.
 - `octavian/solvers/compiler/relative_constraint_compiler.py`: compatibility
@@ -172,8 +176,11 @@ of the phase definition.
 
 ### Reporting And Visualization
 
-- `octavian/solution.py`: stable solution wrapper, attempt log, and visualization
-  namespace.
+- `octavian/result.py` owns the shared `RendezvousResult`, summaries and
+  persistence. The legacy solver modules continue to export this class.
+- `octavian/solution.py` owns the user-facing wrapper and attempt log.
+- `octavian/viz/solution.py` routes `solution.viz()` calls to the correct
+  backend and frame. Plotting imports remain lazy.
 - `octavian/types.py`: shared small result types such as `Maneuver`.
 - `octavian/study.py`: study-level utilities.
 - `octavian/viz/diagnostics.py`: plotting-backend-independent time-series data.
@@ -238,72 +245,80 @@ a factor of four. Round trips alone only test that the two maps agree.
 
 ## Solve Flow
 
-The normal mission flow is:
+`Mission.solve()` creates a `MissionRunner`. The runner validates the phases,
+selects a backend and records attempts. Both backends resolve the declared
+costs with `objectives.resolve_objectives`. The first declaration of each kind
+wins, including a weight of zero. An explicit time cost overrides `w_time`.
 
-1. User builds a `Mission` with one or more `Phase` objects.
-2. `Mission.solve()` creates a `MissionRunner`.
-3. `MissionRunner.solve()` validates the mission and chooses a backend.
-4. Quick rendezvous-like missions compile to `TwoImpulseFreeTimeSpec` or
-   `TwoImpulsePreCoastSpec` and run through `octavian.solvers.preconfigured`.
-5. Missions with explicit composable features, alternate dynamics models,
-   perturbations, variables, or chemical burns run through
-   `octavian.solvers.composable`.
-6. Backends construct ASSET OCPs and call
-   `octavian._asset.solve_with_standard_sequence()`.
-7. The backend extracts a `RendezvousResult`.
-8. The runner wraps the result in `Solution` with attempt metadata.
+### Choosing a backend
 
-## ASSET Failure Handling
+`solvers/rendezvous_adapter.py` owns the translation between a mission and the
+two fixed transfer specs. A simple central-gravity rendezvous can use
+`solvers/preconfigured.py`. A constraint, explicit guess, decision variable,
+powered mode, alternate model or active perturbation requires the composable
+compiler. Check `Dynamics.active_perturbations()` when debugging force selection.
+An explicit `Perturbations()` overrides convenience flags.
 
-`octavian._asset.solve_with_standard_sequence()` is the shared solve boundary
-for ASSET-backed solvers. It calls `solve_optimize_solve()` once using the
-configured mesh settings. ASSET raises the known
-`Non monotonic time coordinates in LGLInterpTable.` exception from
-`LGLInterpTable::checkInput()` when adjacent table times reverse relative to the
-overall table direction. Octavian catches that diagnostic and retries the same
-OCP with adaptive mesh disabled on the OCP and all compiled phases passed by the
-solver.
+Quick rendezvous builders promise two endpoint states and a maneuver pattern.
+When a path constraint or force needs the composable solver, `as_composable`
+makes those promises explicit on phase copies. A manually configured phase
+with boundary declarations or decision variables retains its own semantics.
+Its `initial_state` and `final_state` are seed anchors. Use a state or position
+constraint for a required boundary value.
 
-If the retry fails with the same diagnostic, Octavian raises
-`AssetNonMonotonicTimeError` with a clearer message. The message recommends
-coarser mesh settings, wider time bounds, or a simpler initial guess. Other
-ASSET errors are not caught or reclassified.
+### Compiling a mission
 
-This wrapper is intentionally narrow. It protects the most common hard mesh
-failure without hiding unrelated optimizer failures.
+Read `solvers/composable.py` for the execution order. The following files live
+under `solvers/compiler/`.
 
-## Current Design Seams
+| Pass | Owner | What leaves the pass |
+| --- | --- | --- |
+| Validate and resolve inputs | `mission_context.py` | One `MissionContext` with absolute time bounds, units, force tables, objective weights and phase classifications |
+| Select seeds | `initial_guesses.py` | `PhaseGuesses` with rows and diagnostics keyed by phase index |
+| Construct phases | `phase_assembly.py` and `phase_compiler.py` | Ordered `PhaseBuild` records with declarations, native layouts, ODEs and ASSET phases |
+| Apply settings and constraints | `problem_setup.py` | Scaled phases with mesh settings, bounds, controls and user constraints |
+| Connect phases and apply costs | `phase_links.py`, `objective_compiler.py` | Continuity equations and costs at links and mission boundaries |
+| Read solved histories | `result_extraction.py` | A `RendezvousResult` with public trajectories, physical controls, maneuvers and diagnostics |
 
-The composable compiler is being split by compilation responsibility. Phase
-classification, phase dimensions, dynamics selection, mass/burn guess shaping,
-and ASSET phase construction now live in
-`octavian/solvers/compiler/phase_compiler.py`. Private aliases remain in
-`octavian.solvers.composable` during the transition so existing internal tools
-and focused tests do not break.
+`phase_models.py` maps the phase declaration to a native layout.
+`phase_dynamics.py` selects its equations of motion. When a model adds a state,
+check both modules, the named groups in `coordinates/layouts.py`, and the
+reported history. Public Cartesian rows are `[R, V, t]`. A native row can also
+include mass, attitude, chief states or controls. Use `layout.time_column` and
+named groups for native rows.
 
-The orchestrator still owns several responsibilities:
+`initial_guesses.py` dispatches to `inertial_guessing.py`, `relative_guessing.py`,
+`cr3bp_guessing.py` or `burn_guessing.py`. The latter calls the spiral and
+Q-law implementations in `powered_guessing.py` and `qlaw_guessing.py`.
+A complete explicit history bypasses numerical seed searches. Its sample
+count is independent of the requested mesh. Temporary inherited mass and
+attitude guesses stay on a copy during phase assembly.
 
-- guess construction,
-- objective compilation,
-- phase linking,
-- result extraction.
+### Solver status and recovery
 
-The first split is already in place: constraint lookup, orbital-element
-constraint compilation, terminal post-burn shell handling, and constraint
-reporting live in `octavian/solvers/constraint_compiler.py`.
+Both backends call `_asset.solve_with_standard_sequence()`. It calls
+`solve()` and `optimize()`, saves a snapshot of the optimization iterate,
+and runs a recovery `solve()` if optimization did not converge. The final
+flag determines feasibility. Only a converged optimization establishes
+optimality. Composable results also check every reported constraint. Inspect
+`solution.result.info["solve_report"]` to distinguish these outcomes.
 
-Future restructuring should continue splitting by compiler responsibility
-rather than by arbitrary helper buckets. Powered guess construction now has a
-dedicated compiler module. The next candidate modules are:
+If ASSET reports non-monotonic mesh times, the wrapper retries with adaptive
+mesh disabled on the problem and all compiled phases. A repeated failure
+raises `AssetNonMonotonicTimeError`. Other exceptions pass to the runner.
+The runner's mission-level attempt log is separate from these backend stages.
 
-- `solvers/compiler/inertial_guessing.py` for remaining Kepler and Lambert seeds,
-- `solvers/compiler/objective_compiler.py` for objective normalization and ASSET costs,
-- `solvers/compiler/result_extraction.py` for trajectories, maneuvers, powered
-  summaries, and constraint reports.
+### Adding a constraint
 
-Avoid creating a broad `utils.py` for unrelated helpers. Shared code should move
-to a module named after the concept it owns, such as `_asset.py` for ASSET
-compatibility or `third_bodies.py` for third-body table construction.
+1. Put the dataclass, factory, formula and optional solved-value report in
+   the matching family module. Keep ASSET objects in the supplied context.
+2. Export the class and factory from `constraints/__init__.py`. The compiler
+   already calls the declaration's `apply` method.
+3. Test the factory, the formula and one end-to-end mission. Include a case
+   that fails when the solver ignores the declaration.
+4. If configuration files should accept the declaration, add the parser and
+   unknown-field checks in `config/declarations.py`. Update the corresponding
+   tutorial and example.
 
 ## Contributor Rules Of Thumb
 

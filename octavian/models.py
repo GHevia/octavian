@@ -191,16 +191,7 @@ class Dynamics:
             chief_initial_state_eci=chief_initial_state_eci,
         )
         dynamics = cls(central_body=body, model=model, **kwargs)
-        perturbations = dynamics.active_perturbations()
-        if any(
-            (
-                perturbations.j2,
-                getattr(perturbations, "spherical_harmonics", None) is not None,
-                perturbations.srp,
-                perturbations.drag,
-                bool(perturbations.active_third_bodies()),
-            )
-        ):
+        if dynamics.has_perturbations():
             raise ValueError(
                 "Dynamics.cwh is an unforced linear model. Use "
                 "Dynamics.relative(...) for exact nonlinear relative motion "
@@ -294,21 +285,23 @@ class Dynamics:
             cr3bp_dimensional=bool(dimensional),
             **kwargs,
         )
-        perturbations = dynamics.active_perturbations()
-        if any(
-            (
-                perturbations.j2,
-                getattr(perturbations, "spherical_harmonics", None) is not None,
-                perturbations.srp,
-                perturbations.drag,
-                bool(perturbations.active_third_bodies()),
-            )
-        ):
+        if dynamics.has_perturbations():
             raise ValueError(
                 "Dynamics.cr3bp is the unperturbed circular restricted "
                 "three-body model and cannot include additional perturbations."
             )
         return dynamics
+
+    def has_perturbations(self) -> bool:
+        """Check the resolved force selection, including older configs without a gravity field."""
+        forces = self.active_perturbations()
+        return (
+            forces.j2
+            or getattr(forces, "spherical_harmonics", None) is not None
+            or forces.drag
+            or forces.srp
+            or bool(forces.active_third_bodies())
+        )
 
     def active_perturbations(self) -> Perturbations:
         """Return the explicit config, or build one from the top-level flags.

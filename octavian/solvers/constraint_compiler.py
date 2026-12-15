@@ -22,7 +22,9 @@ from ..constraints import (
     PeriodicState,
     StateComponent,
 )
+from ..constraints.base import _normalize_where
 from ..coordinates import StateLayout
+from ..events import normalize_boundary
 from ..links import impulsive as impulsive_link
 from ..phase import Phase
 from ..variables import ImpulsiveDeltaV
@@ -84,32 +86,23 @@ def apply_constraints(
         constraint.apply(asset_phase, context)
 
 
+def _boundary_constraint(phase: Phase, kind: str, where: str) -> Constraint | None:
+    """Look up a declaration using the same aliases accepted by the factory."""
+    location = normalize_boundary(where)
+    for constraint in phase.constraints:
+        if constraint.kind == kind and constraint.where == location:
+            return constraint
+    return None
+
+
 def get_state_constraint(phase: Phase, where: str) -> Constraint | None:
     """Return the first state constraint at a phase boundary, if present."""
-    location = "Front" if where.lower().startswith("f") else "Back"
-    return next(
-        (
-            constraint
-            for constraint in getattr(phase, "constraints", []) or []
-            if getattr(constraint, "kind", "") == "state"
-            and getattr(constraint, "where", "") == location
-        ),
-        None,
-    )
+    return _boundary_constraint(phase, "state", where)
 
 
 def get_position_constraint(phase: Phase, where: str) -> Constraint | None:
     """Return the first position constraint at a phase boundary, if present."""
-    location = "Front" if where.lower().startswith("f") else "Back"
-    return next(
-        (
-            constraint
-            for constraint in getattr(phase, "constraints", []) or []
-            if getattr(constraint, "kind", "") == "position"
-            and getattr(constraint, "where", "") == location
-        ),
-        None,
-    )
+    return _boundary_constraint(phase, "position", where)
 
 
 def orbital_element_constraints(
@@ -120,18 +113,9 @@ def orbital_element_constraints(
     ``where`` accepts the same user-facing spelling variants used elsewhere in
     the composable backend: front/start, back/end, and path/all.
     """
-    if where is None:
-        expected_where = None
-    else:
-        normalized = where.lower()
-        expected_where = (
-            "Front"
-            if normalized.startswith("f")
-            else "Back" if normalized.startswith("b") else "Path"
-        )
-
+    expected_where = _normalize_where(where) if where is not None else None
     matches: list[OrbitalElementConstraint] = []
-    for constraint in getattr(phase, "constraints", []) or []:
+    for constraint in phase.constraints:
         if getattr(constraint, "family", "") != "orbital_element":
             continue
         if expected_where is not None and constraint.where != expected_where:
@@ -220,10 +204,7 @@ def make_terminal_shell(last_phase: Phase) -> tuple[Phase, Phase] | None:
         variables=[
             variable
             for variable in (last_phase.variables or [])
-            if not (
-                isinstance(variable, ImpulsiveDeltaV)
-                and getattr(variable, "where", "") == "Back"
-            )
+            if not (isinstance(variable, ImpulsiveDeltaV) and variable.where == "Back")
         ],
     )
     shell_phase = Phase(
@@ -303,13 +284,9 @@ def jacobi_constraint_report_row(
 def _has_terminal_post_burn_orbital_target(phase: Phase) -> bool:
     """Return whether a terminal shell is needed after a back impulse."""
     has_back_impulse = any(
-        isinstance(variable, ImpulsiveDeltaV) and getattr(variable, "where", "") == "Back"
-        for variable in getattr(phase, "variables", []) or []
+        isinstance(variable, ImpulsiveDeltaV) and variable.where == "Back"
+        for variable in phase.variables
     )
-    has_back_event = any(
-        getattr(event, "kind", "") == "impulse" and getattr(event, "where", "") == "Back"
-        for event in getattr(phase, "events", []) or []
-    )
-    return (has_back_impulse or has_back_event) and bool(
+    return (has_back_impulse or phase.has_impulse("Back")) and bool(
         orbital_element_constraints(phase, "Back")
     )

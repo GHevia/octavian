@@ -50,6 +50,23 @@ Use this when final time is unknown but bounded. Increase
 additional revolution counts with `nrevs_to_try=(0, 1)` when multi-rev
 solutions are physically plausible and useful.
 
+A quick transfer can also carry a path constraint. For a 6,500 km minimum
+radius, pass the bound in meters.
+
+```python
+from octavian import constraints
+
+mission = two_burn_rendezvous(x0, xf, constraints=[constraints.min_radius(6_500_000)])
+solution = mission.solve()
+```
+
+Octavian uses the composable solver for this case. It retains the departure
+and arrival impulses and applies the bound along the transfer. With a
+precoast, the quick builder attaches `constraints` to the rendezvous phase.
+Use `rendezvous_precoast_then_transfer` to specify separate constraints on
+the coast and transfer. The [developer guide](../developer-architecture.md#choosing-a-backend)
+explains how the runner chooses a solver.
+
 ## Pattern 2: Add a Precoast
 
 ```python
@@ -69,8 +86,8 @@ phase coasts from the initial state; the second phase performs the transfer.
 `t1_bounds_s` bounds the end of the precoast. `precoast_grid_size` controls how
 many candidate departure times are searched before optimization.
 
-Keep `t1_bounds_s` strictly positive for solver-backed runs. A zero-duration
-precoast is usually a degenerate phase rather than a useful mission design.
+A lower bound of zero is allowed. The preconfigured solver uses a small
+positive duration when constructing precoast seeds.
 
 ## Pattern 3: Trade Delta-v Against Time
 

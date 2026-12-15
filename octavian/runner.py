@@ -5,20 +5,27 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
-from .models import RetryPolicy, RunPlan, SolveConfig
+from .models import RetryPolicy, RunPlan, SolveConfig, Stage
+from .result import RendezvousResult
 from .solution import AttemptLog, Solution
 from .solvers import SolverOptions
 from .solvers.composable import solve_composable_mission
-from .solvers.preconfigured import RendezvousResult
 from .solvers.preconfigured import solve as solve_preconfigured
+from .solvers.rendezvous_adapter import (
+    MissionBuildError,
+    as_composable,
+    requires_composable,
+    to_spec,
+)
 from .specs import TwoImpulseFreeTimeSpec, TwoImpulsePreCoastSpec
 
 if TYPE_CHECKING:
     from .mission import Mission
 
 
-class MissionBuildError(ValueError):
-    """Raised when a mission cannot be mapped to a supported solver."""
+# Older callers import these two helpers from the runner.
+_is_composable_mission = requires_composable
+_mission_to_rendezvous_spec = to_spec
 
 
 @dataclass(slots=True)
@@ -49,8 +56,8 @@ class MissionRunner:
         last_error: str | None = None
         last_result: RendezvousResult | None = None
 
-        for stage_index, stage in enumerate(_runner_stages(self.plan)):
-            stage_label = _stage_label(stage)
+        for stage_index, stage in enumerate(self.plan.stages or [None]):
+            stage_label = stage.name if stage is not None else "default"
             stage_problem = _build_stage_problem(mission, backend, stage)
 
             for attempt_index in range(1, self._max_attempts() + 1):
@@ -190,42 +197,10 @@ def _select_backend(mission: Mission) -> str:
     str
         ``"composable"`` or ``"rendezvous"``.
     """
-    return "composable" if _is_composable_mission(mission) else "rendezvous"
+    return "composable" if requires_composable(mission) else "rendezvous"
 
 
-def _runner_stages(plan: RunPlan):
-    """Yield configured stages or a single default stage.
-
-    Parameters
-    ----------
-    plan
-        Runner plan.
-
-    Returns
-    -------
-    list
-        Stage objects, or ``[None]`` when no stages are configured.
-    """
-    return list(plan.stages) or [None]
-
-
-def _stage_label(stage) -> str:
-    """Return a human-readable stage label.
-
-    Parameters
-    ----------
-    stage
-        Stage object or ``None``.
-
-    Returns
-    -------
-    str
-        Stage name for attempt logs.
-    """
-    return getattr(stage, "name", "default") if stage is not None else "default"
-
-
-def _build_stage_problem(mission: Mission, backend: str, stage) -> _StageProblem:
+def _build_stage_problem(mission: Mission, backend: str, stage: Stage | None) -> _StageProblem:
     """Build the solver input for one stage.
 
     Parameters
@@ -243,10 +218,10 @@ def _build_stage_problem(mission: Mission, backend: str, stage) -> _StageProblem
         Backend input for a single stage.
     """
     if backend == "composable":
-        return _StageProblem(backend=backend, mission=mission)
+        return _StageProblem(backend=backend, mission=as_composable(mission))
 
-    rendezvous_spec = _mission_to_rendezvous_spec(mission)
-    if stage is not None and getattr(stage, "nsegs_scale", None):
+    rendezvous_spec = to_spec(mission)
+    if stage is not None and stage.nsegs_scale:
         rendezvous_spec = _scale_mesh(rendezvous_spec, float(stage.nsegs_scale))
     return _StageProblem(backend=backend, mission=mission, rendezvous_spec=rendezvous_spec)
 
@@ -295,141 +270,6 @@ def _retry_stage_problem(problem: _StageProblem, attempt_index: int, message: st
     return replace(
         problem,
         rendezvous_spec=_apply_simple_retry(problem.rendezvous_spec, attempt_index, message),
-    )
-
-
-def _mission_to_rendezvous_spec(
-    mission: Mission,
-) -> TwoImpulseFreeTimeSpec | TwoImpulsePreCoastSpec:
-    """Map a mission into one of the built-in preconfigured transfer specs.
-
-    This is the adapter between the mission-script API and the older fixed-shape
-    two-impulse solvers. Only simple one-phase and two-phase mission structures
-    can be represented here. Anything with explicit composable variables,
-    finite burns, perturbations, or richer constraints should be routed to the
-    composable backend instead.
-    """
-    phases = list(mission.phases)
-
-    minimize_delta_v = True
-    delta_v_weight = 1.0
-    minimize_time = False
-    time_weight = float(getattr(mission, "w_time", 0.0) or 0.0)
-
-    mission_objectives = list(getattr(mission, "objectives", []) or [])
-    if mission_objectives:
-        minimize_delta_v = any(
-            getattr(objective, "kind", "") == "delta_v"
-            for objective in mission_objectives
-        )
-        for objective in mission_objectives:
-            if getattr(objective, "kind", "") == "delta_v":
-                delta_v_weight = float(getattr(objective, "weight", 1.0))
-                break
-        for objective in mission_objectives:
-            if getattr(objective, "kind", "") == "time":
-                minimize_time = True
-                time_weight = float(getattr(objective, "weight", time_weight or 1.0))
-                break
-
-    if len(phases) == 1:
-        phase = phases[0]
-        if phase.initial_state is None or phase.final_state is None:
-            raise MissionBuildError(
-                "Single-phase mission requires initial_state and final_state."
-            )
-        final_time_bounds_s = phase.tof_bounds_s or (600.0, 7200.0)
-
-        normalized_mode = (phase.mode or "").lower()
-        if phase.events:
-            has_front_impulse = phase.has_impulse("front")
-            has_back_impulse = phase.has_impulse("back")
-        else:
-            has_front_impulse = normalized_mode in ("rendezvous", "transfer")
-            has_back_impulse = normalized_mode in ("rendezvous", "transfer")
-
-        return TwoImpulseFreeTimeSpec(
-            x0=phase.initial_state,
-            xf=phase.final_state,
-            tf_bounds_s=final_time_bounds_s,
-            mu_m3ps2=float(phase.dynamics.mu_m3ps2),
-            central_body_name=(
-                phase.dynamics.central_body.name
-                if phase.dynamics.central_body is not None
-                else phase.dynamics.frame.origin
-            ),
-            frame=phase.dynamics.frame,
-            scaling=phase.dynamics.scaling,
-            nsegs=int(mission.mesh_nsegs_transfer),
-            w_time=float(time_weight),
-            lambert_grid_size=int(mission.lambert_grid_size),
-            nrevs_to_try=tuple(int(revolution_count) for revolution_count in mission.nrevs_to_try),
-            minimize_dv=bool(minimize_delta_v),
-            dv_weight=float(delta_v_weight),
-            minimize_time=bool(minimize_time),
-            dv_front=bool(has_front_impulse),
-            dv_back=bool(has_back_impulse),
-        )
-
-    if len(phases) == 2:
-        precoast_phase, transfer_phase = phases
-        if precoast_phase.mode.lower() != "coast":
-            raise MissionBuildError("Two-phase missions must start with a 'coast' phase.")
-        if precoast_phase.initial_state is None:
-            raise MissionBuildError("Precoast phase requires initial_state.")
-        if transfer_phase.final_state is None:
-            raise MissionBuildError("Rendezvous/transfer phase requires final_state.")
-
-        precoast_bounds_s = precoast_phase.tof_bounds_s or (0.0, 1800.0)
-        transfer_bounds_s = transfer_phase.tof_bounds_s or (600.0, 7200.0)
-        has_precoast_front_impulse = (
-            precoast_phase.has_impulse("front") if precoast_phase.events else False
-        )
-
-        link_kind = (
-            transfer_phase.link.kind if transfer_phase.link is not None else "continuous"
-        )
-        has_impulsive_link = link_kind.lower() == "impulsive"
-
-        normalized_transfer_mode = (transfer_phase.mode or "").lower()
-        has_terminal_impulse = (
-            transfer_phase.has_impulse("back")
-            if transfer_phase.events
-            else normalized_transfer_mode in ("rendezvous", "transfer")
-        )
-
-        return TwoImpulsePreCoastSpec(
-            x0=precoast_phase.initial_state,
-            xf=transfer_phase.final_state,
-            t1_bounds_s=precoast_bounds_s,
-            tf_bounds_s=transfer_bounds_s,
-            mu_m3ps2=float(transfer_phase.dynamics.mu_m3ps2),
-            central_body_name=(
-                transfer_phase.dynamics.central_body.name
-                if transfer_phase.dynamics.central_body is not None
-                else transfer_phase.dynamics.frame.origin
-            ),
-            frame=transfer_phase.dynamics.frame,
-            scaling=transfer_phase.dynamics.scaling,
-            nsegs_precoast=int(mission.mesh_nsegs_precoast),
-            nsegs_transfer=int(mission.mesh_nsegs_transfer),
-            w_time=float(time_weight),
-            precoast_grid_size=int(mission.precoast_grid_size),
-            limit_precoast_to_one_period=bool(mission.limit_precoast_to_one_period),
-            lambert_grid_size=int(mission.lambert_grid_size),
-            nrevs_to_try=tuple(int(revolution_count) for revolution_count in mission.nrevs_to_try),
-            minimize_dv=bool(minimize_delta_v),
-            dv_weight=float(delta_v_weight),
-            minimize_time=bool(minimize_time),
-            dv_front=bool(has_precoast_front_impulse),
-            dv_link=bool(has_impulsive_link),
-            dv_back=bool(has_terminal_impulse),
-            link_kind=str(link_kind),
-        )
-
-    raise MissionBuildError(
-        "Unsupported mission structure for v0.x solver mapping. "
-        "Use a single transfer/rendezvous phase or a (coast, transfer/rendezvous) pair."
     )
 
 
@@ -485,41 +325,4 @@ def _apply_simple_retry(
         )
         return replace(spec, tf_guess_s=tf_guess_s)
 
-    if isinstance(spec, TwoImpulseFreeTimeSpec):
-        return replace(spec, lambert_grid_size=int(spec.lambert_grid_size) + 20)
     return replace(spec, lambert_grid_size=int(spec.lambert_grid_size) + 20)
-
-
-def _is_composable_mission(mission: Mission) -> bool:
-    """Return whether a mission needs the general composable backend.
-
-    The preconfigured backend is kept for simple quick-start rendezvous shapes.
-    This detector upgrades to the composable compiler when the mission uses
-    features that require explicit phase compilation: finite burns, J2,
-    user-declared variables, or direct boundary constraint objects.
-    """
-    for phase in getattr(mission, "phases", []) or []:
-        normalized_mode = (getattr(phase, "mode", "") or "").lower().replace("-", "_")
-        if normalized_mode in (
-            "burn",
-            "chemical_burn",
-            "finite_burn",
-            "powered",
-            "finite_thrust",
-            "low_thrust",
-        ):
-            return True
-        dynamics = getattr(phase, "dynamics", None)
-        if dynamics is not None and dynamics.model is not None:
-            return True
-        if dynamics is not None and (
-            dynamics.active_perturbations().j2
-            or dynamics.active_perturbations().spherical_harmonics is not None
-        ):
-            return True
-        if getattr(phase, "variables", None) and len(list(phase.variables or [])) > 0:
-            return True
-        for constraint in getattr(phase, "constraints", []) or []:
-            if getattr(constraint, "kind", "") in ("state", "position"):
-                return True
-    return False

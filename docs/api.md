@@ -10,6 +10,8 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 
 ::: octavian.solution
 
+::: octavian.result
+
 ::: octavian.config
 
 ## Mission Building Blocks
@@ -101,6 +103,8 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 ## Output, Visualization, And Studies
 
 ::: octavian.exports.ephemeris
+
+::: octavian.viz.solution
 
 ::: octavian.viz.plotly
 

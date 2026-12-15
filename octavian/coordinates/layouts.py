@@ -43,6 +43,11 @@ class StateLayout:
         """Return the trajectory column containing phase time."""
         return self.state_dim
 
+    def has_state_group(self, group: str) -> bool:
+        """Whether this layout carries the requested group of states."""
+        normalized = group.strip().lower()
+        return any(name.lower() == normalized for name, _ in self.state_groups)
+
     def state_indices(self, group: str) -> tuple[int, ...]:
         """Return state indices for a named semantic group."""
         return _find_group(self.state_groups, group, "state")

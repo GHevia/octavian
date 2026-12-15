@@ -73,8 +73,6 @@ def fix_front_time(asset_phase: Any, time_s: float = 0.0) -> None:
     time_s
         Boundary time in seconds.
     """
-    import numpy as np
-
     asset_phase.addBoundaryValue("Front", ["t"], np.asarray([float(time_s)], dtype=float))
 
 
@@ -172,8 +170,8 @@ def solve_with_standard_sequence(
     retry_non_monotonic_time
         Whether to catch ASSET's non-monotonic time-coordinate failure and retry
         with adaptive mesh disabled. This failure usually comes from adaptive
-        mesh refinement moving collocation nodes out of time order inside a
-        single ``solve_optimize_solve`` call.
+        mesh refinement moving collocation nodes out of time order during
+        the solve, optimization or recovery stage.
 
     Returns
     -------
@@ -201,7 +199,8 @@ def solve_with_standard_sequence(
             snapshots = ()
             for stage in ("solve", "optimize", "recover"):
                 started = perf_counter()
-                flag = getattr(ocp, "solve" if stage == "recover" else stage)()
+                # Initial feasibility and recovery both solve the constraints.
+                flag = ocp.optimize() if stage == "optimize" else ocp.solve()
                 name = flag.name
                 stages.append(
                     {

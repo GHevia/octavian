@@ -1,6 +1,9 @@
 # Releasing Octavian
 
-`octavian` is published to PyPI from Git tags via GitHub Actions using PyPI Trusted Publishing.
+The [Publish workflow](.github/workflows/publish.yml) runs on **pushes to
+`dev`** and on tags matching `v*`. Merging a PR into `dev` can publish the
+package through the `pypi` environment. Opening a draft PR runs checks without
+starting that workflow.
 
 ## One-time setup
 
@@ -10,27 +13,25 @@
 
 ## Release steps
 
-1. Update `version` in `pyproject.toml`.
-2. Commit and merge the version bump to your release branch.
-3. Create and push an annotated tag that matches the version:
-
-```bash
-git tag -a v0.1.3 -m "Release v0.1.3"
-git push origin v0.1.3
-```
-
-4. GitHub Actions builds the sdist and wheel, smoke-tests the wheel install, and publishes to PyPI.
+1. Set a new version in `pyproject.toml` in the PR intended for release.
+   Check the current `dev` version again if another release merges first.
+2. Review the test results and the native wheel jobs for Linux and Windows.
+3. After merge, check the **Publish** run for the merged commit. It builds
+   the source distribution and native wheels, then submits them to PyPI.
+4. A version tag also triggers publishing. Check the previous run before
+   pushing a tag to avoid submitting the same version twice.
 
 ## Local verification
 
-Run these checks before tagging:
+From the development environment, run the following checks before merging.
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pytest
 python -m build
-python -m pip install dist/*.whl
-python -c "import octavian; print(octavian.__name__)"
-pytest
 ```
 
-Confirm that the built artifacts contain `octavian/viz/data/cartoon_earth_map.png` and `octavian/viz/data/earth_map.jpg`.
+Install the matching wheel in a clean environment and import it from outside
+the checkout. Verify that the distribution includes the compiled gravity
+backend, `octavian/constraints/__init__.py`, both visualization maps and
+the bundled ephemeris. The [wheel workflow](.github/workflows/native-wheels.yml)
+shows the checks for each platform.

@@ -66,10 +66,10 @@ from .relative import (
     RelativeElementPropagationResult,
     RelativePropagationMode,
 )
+from .result import RendezvousResult
 from .solution import Solution
 from .solvers import SolverOptions
 from .solvers.preconfigured import (
-    RendezvousResult,
     solve,
     solve_two_impulse_free_time,
     solve_two_impulse_precoast,
