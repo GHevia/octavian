@@ -12,7 +12,7 @@ from ...coordinates import StateLayout
 from ...relative import RelativePropagationMode
 from . import (
     nonlinear_relative_compiler,
-    phase_compiler,
+    phase_models,
 )
 from .boundary_targets import departure_velocity, explicit_velocity_target
 from .mission_context import MissionContext
@@ -37,9 +37,9 @@ def apply_objectives(built: Sequence[PhaseBuild], context: MissionContext) -> No
 
     if weights.minimize_dv:
         first, last = built[0], built[-1]
-        if phase_compiler.has_impulsive_variable(first.ph, "Front"):
+        if phase_models.has_impulsive_variable(first.ph, "Front"):
             _velocity_cost(first, "Front", departure_velocity(first.ph), context)
-        if phase_compiler.has_impulsive_variable(last.ph, "Back"):
+        if phase_models.has_impulsive_variable(last.ph, "Back"):
             target = explicit_velocity_target(last.ph, "Back")
             if target is not None:
                 _velocity_cost(last, "Back", target, context)
@@ -64,7 +64,7 @@ def _velocity_cost(
     context: MissionContext,
 ) -> None:
     """Penalize the velocity jump in Cartesian or chief-relative coordinates."""
-    model = phase_compiler.nonlinear_relative_model(build.ph)
+    model = phase_models.nonlinear_relative_model(build.ph)
     weight = context.weights.dv_weight
     velocity_unit = context.scaling.velocity_mps
     if model is not None and model.propagation_mode is RelativePropagationMode.COUPLED_ECI:

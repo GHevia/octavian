@@ -15,7 +15,7 @@ from ...astro.lambert import select_best_lambert_seed
 from ...astro.types import as_vec3
 from ...phase import Phase
 from .. import constraint_compiler
-from . import phase_compiler
+from . import phase_models
 from .boundary_targets import guess_velocity_target, terminal_target
 
 
@@ -473,7 +473,7 @@ def front_impulse_velocity_targets(phases: Sequence[Phase]) -> dict[int, np.ndar
         if idx == 0 or ph.previous is None:
             continue
         link_kind = (ph.link.kind if ph.link is not None else "continuous").lower()
-        if link_kind != "continuous" and phase_compiler.has_impulsive_variable(ph, "Front"):
+        if link_kind != "continuous" and phase_models.has_impulsive_variable(ph, "Front"):
             front_impulse_idxs.append(idx)
 
     if not front_impulse_idxs:

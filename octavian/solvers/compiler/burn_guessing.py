@@ -14,7 +14,7 @@ from ...phase import Phase
 from ...relative.transforms import ric_basis
 from .. import constraint_compiler
 from . import (
-    phase_compiler,
+    phase_models,
     powered_guessing,
     qlaw_guessing,
 )
@@ -51,11 +51,11 @@ def low_thrust_guess(
     spacecraft = phase.spacecraft
     if isinstance(spacecraft, str) or spacecraft is None:
         raise ValueError("Low-thrust spiral seeding requires a Spacecraft object.")
-    thruster = phase_compiler.first_thruster(phase)
+    thruster = phase_models.first_thruster(phase)
     if isinstance(config, LowThrustQLawGuess):
         if phase.final_state is None:
             raise ValueError("Q-law requires final_state defining the full target orbit.")
-        control = phase_compiler.thrust_control_for_phase(phase)
+        control = phase_models.thrust_control_for_phase(phase)
         if control.representation != "vector":
             raise ValueError("Q-law seeding currently requires vector thrust control.")
         rows, info = qlaw_guessing.build_low_thrust_qlaw_seed(
@@ -147,9 +147,9 @@ def burn_coast_burn_guesses(
 
     burn0, coast, burn1 = phases
     if not (
-        phase_compiler.is_powered_phase(burn0)
-        and phase_compiler.is_coast_like(coast)
-        and phase_compiler.is_powered_phase(burn1)
+        phase_models.is_powered_phase(burn0)
+        and phase_models.is_coast_like(coast)
+        and phase_models.is_powered_phase(burn1)
     ):
         return {}, {}
 

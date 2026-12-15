@@ -21,7 +21,7 @@ SUPPORTED_THIRD_BODY_MU_M3PS2 = {
 }
 
 
-def _central_body_name(dynamics) -> str:
+def central_body_name(dynamics) -> str:
     """Return the physical central body behind inertial or relative metadata."""
     central_body = getattr(dynamics, "central_body", None)
     name = getattr(central_body, "name", central_body)
@@ -54,12 +54,12 @@ def phase_perturbations(phase: Phase):
             "unsupported third bodies: "
             f"{', '.join(unsupported_bodies)}."
         )
-    if third_bodies and _central_body_name(dynamics) != "earth":
+    if third_bodies and central_body_name(dynamics) != "earth":
         raise ValueError(
             "The bundled Sun/Moon BSP is Earth-centered, so third-body gravity "
             "requires an Earth central body."
         )
-    if perturbations.srp and _central_body_name(dynamics) != "earth":
+    if perturbations.srp and central_body_name(dynamics) != "earth":
         raise ValueError(
             "The bundled Sun BSP is Earth-centered, so SRP currently "
             "requires Earth-centered inertial dynamics."

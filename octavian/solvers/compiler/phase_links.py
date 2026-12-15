@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from ...coordinates import StateLayout
-from . import phase_compiler
+from . import phase_models
 from .mission_context import MissionContext
 from .objective_compiler import apply_link_cost
 from .phase_compiler import PhaseBuild
@@ -35,13 +35,13 @@ def apply_links(ocp: Any, built: Sequence[PhaseBuild], context: MissionContext) 
             previous.layout,
             current.layout,
             continuous=continuous,
-            relative=phase_compiler.is_relative_phase(current.ph),
+            relative=phase_models.is_relative_phase(current.ph),
         )
         ocp.addForwardLinkEqualCon(previous.asset_phase, current.asset_phase, groups)
         if (
             not continuous
             and context.weights.minimize_dv
-            and phase_compiler.has_impulsive_variable(current.ph, "Front")
+            and phase_models.has_impulsive_variable(current.ph, "Front")
         ):
             apply_link_cost(ocp, previous, current, context)
 

@@ -25,6 +25,7 @@ from ..third_bodies import (
 from . import (
     nonlinear_relative_compiler,
     phase_compiler,
+    phase_models,
 )
 from .mission_context import MissionContext
 from .phase_compiler import PhaseBuild
@@ -41,7 +42,7 @@ def configure_problem(
     configure_optimizer(ocp.optimizer, options)
     set_ocp_threads(ocp, options.asset_threads)
     nonlinear_ephemeris_phase = any(
-        phase_compiler.nonlinear_relative_model(build.ph) is not None
+        phase_models.nonlinear_relative_model(build.ph) is not None
         and bool(
             tables_for_phase(build.ph, third_body_tables)
             or sun_table_for_phase(build.ph, third_body_tables)
@@ -70,7 +71,7 @@ def _set_units(build: PhaseBuild, solver_scaling: SolverScaling) -> None:
     r_unit = solver_scaling.length_m
     v_unit = solver_scaling.velocity_mps
     t_unit = solver_scaling.time_s
-    nonlinear_model = phase_compiler.nonlinear_relative_model(build.ph)
+    nonlinear_model = phase_models.nonlinear_relative_model(build.ph)
     if nonlinear_model is not None:
         chief = nonlinear_model.chief_initial_state_eci
         absolute_position_unit_m = float(np.linalg.norm(chief.r_m))
@@ -138,7 +139,7 @@ def apply_phase_constraints(built: Sequence[PhaseBuild], context: MissionContext
         phase = build.compile_phase or build.ph
         _apply_initial_conditions(build, built)
         _apply_time_bounds(build)
-        nonlinear_model = phase_compiler.nonlinear_relative_model(phase)
+        nonlinear_model = phase_models.nonlinear_relative_model(phase)
         relative_expressions = (
             nonlinear_relative_compiler.relative_state_expressions(
                 phase,
@@ -155,9 +156,9 @@ def apply_phase_constraints(built: Sequence[PhaseBuild], context: MissionContext
             declared_phase=phase,
             phase_index=build.index,
             mu_m3ps2=context.mu_m3ps2,
-            cr3bp_system=phase_compiler.cr3bp_model(phase),
-            cr3bp_dimensional=phase_compiler.cr3bp_is_dimensional(phase),
-            is_relative_phase=phase_compiler.is_relative_phase(phase),
+            cr3bp_system=phase_models.cr3bp_model(phase),
+            cr3bp_dimensional=phase_models.cr3bp_is_dimensional(phase),
+            is_relative_phase=phase_models.is_relative_phase(phase),
             relative_expressions=relative_expressions,
             third_body_tables=third_body_tables,
             solar_direction_table=asset_solar_direction_tables.get(build.index),
@@ -173,7 +174,7 @@ def _apply_initial_conditions(build: PhaseBuild, built: Sequence[PhaseBuild]) ->
     """Fix time, chief, mass and attitude only at the start of the relevant chain."""
     phase = build.compile_phase or build.ph
     asset_phase = build.asset_phase
-    nonlinear_model = phase_compiler.nonlinear_relative_model(phase)
+    nonlinear_model = phase_models.nonlinear_relative_model(phase)
     if build.index == 0:
         fix_front_time(asset_phase, 0.0)
     if nonlinear_model is not None and phase.previous is None:

@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 
 from .control import ThrustControl
-from .events import BoundaryEvent
+from .events import BoundaryEvent, normalize_boundary
 from .links import Link
 from .links import continuous as continuous_link
 from .links import impulsive as impulsive_link
@@ -94,20 +94,8 @@ class Phase:
         Returns:
             ``True`` if the phase has an impulse event at that boundary.
         """
-        normalized_where = (where or "").strip().lower()
-        boundary = (
-            "Front"
-            if normalized_where in ("front", "start", "initial", "t0")
-            else "Back"
-            if normalized_where in ("back", "end", "final", "tf")
-            else None
-        )
-        if boundary is None:
-            raise ValueError("where must be 'front' or 'back'.")
-        return any(
-            getattr(event, "kind", "") == "impulse" and getattr(event, "where", "") == boundary
-            for event in self.events
-        )
+        boundary = normalize_boundary(where)
+        return any(event.kind == "impulse" and event.where == boundary for event in self.events)
 
     def validate(self) -> None:
         """Validate that the phase has the required data to solve.

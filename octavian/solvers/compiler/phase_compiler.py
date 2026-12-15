@@ -1,4 +1,4 @@
-"""Phase classification, dynamics selection, and ASSET phase construction."""
+"""Shape guess rows, constrain controls and build one ASSET phase."""
 
 from __future__ import annotations
 
@@ -9,64 +9,52 @@ from typing import Any
 import numpy as np
 
 from ..._asset import Tmodes
-from ...astro.kepler import cartesian_to_classic
 from ...astro.types import as_vec3
-from ...cislunar import CR3BPODE, CR3BPSystem
 from ...control import ThrustControl
 from ...coordinates import (
     CARTESIAN,
-    CARTESIAN_MASS,
-    CARTESIAN_MASS_EULER_COAST,
-    CARTESIAN_MASS_EULER_THRUST,
-    CARTESIAN_MASS_FIXED_THRUST,
     CARTESIAN_MASS_THRUST,
     CLASSICAL_RELATIVE_ELEMENTS,
     COUPLED_RELATIVE_ECI,
-    COUPLED_RELATIVE_ECI_MASS,
-    COUPLED_RELATIVE_ECI_MASS_EULER_COAST,
-    COUPLED_RELATIVE_ECI_MASS_EULER_THRUST,
-    COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST,
-    COUPLED_RELATIVE_ECI_MASS_THRUST,
-    COUPLED_RELATIVE_RIC,
     DAMICO_RELATIVE_ELEMENTS,
-    RELATIVE_CARTESIAN,
     StateLayout,
 )
 from ...dynamics import (
-    FiniteThrustECI,
-    MassCoastECI,
-    PerturbedECI,
     ThirdBodyTable,
-    TwoBodyECI,
 )
-from ...forces import EARTH_EXPONENTIAL_ATMOSPHERE
 from ...phase import Phase
 from ...relative import (
-    ClohessyWiltshire,
     NonlinearRelative,
     RelativePropagationMode,
     relative_state_to_classical_relative_orbital_elements,
     relative_state_to_relative_orbital_elements,
 )
-from ...relative.dynamics import (
-    ClohessyWiltshireODE,
-    CoupledRelativeMassCoastODE,
-    CoupledRelativeODE,
-    CoupledRelativeRICODE,
-    FiniteThrustRelativeODE,
-    NonlinearRelativeRICODE,
-    RelativeOrbitalElementsODE,
-)
 from ...relative.solar import circular_chief_state
 from ...relative.transforms import relative_to_inertial_state, ric_basis
-from ...spacecraft import Spacecraft
 from ...specs import BoundaryState
-from ...variables import ImpulsiveDeltaV
 from ..third_bodies import (
-    phase_perturbations,
     sun_table_for_phase,
     tables_for_phase,
 )
+from .phase_dynamics import ode_for_phase
+from .phase_models import compile_phase_dimensions as compile_phase_dimensions
+from .phase_models import cr3bp_is_dimensional as cr3bp_is_dimensional
+from .phase_models import cr3bp_model as cr3bp_model
+from .phase_models import cwh_model as cwh_model
+from .phase_models import first_thruster as first_thruster
+from .phase_models import has_impulsive_variable as has_impulsive_variable
+from .phase_models import is_chemical_burn as is_chemical_burn
+from .phase_models import is_coast_like as is_coast_like
+from .phase_models import is_powered_phase as is_powered_phase
+from .phase_models import is_relative_phase as is_relative_phase
+from .phase_models import layout_for_phase as layout_for_phase
+from .phase_models import mass_state_phase_indices as mass_state_phase_indices
+from .phase_models import nonlinear_relative_model as nonlinear_relative_model
+from .phase_models import phase_dimensions as phase_dimensions
+from .phase_models import powered_phase_kind as powered_phase_kind
+from .phase_models import thrust_control_for_phase as thrust_control_for_phase
+from .phase_models import validate_chemical_burn_transfer as validate_chemical_burn_transfer
+from .phase_models import validate_powered_phase_chain as validate_powered_phase_chain
 
 
 @dataclass(slots=True)
@@ -108,478 +96,6 @@ class PhaseBuild:
     def is_chemical_burn(self) -> bool:
         """Return whether this is a legacy chemical-burn phase."""
         return self.powered_kind == "chemical_burn"
-
-
-def has_impulsive_variable(phase: Phase, where: str) -> bool:
-    """Return whether a phase declares an impulsive delta-v at a boundary."""
-    normalized_where = (where or "").strip().lower()
-    location = "Front" if normalized_where in ("front", "start", "initial", "t0") else "Back"
-    for variable in getattr(phase, "variables", []) or []:
-        if isinstance(variable, ImpulsiveDeltaV) and getattr(variable, "where", "") == location:
-            return True
-    for event in getattr(phase, "events", []) or []:
-        if getattr(event, "kind", "") == "impulse" and getattr(event, "where", "") == location:
-            return True
-    return False
-
-
-def is_chemical_burn(phase: Phase) -> bool:
-    """Return whether a phase uses finite chemical-burn dynamics."""
-    return powered_phase_kind(phase) == "chemical_burn"
-
-
-def powered_phase_kind(phase: Phase) -> str | None:
-    """Return the normalized propulsion kind for a finite-thrust phase."""
-    normalized_mode = (getattr(phase, "mode", "") or "").strip().lower().replace("-", "_")
-    if normalized_mode in ("burn", "chemical_burn", "finite_burn"):
-        return "chemical_burn"
-    if normalized_mode in ("powered", "finite_thrust"):
-        return "finite_thrust"
-    if normalized_mode == "low_thrust":
-        return "low_thrust"
-    return None
-
-
-def is_powered_phase(phase: Phase) -> bool:
-    """Return whether a phase uses the finite-thrust state and control model."""
-    return powered_phase_kind(phase) is not None
-
-
-def thrust_control_for_phase(phase: Phase) -> ThrustControl:
-    """Return a phase's explicit control representation or legacy default."""
-    return phase.thrust_control or ThrustControl.vector()
-
-
-def is_coast_like(phase: Phase) -> bool:
-    """Return whether a phase uses coast-like translational dynamics."""
-    normalized_mode = (getattr(phase, "mode", "") or "").strip().lower().replace("-", "_")
-    return normalized_mode in ("coast", "transfer", "rendezvous", "relative_coast", "cwh")
-
-
-def cwh_model(phase: Phase) -> ClohessyWiltshire | None:
-    """Return the phase's CWH model, when configured."""
-    dynamics = phase.dynamics
-    model = dynamics.model if dynamics is not None else None
-    return model if isinstance(model, ClohessyWiltshire) else None
-
-
-def nonlinear_relative_model(phase: Phase) -> NonlinearRelative | None:
-    """Return the phase's full nonlinear relative model, when configured."""
-    dynamics = phase.dynamics
-    model = dynamics.model if dynamics is not None else None
-    return model if isinstance(model, NonlinearRelative) else None
-
-
-def is_relative_phase(phase: Phase) -> bool:
-    """Return whether a phase uses either full relative dynamics or CWH."""
-    return cwh_model(phase) is not None or nonlinear_relative_model(phase) is not None
-
-
-def cr3bp_model(phase: Phase) -> CR3BPSystem | None:
-    """Return a phase's CR3BP system, when configured."""
-    dynamics = phase.dynamics
-    model = dynamics.model if dynamics is not None else None
-    return model if isinstance(model, CR3BPSystem) else None
-
-
-def cr3bp_is_dimensional(phase: Phase) -> bool:
-    """Return whether a CR3BP phase uses SI rather than canonical variables."""
-    dynamics = phase.dynamics
-    return bool(dynamics.cr3bp_dimensional) if dynamics is not None else True
-
-
-def mass_state_phase_indices(phases: Sequence[Phase]) -> set[int]:
-    """Return phases that carry mass across a continuous powered chain."""
-    powered_indices = [idx for idx, phase in enumerate(phases) if is_powered_phase(phase)]
-    if not powered_indices:
-        return set()
-
-    first_powered = powered_indices[0]
-    last_powered = powered_indices[-1]
-    return set(range(first_powered, last_powered + 1))
-
-
-def validate_powered_phase_chain(phases: Sequence[Phase]) -> None:
-    """Validate spacecraft and phase continuity for finite-thrust phases.
-
-    Powered phases may appear alone or in any coast/powered sequence. Coast
-    phases between the first and last powered phases carry mass so continuity
-    links preserve propellant depletion across the chain.
-    """
-    powered_indices = [idx for idx, phase in enumerate(phases) if is_powered_phase(phase)]
-    if not powered_indices:
-        return
-
-    reference_spacecraft = None
-    chain_controls: list[ThrustControl] = []
-    for idx in range(powered_indices[0], powered_indices[-1] + 1):
-        phase = phases[idx]
-        chain_controls.append(thrust_control_for_phase(phase))
-        if not (is_powered_phase(phase) or is_coast_like(phase)):
-            raise ValueError(
-                "Phases between powered phases must use powered or coast-like dynamics; "
-                f"phase {phase.name!r} has mode={phase.mode!r}."
-            )
-        spacecraft = getattr(phase, "spacecraft", None)
-        if isinstance(spacecraft, str) or spacecraft is None:
-            raise ValueError(f"Mass-carrying phase {phase.name!r} requires a Spacecraft object.")
-        if reference_spacecraft is None:
-            reference_spacecraft = spacecraft
-        elif spacecraft != reference_spacecraft:
-            raise ValueError(
-                "A powered phase chain must use one Spacecraft configuration so mass continuity "
-                f"is unambiguous; phase {phase.name!r} uses {spacecraft.name!r}."
-            )
-        if is_powered_phase(phase):
-            thruster = first_thruster(phase)
-            if float(thruster.thrust_N) <= 0.0 or float(thruster.isp_s) <= 0.0:
-                raise ValueError(
-                    f"Powered phase {phase.name!r} requires thrust_N > 0 and isp_s > 0."
-                )
-    attitude_controls = [control for control in chain_controls if control.carries_attitude]
-    if attitude_controls:
-        if len(attitude_controls) != len(chain_controls):
-            raise ValueError(
-                "Euler attitude continuity requires every burn and intermediate "
-                "coast in the powered chain to use ThrustControl.euler(...)."
-            )
-        frames = {control.frame for control in attitude_controls}
-        if len(frames) != 1:
-            raise ValueError("Linked Euler attitude phases must use one reference frame")
-
-
-def validate_chemical_burn_transfer(phases: Sequence[Phase]) -> None:
-    """Compatibility alias for :func:`validate_powered_phase_chain`."""
-    validate_powered_phase_chain(phases)
-
-
-def first_thruster(phase: Phase):
-    """Return the configured thruster for a powered phase."""
-    spacecraft = getattr(phase, "spacecraft", None)
-    if isinstance(spacecraft, str) or spacecraft is None:
-        raise ValueError(f"Powered phase {phase.name!r} requires a Spacecraft object.")
-    thruster_name = str(getattr(phase, "info", {}).get("thruster", "main"))
-    thruster = spacecraft.get_thruster(thruster_name)
-    if thruster is not None:
-        return thruster
-    if len(spacecraft.thrusters) == 1:
-        return spacecraft.thrusters[0]
-    raise KeyError(f"No thruster named {thruster_name!r} on spacecraft {spacecraft.name!r}")
-
-
-def _cannonball_force_options(
-    phase: Phase,
-    *,
-    sun_table: ThirdBodyTable | None,
-) -> dict[str, Any]:
-    """Return validated drag/SRP options for one phase spacecraft."""
-    dynamics = phase.dynamics
-    if dynamics is None:
-        raise ValueError(f"Phase {phase.name!r} is missing dynamics.")
-    perturbations = phase_perturbations(phase)
-    if not perturbations.drag and not perturbations.srp:
-        return {
-            "drag": False,
-            "srp": False,
-            "atmosphere": None,
-            "sun_table": None,
-            "solar_pressure_at_1au_Npm2": perturbations.solar_pressure_at_1au_Npm2,
-        }
-    spacecraft = phase.spacecraft
-    if not isinstance(spacecraft, Spacecraft):
-        raise ValueError(
-            f"Phase {phase.name!r} requires a Spacecraft object when drag or SRP is enabled."
-        )
-    if spacecraft.initial_mass_kg <= 0.0:
-        raise ValueError(f"Spacecraft {spacecraft.name!r} requires positive mass for drag or SRP.")
-    if perturbations.drag and spacecraft.cannonball.drag_area_m2 <= 0.0:
-        raise ValueError(
-            f"Spacecraft {spacecraft.name!r} requires cannonball.drag_area_m2 > 0 "
-            "when drag is enabled."
-        )
-    if perturbations.srp and spacecraft.cannonball.srp_area_m2 <= 0.0:
-        raise ValueError(
-            f"Spacecraft {spacecraft.name!r} requires cannonball.srp_area_m2 > 0 "
-            "when SRP is enabled."
-        )
-    atmosphere = perturbations.atmosphere
-    if perturbations.drag and atmosphere is None:
-        central_body = getattr(dynamics, "central_body", None)
-        central_body_name = getattr(central_body, "name", central_body)
-        if central_body_name is None:
-            central_body_name = getattr(
-                getattr(getattr(dynamics, "model", None), "central_body", None),
-                "name",
-                None,
-            )
-        if central_body_name is None:
-            central_body_name = getattr(dynamics.frame, "origin", "")
-        if str(central_body_name).strip().lower() != "earth":
-            raise ValueError("Non-Earth drag dynamics require Perturbations(atmosphere=...).")
-        atmosphere = EARTH_EXPONENTIAL_ATMOSPHERE
-    if perturbations.srp and sun_table is None:
-        raise ValueError("SRP dynamics require a sampled Sun ephemeris table.")
-    return {
-        "drag": bool(perturbations.drag),
-        "srp": bool(perturbations.srp),
-        "atmosphere": atmosphere,
-        "sun_table": sun_table,
-        "solar_pressure_at_1au_Npm2": perturbations.solar_pressure_at_1au_Npm2,
-    }
-
-
-def ode_for_phase(
-    phase: Phase,
-    *,
-    carries_mass: bool = False,
-    third_body_tables: Sequence[ThirdBodyTable] = (),
-    sun_table: ThirdBodyTable | None = None,
-):
-    """Construct the ASSET ODE selected by phase intent and environment."""
-    dynamics = phase.dynamics
-    if dynamics is None:
-        raise ValueError(f"Phase {phase.name!r} is missing dynamics.")
-    perturbations = phase_perturbations(phase)
-    three_body_model = cr3bp_model(phase)
-    if three_body_model is not None:
-        if is_powered_phase(phase) or carries_mass:
-            raise ValueError("CR3BP phases currently support ballistic coast dynamics only")
-        if any(
-            (
-                perturbations.j2,
-                perturbations.spherical_harmonics is not None,
-                perturbations.srp,
-                perturbations.drag,
-                bool(third_body_tables),
-            )
-        ):
-            raise ValueError("CR3BP phases cannot include additional perturbations")
-        return CR3BPODE(
-            system=three_body_model,
-            dimensional=cr3bp_is_dimensional(phase),
-        )
-    relative_model = cwh_model(phase)
-    if relative_model is not None:
-        if is_powered_phase(phase) or carries_mass:
-            raise ValueError("CWH phases do not yet support finite-thrust or mass states.")
-        if (
-            perturbations.spherical_harmonics is not None
-            or perturbations.j2
-            or perturbations.drag
-            or perturbations.srp
-            or third_body_tables
-        ):
-            raise ValueError(
-                "Dynamics.cwh is an unforced linear model and cannot include "
-                "perturbations. Use Dynamics.relative(...) for exact nonlinear "
-                "chief/deputy propagation with perturbations."
-            )
-        return ClohessyWiltshireODE(mean_motion_radps=relative_model.mean_motion_radps)
-    nonlinear_model = nonlinear_relative_model(phase)
-    if nonlinear_model is not None:
-        mode = nonlinear_model.propagation_mode
-        has_perturbations = any(
-            (
-                perturbations.j2,
-                perturbations.spherical_harmonics is not None,
-                perturbations.srp,
-                perturbations.drag,
-                bool(third_body_tables),
-            )
-        )
-        if mode is not RelativePropagationMode.COUPLED_ECI and has_perturbations:
-            raise ValueError(
-                f"Relative propagation mode {mode.value!r} is a two-body "
-                "formulation and cannot include perturbations. Use "
-                "propagation_mode='coupled_eci' for perturbations."
-            )
-        if (is_powered_phase(phase) or carries_mass) and (
-            mode is not RelativePropagationMode.COUPLED_ECI
-        ):
-            raise ValueError(
-                "Relative finite-thrust and mass-carrying coast phases require "
-                "propagation_mode='coupled_eci'. Native RIC and relative-element "
-                "thrust formulations are not implemented yet."
-            )
-        force_options = {
-            "mu_m3ps2": float(dynamics.mu_m3ps2),
-            "j2": bool(perturbations.j2),
-            "spherical_harmonics": perturbations.spherical_harmonics,
-            "central_body_radius_m": float(dynamics.central_body_radius_m),
-            "j2_coefficient": float(dynamics.j2_coefficient),
-            "third_body_tables": tuple(third_body_tables),
-            **_cannonball_force_options(phase, sun_table=sun_table),
-        }
-        deputy = phase.spacecraft
-        if not isinstance(deputy, Spacecraft):
-            raise ValueError(f"Relative phase {phase.name!r} requires a Spacecraft object.")
-        chief = nonlinear_model.chief_spacecraft
-        chief_uses_cannonball_force = chief is not None and (
-            (perturbations.drag and chief.cannonball.drag_area_m2 > 0.0)
-            or (perturbations.srp and chief.cannonball.srp_area_m2 > 0.0)
-        )
-        if chief_uses_cannonball_force and chief.initial_mass_kg <= 0.0:
-            raise ValueError(
-                f"Chief spacecraft {chief.name!r} requires positive mass for drag or SRP."
-            )
-        force_options.update(
-            {
-                "chief_mass_kg": (float(chief.initial_mass_kg) if chief is not None else 1.0),
-                "chief_cannonball": (chief.cannonball if chief is not None else None),
-                "deputy_cannonball": deputy.cannonball,
-            }
-        )
-        if is_powered_phase(phase):
-            thruster = first_thruster(phase)
-            return FiniteThrustRelativeODE(
-                thrust_N=float(thruster.thrust_N),
-                isp_s=float(thruster.isp_s),
-                thrust_control=thrust_control_for_phase(phase),
-                **force_options,
-            )
-        if carries_mass:
-            return CoupledRelativeMassCoastODE(
-                thrust_control=thrust_control_for_phase(phase),
-                **force_options,
-            )
-        if mode is RelativePropagationMode.COUPLED_ECI:
-            return CoupledRelativeODE(
-                deputy_mass_kg=float(deputy.initial_mass_kg),
-                **force_options,
-            )
-        if mode is RelativePropagationMode.COUPLED_RIC:
-            return CoupledRelativeRICODE(
-                mu_m3ps2=float(dynamics.mu_m3ps2),
-            )
-        if mode is RelativePropagationMode.NONLINEAR_RIC:
-            return NonlinearRelativeRICODE(
-                mu_m3ps2=float(dynamics.mu_m3ps2),
-                chief_orbit_radius_m=float(
-                    np.linalg.norm(nonlinear_model.chief_initial_state_eci.r_m)
-                ),
-            )
-        chief_elements = cartesian_to_classic(
-            r_m=nonlinear_model.chief_initial_state_eci.r_m,
-            v_mps=nonlinear_model.chief_initial_state_eci.v_mps,
-            mu_m3ps2=float(dynamics.mu_m3ps2),
-        )
-        return RelativeOrbitalElementsODE(
-            mu_m3ps2=float(dynamics.mu_m3ps2),
-            chief_semi_major_axis_m=float(chief_elements["a_m"]),
-            representation=mode.value,
-        )
-    if is_powered_phase(phase):
-        thruster = first_thruster(phase)
-        spacecraft = phase.spacecraft
-        if not isinstance(spacecraft, Spacecraft):
-            raise ValueError(f"Powered phase {phase.name!r} requires a Spacecraft object.")
-        return FiniteThrustECI(
-            mu_m3ps2=float(dynamics.mu_m3ps2),
-            thrust_N=float(thruster.thrust_N),
-            isp_s=float(thruster.isp_s),
-            j2=bool(perturbations.j2),
-            spherical_harmonics=perturbations.spherical_harmonics,
-            central_body_radius_m=float(dynamics.central_body_radius_m),
-            j2_coefficient=float(dynamics.j2_coefficient),
-            third_body_tables=tuple(third_body_tables),
-            thrust_control=thrust_control_for_phase(phase),
-            cannonball=spacecraft.cannonball,
-            **_cannonball_force_options(phase, sun_table=sun_table),
-        )
-    if carries_mass:
-        spacecraft = phase.spacecraft
-        if not isinstance(spacecraft, Spacecraft):
-            raise ValueError(f"Mass-carrying phase {phase.name!r} requires a Spacecraft object.")
-        return MassCoastECI(
-            mu_m3ps2=float(dynamics.mu_m3ps2),
-            j2=bool(perturbations.j2),
-            spherical_harmonics=perturbations.spherical_harmonics,
-            central_body_radius_m=float(dynamics.central_body_radius_m),
-            j2_coefficient=float(dynamics.j2_coefficient),
-            third_body_tables=tuple(third_body_tables),
-            thrust_control=thrust_control_for_phase(phase),
-            cannonball=spacecraft.cannonball,
-            **_cannonball_force_options(phase, sun_table=sun_table),
-        )
-    if (
-        perturbations.spherical_harmonics is not None
-        or perturbations.j2
-        or perturbations.drag
-        or perturbations.srp
-        or third_body_tables
-    ):
-        spacecraft = phase.spacecraft
-        if not isinstance(spacecraft, Spacecraft):
-            raise ValueError(f"Perturbed phase {phase.name!r} requires a Spacecraft object.")
-        return PerturbedECI(
-            mu_m3ps2=float(dynamics.mu_m3ps2),
-            j2=bool(perturbations.j2),
-            spherical_harmonics=perturbations.spherical_harmonics,
-            central_body_radius_m=float(dynamics.central_body_radius_m),
-            j2_coefficient=float(dynamics.j2_coefficient),
-            third_body_tables=tuple(third_body_tables),
-            spacecraft_mass_kg=float(spacecraft.initial_mass_kg),
-            cannonball=spacecraft.cannonball,
-            **_cannonball_force_options(phase, sun_table=sun_table),
-        )
-    return TwoBodyECI(mu_m3ps2=float(dynamics.mu_m3ps2))
-
-
-def phase_dimensions(phase: Phase) -> tuple[int, int, bool]:
-    """Return user-visible state and control dimensions for a phase."""
-    layout = layout_for_phase(phase)
-    return layout.state_dim, layout.control_dim, is_powered_phase(phase)
-
-
-def layout_for_phase(phase: Phase, *, carries_mass: bool = False) -> StateLayout:
-    """Return the named state/control layout required by a phase."""
-    if cr3bp_model(phase) is not None:
-        return CARTESIAN
-    if cwh_model(phase) is not None:
-        return RELATIVE_CARTESIAN
-    relative_model = nonlinear_relative_model(phase)
-    control = thrust_control_for_phase(phase)
-    if relative_model is not None:
-        if relative_model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
-            if is_powered_phase(phase):
-                if control.representation == "fixed":
-                    return COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST
-                if control.representation == "euler":
-                    return COUPLED_RELATIVE_ECI_MASS_EULER_THRUST
-                return COUPLED_RELATIVE_ECI_MASS_THRUST
-            if carries_mass:
-                if control.representation == "euler":
-                    return COUPLED_RELATIVE_ECI_MASS_EULER_COAST
-                return COUPLED_RELATIVE_ECI_MASS
-        layouts = {
-            RelativePropagationMode.COUPLED_ECI: COUPLED_RELATIVE_ECI,
-            RelativePropagationMode.COUPLED_RIC: COUPLED_RELATIVE_RIC,
-            RelativePropagationMode.NONLINEAR_RIC: RELATIVE_CARTESIAN,
-            RelativePropagationMode.DAMICO: DAMICO_RELATIVE_ELEMENTS,
-            RelativePropagationMode.CLASSICAL_ELEMENTS: CLASSICAL_RELATIVE_ELEMENTS,
-        }
-        return layouts[relative_model.propagation_mode]
-    if is_powered_phase(phase):
-        if control.representation == "fixed":
-            return CARTESIAN_MASS_FIXED_THRUST
-        if control.representation == "euler":
-            return CARTESIAN_MASS_EULER_THRUST
-        return CARTESIAN_MASS_THRUST
-    if carries_mass:
-        if control.representation == "euler":
-            return CARTESIAN_MASS_EULER_COAST
-        return CARTESIAN_MASS
-    return CARTESIAN
-
-
-def compile_phase_dimensions(
-    phase: Phase,
-    *,
-    carries_mass: bool = False,
-) -> tuple[int, int, bool]:
-    """Return the state/control dimensions required by the compiled ODE."""
-    layout = layout_for_phase(phase, carries_mass=carries_mass)
-    return layout.state_dim, layout.control_dim, is_powered_phase(phase)
 
 
 def apply_control_constraints(
@@ -667,7 +183,7 @@ def augment_powered_guess(
     control = throttle * direction
 
     augmented: list[np.ndarray] = []
-    mass_start_kg = float(getattr(phase, "info", {}).get("_mass_guess_start_kg", mass0_kg))
+    mass_start_kg = float(phase.info.get("_mass_guess_start_kg", mass0_kg))
     control_config = thrust_control_for_phase(phase)
     attitude = _attitude_guess_start(phase, control_config)
     for index, row in enumerate(rows):
@@ -703,7 +219,7 @@ def augment_mass_coast_guess(
     mass0_kg: float,
 ) -> list[np.ndarray]:
     """Add constant mass and optional kinematic-attitude states."""
-    mass_start_kg = float(getattr(phase, "info", {}).get("_mass_guess_start_kg", mass0_kg))
+    mass_start_kg = float(phase.info.get("_mass_guess_start_kg", mass0_kg))
     control_config = thrust_control_for_phase(phase)
     attitude = _attitude_guess_start(phase, control_config)
     augmented: list[np.ndarray] = []
@@ -765,7 +281,7 @@ def augment_powered_relative_guess(
     acceleration_mps2 = float(thrust_N) / max(float(mass0_kg), 1.0)
     impulsive_burn_time_s = delta_velocity_magnitude / max(acceleration_mps2, 1.0e-12)
     throttle = min(1.0, max(0.0, impulsive_burn_time_s / duration_s)) if has_direction else 1.0e-3
-    mass_start_kg = float(getattr(phase, "info", {}).get("_mass_guess_start_kg", mass0_kg))
+    mass_start_kg = float(phase.info.get("_mass_guess_start_kg", mass0_kg))
     control_config = thrust_control_for_phase(phase)
     attitude = _attitude_guess_start(phase, control_config)
     augmented: list[np.ndarray] = []
@@ -798,7 +314,7 @@ def augment_relative_mass_coast_guess(
     mass0_kg: float,
 ) -> list[np.ndarray]:
     """Add constant deputy mass and optional attitude to relative coast rows."""
-    mass_start_kg = float(getattr(phase, "info", {}).get("_mass_guess_start_kg", mass0_kg))
+    mass_start_kg = float(phase.info.get("_mass_guess_start_kg", mass0_kg))
     control_config = thrust_control_for_phase(phase)
     attitude = _attitude_guess_start(phase, control_config)
     augmented: list[np.ndarray] = []
