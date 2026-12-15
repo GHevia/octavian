@@ -8,6 +8,8 @@ from typing import Any, ClassVar, Literal, Protocol
 
 import numpy as np
 
+from ..events import normalize_boundary
+
 Where = Literal["Front", "Back", "Path"]
 RelativeElementRepresentation = Literal["damico", "classical_elements"]
 
@@ -46,13 +48,12 @@ class ConstraintReportContext(Protocol):
 def _normalize_where(where: str) -> Where:
     """Normalize user spelling variants for constraint locations."""
     normalized = (where or "").strip().lower()
-    if normalized in ("front", "start", "initial", "t0"):
-        return "Front"
-    if normalized in ("back", "end", "final", "tf"):
-        return "Back"
     if normalized in ("path", "all", "trajectory"):
         return "Path"
-    raise ValueError(f"Unknown where={where!r}. Use 'front', 'back', or 'path'.")
+    try:
+        return normalize_boundary(where)
+    except ValueError as exc:
+        raise ValueError(f"Unknown where={where!r}. Use 'front', 'back', or 'path'.") from exc
 
 
 def _finite_float(name: str, value: float) -> float:

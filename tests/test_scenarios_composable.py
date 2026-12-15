@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _fake_solution() -> Solution:
     traj = np.zeros((3, 7), dtype=float)
+    # Give the synthetic orbit a finite plotting extent in both planar axes.
+    traj[1, :2] = [1.0, 0.5]
     traj[:, 6] = [0.0, 100.0, 200.0]
     maneuvers = [
         Maneuver(

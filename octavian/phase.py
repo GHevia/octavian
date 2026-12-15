@@ -8,14 +8,17 @@ from typing import Any
 
 import numpy as np
 
+from .constraints import Constraint
 from .control import ThrustControl
 from .events import BoundaryEvent, normalize_boundary
+from .guesses import LowThrustQLawGuess, LowThrustSpiralGuess, TrajectoryGuess
 from .links import Link
 from .links import continuous as continuous_link
 from .links import impulsive as impulsive_link
 from .models import Dynamics
 from .spacecraft import Spacecraft
 from .specs import BoundaryState
+from .variables import Variable
 
 
 @dataclass(slots=True)
@@ -52,9 +55,9 @@ class Phase:
 
     epoch: str | None = None
 
-    constraints: list[Any] = field(default_factory=list)
+    constraints: list[Constraint] = field(default_factory=list)
     events: list[BoundaryEvent] = field(default_factory=list)
-    variables: list[Any] = field(default_factory=list)
+    variables: list[Variable] = field(default_factory=list)
 
     previous: Phase | None = None
     link: Link | None = None
@@ -62,7 +65,7 @@ class Phase:
     tof_bounds_s: tuple[float, float] | None = None
     tof_is_relative: bool = False
     info: dict[str, Any] = field(default_factory=dict)
-    initial_guess: Any | None = None
+    initial_guess: LowThrustQLawGuess | LowThrustSpiralGuess | TrajectoryGuess | None = None
     thrust_control: ThrustControl | None = None
 
     def inherit_defaults(self) -> None:

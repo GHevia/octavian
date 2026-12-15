@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from ...astro.types import as_vec3
+from ...events import normalize_boundary
 from ...phase import Phase
 from .. import constraint_compiler
 
@@ -24,12 +25,13 @@ def explicit_velocity_target(phase: Phase, where: str) -> np.ndarray | None:
 
 def guess_velocity_target(phase: Phase, where: str) -> np.ndarray | None:
     """Return the best available boundary velocity anchor for guess construction."""
-    explicit_target = explicit_velocity_target(phase, where)
+    location = normalize_boundary(where)
+    explicit_target = explicit_velocity_target(phase, location)
     if explicit_target is not None:
         return explicit_target
-    if where.lower().startswith("f") and phase.initial_state is not None:
+    if location == "Front" and phase.initial_state is not None:
         return as_vec3(phase.initial_state.v_mps)
-    if where.lower().startswith("b") and phase.final_state is not None:
+    if location == "Back" and phase.final_state is not None:
         return as_vec3(phase.final_state.v_mps)
     return None
 
