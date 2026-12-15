@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 
@@ -76,3 +77,28 @@ def minimize_propellant(weight: float = 1.0) -> MinimizePropellant:
         A propellant objective declaration.
     """
     return MinimizePropellant(weight=float(weight))
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectiveWeights:
+    """Resolved costs shared by both solver backends."""
+
+    minimize_dv: bool
+    dv_weight: float
+    minimize_time: bool
+    time_weight: float
+    propellant_weight: float | None
+
+
+def resolve_objectives(objectives: Sequence[Objective], w_time: float) -> ObjectiveWeights:
+    """Use the first declaration of each cost, keeping explicit zero weights."""
+    weights: dict[str, float] = {}
+    for objective in objectives:
+        weights.setdefault(objective.kind, float(objective.weight))
+    return ObjectiveWeights(
+        minimize_dv=not objectives or "delta_v" in weights,
+        dv_weight=weights.get("delta_v", 1.0),
+        minimize_time="time" in weights or bool(w_time),
+        time_weight=weights.get("time", float(w_time)),
+        propellant_weight=weights.get("propellant"),
+    )

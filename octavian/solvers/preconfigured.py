@@ -378,9 +378,9 @@ def solve_two_impulse_free_time(
     add_back_time_bound(phase, 6, tfmin, tfmax)
 
     # Optional: if boundary impulses are disabled, fix boundary velocity to the provided boundary state.
-    if not bool(getattr(spec, "dv_front", True)):
+    if not spec.dv_front:
         phase.addBoundaryValue("Front", ["V"], as_vec3(spec.x0.v_mps))
-    if not bool(getattr(spec, "dv_back", True)):
+    if not spec.dv_back:
         phase.addBoundaryValue("Back", ["V"], as_vec3(spec.xf.v_mps))
 
     # Objectives (explicit):
@@ -391,15 +391,15 @@ def solve_two_impulse_free_time(
 
     vel_obj_scale = 1.0 / float(v_unit)
 
-    if bool(getattr(spec, "minimize_dv", True)):
-        w_dv = float(getattr(spec, "dv_weight", 1.0) or 1.0)
+    if spec.minimize_dv:
+        w_dv = float(spec.dv_weight)
 
-        if bool(getattr(spec, "dv_front", True)):
+        if spec.dv_front:
             a = vf.Arguments(3)
             dv1 = vf.sqrt((a - v0).dot(a - v0))
             phase.addStateObjective("Front", w_dv * dv1, [3, 4, 5], [], [], AutoScale=vel_obj_scale)
 
-        if bool(getattr(spec, "dv_back", True)):
+        if spec.dv_back:
             b = vf.Arguments(3)
             dv2 = vf.sqrt((vf_ - b).dot(vf_ - b))
             phase.addStateObjective("Back", w_dv * dv2, [3, 4, 5], [], [], AutoScale=vel_obj_scale)
@@ -580,7 +580,6 @@ def solve_two_impulse_precoast(
     t1_guess = float(best["t1"])
     rv1_guess = np.asarray(best["rv1"], dtype=float).reshape(6)
     r1_guess = rv1_guess[0:3]
-    rv1_guess[3:6]
     seed: LambertSeed = best["seed"]
 
     tf_guess = float(t1_guess + seed.tof_s)
@@ -609,7 +608,7 @@ def solve_two_impulse_precoast(
 
     # Phase 0 boundary: fix full state and t0, bound t1 (time index 6)
 
-    if bool(getattr(spec, "dv_front", False)):
+    if spec.dv_front:
         phase0.addBoundaryValue("Front", ["R", "t"], np.hstack([as_vec3(spec.x0.r_m), [t0]]))
     else:
         phase0.addBoundaryValue(
@@ -623,19 +622,17 @@ def solve_two_impulse_precoast(
     # Phase 1 boundary: fix final position, bound tf
     phase1.addBoundaryValue("Back", ["R"], as_vec3(spec.xf.r_m))
     # Optional: if terminal impulse is disabled, fix final velocity.
-    if not bool(getattr(spec, "dv_back", True)):
+    if not spec.dv_back:
         phase1.addBoundaryValue("Back", ["V"], as_vec3(spec.xf.v_mps))
     add_back_time_bound(phase1, 6, tfmin, tfmax)
     phase1.addLowerDeltaTimeBound(float(spec.min_dt_transfer_s))
-
-    # phase0
 
     ocp = oc.OptimalControlProblem()
     ocp.addPhase(phase0)
     ocp.addPhase(phase1)
 
     # Link constraints: choose continuity groups based on spec.link_kind
-    if str(getattr(spec, "link_kind", "impulsive")).lower() == "continuous":
+    if spec.link_kind.lower() == "continuous":
         ocp.addForwardLinkEqualCon(phase0, phase1, ["R", "V", "t"])
     else:
         ocp.addForwardLinkEqualCon(phase0, phase1, ["R", "t"])
@@ -644,11 +641,11 @@ def solve_two_impulse_precoast(
 
     vel_obj_scale = 1.0 / float(v_unit)
 
-    if bool(getattr(spec, "minimize_dv", True)):
-        w_dv = float(getattr(spec, "dv_weight", 1.0) or 1.0)
+    if spec.minimize_dv:
+        w_dv = float(spec.dv_weight)
 
         # Optional initial Δv0 at phase0 Front
-        if bool(getattr(spec, "dv_front", False)):
+        if spec.dv_front:
             v0 = as_vec3(spec.x0.v_mps)
             a0 = vf.Arguments(3)
             dv0 = vf.sqrt((a0 - v0).dot(a0 - v0))
@@ -658,8 +655,8 @@ def solve_two_impulse_precoast(
 
         # Link Δv1 only for impulsive links
         if (
-            bool(getattr(spec, "dv_link", True))
-            and str(getattr(spec, "link_kind", "impulsive")).lower() != "continuous"
+            spec.dv_link
+            and spec.link_kind.lower() != "continuous"
         ):
             a = vf.Arguments(6)
             v_minus = a.head(3)
@@ -683,7 +680,7 @@ def solve_two_impulse_precoast(
             )
 
         # Terminal Δv2
-        if bool(getattr(spec, "dv_back", True)):
+        if spec.dv_back:
             vf_ = as_vec3(spec.xf.v_mps)
             b = vf.Arguments(3)
             dv2 = vf.sqrt((vf_ - b).dot(vf_ - b))
@@ -695,7 +692,6 @@ def solve_two_impulse_precoast(
             "Back", float(spec.w_time) * at, [6], [], [], AutoScale=1.0 / float(t_unit)
         )
 
-    # ocp.optimizer.set_EContol(tol)
     ocp.optimizer.set_AccKKTtol(1e-6)
 
     opts = options or SolverOptions()
@@ -731,7 +727,7 @@ def solve_two_impulse_precoast(
     maneuvers = [
         Maneuver(r_m=traj0[-1, 0:3], t_s=float(traj0[-1, 6]), dv_mps=dv1, name="Δv1 (link)"),
     ]
-    if bool(getattr(spec, "dv_back", True)):
+    if spec.dv_back:
         maneuvers.append(
             Maneuver(r_m=traj1[-1, 0:3], t_s=float(traj1[-1, 6]), dv_mps=dv2, name="Δv2 (end)")
         )

@@ -83,6 +83,16 @@ class Perturbations:
             raise ValueError("solar_pressure_at_1au_Npm2 must be finite and positive")
         object.__setattr__(self, "solar_pressure_at_1au_Npm2", pressure)
 
+    def is_active(self) -> bool:
+        """Return whether the requested dynamics depart from central gravity."""
+        return (
+            self.j2
+            or self.spherical_harmonics is not None
+            or self.drag
+            or self.srp
+            or bool(self.active_third_bodies())
+        )
+
     def active_third_bodies(self) -> tuple[str, ...]:
         """Return normalized third-body names requested by this config."""
         names: list[str] = []
@@ -154,7 +164,7 @@ class Dynamics:
             self.j2_coefficient = body.j2_coefficient
             if self.model is None and self.frame.origin != body.name:
                 self.frame = body.inertial_frame()
-        gravity = getattr(self.active_perturbations(), "spherical_harmonics", None)
+        gravity = self.active_perturbations().spherical_harmonics
         if gravity is not None:
             self.mu_m3ps2 = gravity.resolve_mu(self.mu_m3ps2)
 
@@ -191,16 +201,7 @@ class Dynamics:
             chief_initial_state_eci=chief_initial_state_eci,
         )
         dynamics = cls(central_body=body, model=model, **kwargs)
-        perturbations = dynamics.active_perturbations()
-        if any(
-            (
-                perturbations.j2,
-                getattr(perturbations, "spherical_harmonics", None) is not None,
-                perturbations.srp,
-                perturbations.drag,
-                bool(perturbations.active_third_bodies()),
-            )
-        ):
+        if dynamics.active_perturbations().is_active():
             raise ValueError(
                 "Dynamics.cwh is an unforced linear model. Use "
                 "Dynamics.relative(...) for exact nonlinear relative motion "
@@ -294,16 +295,7 @@ class Dynamics:
             cr3bp_dimensional=bool(dimensional),
             **kwargs,
         )
-        perturbations = dynamics.active_perturbations()
-        if any(
-            (
-                perturbations.j2,
-                getattr(perturbations, "spherical_harmonics", None) is not None,
-                perturbations.srp,
-                perturbations.drag,
-                bool(perturbations.active_third_bodies()),
-            )
-        ):
+        if dynamics.active_perturbations().is_active():
             raise ValueError(
                 "Dynamics.cr3bp is the unperturbed circular restricted "
                 "three-body model and cannot include additional perturbations."

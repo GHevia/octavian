@@ -55,6 +55,7 @@ from ..astro.units import default_scaling
 from ..cislunar import CR3BPSystem, cr3bp_hermite_guess, propagate_cr3bp
 from ..coordinates import StateLayout
 from ..guesses import LowThrustQLawGuess, LowThrustSpiralGuess, TrajectoryGuess
+from ..objectives import resolve_objectives
 from ..phase import Phase
 from ..relative import (
     CWHRendezvousSeed,
@@ -128,32 +129,13 @@ def _objective_weights(mission: Mission) -> tuple[bool, float, bool, float]:
     preserves the default delta-v objective while letting explicit objectives
     decide which costs are active and how they are weighted.
     """
-    # minimize_dv, w_dv, minimize_time, w_time
-    minimize_dv = True
-    w_dv = 1.0
-    minimize_time = False
-    w_time = float(getattr(mission, "w_time", 0.0) or 0.0)
-    objs = list(getattr(mission, "objectives", []) or [])
-    if objs:
-        minimize_dv = any(getattr(o, "kind", "") == "delta_v" for o in objs)
-        for o in objs:
-            if getattr(o, "kind", "") == "delta_v":
-                w_dv = float(getattr(o, "weight", 1.0))
-                break
-        for o in objs:
-            if getattr(o, "kind", "") == "time":
-                minimize_time = True
-                w_time = float(getattr(o, "weight", w_time or 1.0))
-                break
-    return bool(minimize_dv), float(w_dv), bool(minimize_time), float(w_time)
+    weights = resolve_objectives(mission.objectives, mission.w_time)
+    return weights.minimize_dv, weights.dv_weight, weights.minimize_time, weights.time_weight
 
 
 def _propellant_objective_weight(mission: Mission) -> float | None:
     """Return the propellant objective weight, or ``None`` when inactive."""
-    for objective in list(getattr(mission, "objectives", []) or []):
-        if getattr(objective, "kind", "") == "propellant":
-            return float(getattr(objective, "weight", 1.0))
-    return None
+    return resolve_objectives(mission.objectives, mission.w_time).propellant_weight
 
 
 def _relative_formulation(phase: Phase) -> str | None:
