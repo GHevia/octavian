@@ -71,7 +71,7 @@ def test_precoast_seeds_never_extend_final_time_bounds(monkeypatch: pytest.Monke
         nrevs_to_try=(0,),
     )
     propagate = precoast.propagate_cartesian_rv
-    select_seed = precoast.select_best_lambert_seed
+    select_seed = precoast.select_lambert_seed_at_times
     departures = []
     windows = []
 
@@ -82,14 +82,15 @@ def test_precoast_seeds_never_extend_final_time_bounds(monkeypatch: pytest.Monke
     def check_window(**kwargs):
         departure = departures[-1]
         assert departure >= spec.min_dt_precoast_s
-        assert kwargs["tmin_s"] >= spec.min_dt_transfer_s
-        assert departure + kwargs["tmin_s"] >= spec.tf_bounds_s[0]
-        assert departure + kwargs["tmax_s"] <= spec.tf_bounds_s[1]
-        windows.append((kwargs["tmin_s"], kwargs["tmax_s"]))
+        times = kwargs["times_s"]
+        assert np.all(times >= spec.min_dt_transfer_s)
+        assert np.all(departure + times >= spec.tf_bounds_s[0])
+        assert np.all(departure + times <= spec.tf_bounds_s[1])
+        windows.append(times)
         return select_seed(**kwargs)
 
     monkeypatch.setattr(precoast, "propagate_cartesian_rv", record_departure)
-    monkeypatch.setattr(precoast, "select_best_lambert_seed", check_window)
+    monkeypatch.setattr(precoast, "select_lambert_seed_at_times", check_window)
     result = preconfigured.solve_two_impulse_precoast(spec, options=OPTIONS)
 
     assert windows
@@ -111,6 +112,22 @@ def test_precoast_rejects_impossible_minimum_durations(overrides, message) -> No
     spec = replace(TwoImpulsePreCoastSpec(x0=initial, xf=target), **overrides)
     with pytest.raises(ValueError, match=message):
         preconfigured.solve_two_impulse_precoast(spec, options=OPTIONS)
+
+
+def test_duration_limits_keep_feasible_lambert_samples():
+    unconstrained = precoast._transfer_times(100.0, 900.0, 9, None)
+    bounded = precoast._transfer_times(100.0, 900.0, 9, (230.0, 770.0))
+    np.testing.assert_array_equal(bounded, unconstrained[2:7])
+
+
+def test_narrow_duration_window_between_grid_points_is_resampled():
+    times = precoast._transfer_times(100.0, 900.0, 9, (310.0, 320.0))
+    np.testing.assert_array_equal(times, np.linspace(310.0, 320.0, 9))
+
+
+def test_one_feasible_flight_time_is_evaluated_once():
+    times = precoast._transfer_times(100.0, 900.0, 9, (900.0, 910.0))
+    np.testing.assert_array_equal(times, [900.0])
 
 
 def test_composable_precoast_respects_both_duration_and_final_bounds():

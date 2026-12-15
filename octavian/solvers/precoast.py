@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..astro.kepler import estimate_orbital_period_s, kepler_dense_guess, propagate_cartesian_rv
-from ..astro.lambert import LambertSeed, select_best_lambert_seed
+from ..astro.lambert import LambertSeed, flight_time_grid, select_lambert_seed_at_times
 from ..specs import BoundaryState
 
 
@@ -20,6 +20,31 @@ class PrecoastGuess:
     transfer: list[np.ndarray]
     departure_s: float
     lambert: LambertSeed | None
+
+
+def _transfer_times(
+    earliest_s: float,
+    latest_s: float,
+    grid_size: int,
+    duration_bounds_s: tuple[float, float] | None,
+) -> np.ndarray:
+    """Keep feasible Lambert samples when a phase also limits its duration.
+
+    Rescaling the whole grid can switch the optimizer to another local minimum
+    even when the best original seed is feasible. Only resample if the allowed
+    interval is too narrow to retain two samples.
+    """
+    times = flight_time_grid(earliest_s, latest_s, grid_size)
+    if duration_bounds_s is None:
+        return times
+    lower = max(earliest_s, duration_bounds_s[0])
+    upper = min(latest_s, duration_bounds_s[1])
+    if lower > upper:
+        return np.empty(0)
+    feasible = times[(times >= lower) & (times <= upper)]
+    if len(feasible) < 2:
+        return flight_time_grid(lower, upper, grid_size)
+    return feasible
 
 
 def build_precoast_guess(
@@ -47,13 +72,14 @@ def build_precoast_guess(
     if not all(np.isfinite(dt) and dt > 0 for dt in (min_coast_s, min_transfer_s)):
         raise ValueError("Minimum precoast and transfer durations must be finite and positive")
     earliest_finish, latest_finish = final_bounds_s
+    required_transfer_s = min_transfer_s
     max_transfer_s = latest_finish
     if transfer_duration_s is not None:
-        min_transfer_s = max(min_transfer_s, transfer_duration_s[0])
+        required_transfer_s = max(min_transfer_s, transfer_duration_s[0])
         max_transfer_s = transfer_duration_s[1]
     earliest = max(coast_bounds_s[0], min_coast_s, earliest_finish - max_transfer_s)
-    latest = min(coast_bounds_s[1], latest_finish - min_transfer_s)
-    if latest < earliest or max_transfer_s < min_transfer_s:
+    latest = min(coast_bounds_s[1], latest_finish - required_transfer_s)
+    if latest < earliest or max_transfer_s < required_transfer_s:
         raise ValueError(
             "Time bounds leave no room for the minimum precoast and transfer durations"
         )
@@ -68,23 +94,24 @@ def build_precoast_guess(
     departure_s = 0.5 * (earliest + latest)
     for candidate in np.linspace(earliest, latest, max(2, int(precoast_grid_size))):
         duration_min = max(min_transfer_s, earliest_finish - candidate)
-        duration_max = min(max_transfer_s, latest_finish - candidate)
-        if duration_max <= duration_min:
+        duration_max = latest_finish - candidate
+        if duration_max < duration_min:
+            continue
+        times = _transfer_times(duration_min, duration_max, lambert_grid_size, transfer_duration_s)
+        if times.size == 0:
             continue
         try:
             state = propagate_cartesian_rv(initial_rv, float(candidate), mu_m3ps2)
         except (RuntimeError, ValueError, ArithmeticError):
             continue
         try:
-            seed = select_best_lambert_seed(
+            seed = select_lambert_seed_at_times(
                 r0_m=state[:3],
                 rf_m=target.r_m,
                 v0_mps=state[3:6],
                 vf_mps=target.v_mps,
                 mu_m3ps2=mu_m3ps2,
-                tmin_s=float(duration_min),
-                tmax_s=float(duration_max),
-                n_tofs=int(lambert_grid_size),
+                times_s=times,
                 nrevs=tuple(nrevs_to_try),
             )
         except RuntimeError:
@@ -105,7 +132,7 @@ def build_precoast_guess(
     if best is None:
         # The composable backend can still use a ballistic midpoint guess.
         velocity = coast[-1][3:6]
-        earliest_end = max(earliest_finish, departure_s + min_transfer_s)
+        earliest_end = max(earliest_finish, departure_s + required_transfer_s)
         latest_end = min(latest_finish, departure_s + max_transfer_s)
         end_time = 0.5 * (earliest_end + latest_end)
     else:
