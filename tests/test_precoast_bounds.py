@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("asset_asrl", exc_type=ImportError)
 
 from octavian import state, two_burn_rendezvous
-from octavian.solvers import SolverOptions, preconfigured
+from octavian.solvers import SolverOptions, precoast, preconfigured
 from octavian.specs import TwoImpulsePreCoastSpec
 
 MU = 3.986004418e14
@@ -70,8 +70,8 @@ def test_precoast_seeds_never_extend_final_time_bounds(monkeypatch: pytest.Monke
         dv_front=False,
         nrevs_to_try=(0,),
     )
-    propagate = preconfigured.propagate_cartesian_rv
-    select_seed = preconfigured.select_best_lambert_seed
+    propagate = precoast.propagate_cartesian_rv
+    select_seed = precoast.select_best_lambert_seed
     departures = []
     windows = []
 
@@ -88,8 +88,8 @@ def test_precoast_seeds_never_extend_final_time_bounds(monkeypatch: pytest.Monke
         windows.append((kwargs["tmin_s"], kwargs["tmax_s"]))
         return select_seed(**kwargs)
 
-    monkeypatch.setattr(preconfigured, "propagate_cartesian_rv", record_departure)
-    monkeypatch.setattr(preconfigured, "select_best_lambert_seed", check_window)
+    monkeypatch.setattr(precoast, "propagate_cartesian_rv", record_departure)
+    monkeypatch.setattr(precoast, "select_best_lambert_seed", check_window)
     result = preconfigured.solve_two_impulse_precoast(spec, options=OPTIONS)
 
     assert windows
@@ -111,3 +111,32 @@ def test_precoast_rejects_impossible_minimum_durations(overrides, message) -> No
     spec = replace(TwoImpulsePreCoastSpec(x0=initial, xf=target), **overrides)
     with pytest.raises(ValueError, match=message):
         preconfigured.solve_two_impulse_precoast(spec, options=OPTIONS)
+
+
+def test_composable_precoast_respects_both_duration_and_final_bounds():
+    from octavian.solvers.compiler.inertial_guessing import precoast_transfer_guess
+
+    initial, target = _boundary_states(9_000e3)
+    mission = two_burn_rendezvous(initial, target, precoast=True)
+    coast, transfer = mission.phases
+    transfer.tof_is_relative = True
+    transfer.tof_bounds_s = (3_000.0, 3_100.0)
+    coast_rows, transfer_rows = precoast_transfer_guess(
+        coast,
+        transfer,
+        mu=MU,
+        t1_bounds=(0.0, 20_000.0),
+        tf_bounds=(3_000.0, 7_000.0),
+        nsegs0=10,
+        nsegs1=20,
+        precoast_grid_size=6,
+        limit_precoast_to_one_period=False,
+        lambert_grid_size=10,
+        nrevs_to_try=(0,),
+    )
+    departure = coast_rows[-1][6]
+    arrival = transfer_rows[-1][6]
+    assert departure >= 0.1
+    assert transfer_rows[0][6] == pytest.approx(departure)
+    assert 3_000.0 <= arrival - departure <= 3_100.0
+    assert arrival <= 7_000.0

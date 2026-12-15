@@ -9,12 +9,13 @@ import numpy as np
 from ...astro.kepler import (
     estimate_orbital_period_s,
     kepler_dense_guess,
-    propagate_cartesian_rv,
 )
 from ...astro.lambert import select_best_lambert_seed
 from ...astro.types import as_vec3
 from ...phase import Phase
+from ...specs import BoundaryState
 from .. import constraint_compiler
+from ..precoast import build_precoast_guess
 from . import phase_models
 from .boundary_targets import guess_velocity_target, terminal_target
 
@@ -56,78 +57,23 @@ def precoast_transfer_guess(
     if vf_target is None:
         vf_target = as_vec3(x0.v_mps)
 
-    t1min, t1max = map(float, t1_bounds)
-    tfmin, tfmax = map(float, tf_bounds)
-
-    # candidate t1 times
-    n_t1 = max(int(precoast_grid_size), 2)
-    t1_candidates = np.linspace(t1min, t1max, n_t1)
-
-    if limit_precoast_to_one_period:
-        period_s = estimate_orbital_period_s(x0.r_m, x0.v_mps, mu)
-        if period_s is not None and t1max - t1min > 1.5 * period_s:
-            t1_candidates = np.linspace(t1min, t1min + period_s, n_t1)
-
-    rv0 = np.hstack([as_vec3(x0.r_m), as_vec3(x0.v_mps)])
-
-    best = None
-    for t1_try in t1_candidates:
-        try:
-            rv1 = propagate_cartesian_rv(rv0, float(t1_try), mu)
-        except (ValueError, RuntimeError, ArithmeticError):
-            continue
-
-        r1 = rv1[0:3]
-        v1_minus = rv1[3:6]
-
-        dtmin = max(1.0, tfmin - float(t1_try))
-        dtmax = max(dtmin + 1.0, tfmax - float(t1_try))
-
-        seed = select_best_lambert_seed(
-            r0_m=as_vec3(r1),
-            rf_m=rf,
-            v0_mps=as_vec3(v1_minus),
-            vf_mps=vf_target,
-            mu_m3ps2=mu,
-            tmin_s=float(dtmin),
-            tmax_s=float(dtmax),
-            n_tofs=int(lambert_grid_size),
-            nrevs=tuple(int(n) for n in nrevs_to_try),
-        )
-
-        dv1 = as_vec3(seed.v1_mps) - as_vec3(v1_minus)
-        dv2 = vf_target - as_vec3(seed.v2_mps)
-        score = float(np.linalg.norm(dv1) + np.linalg.norm(dv2))
-        if best is None or score < best["score"]:
-            best = {"t1": float(t1_try), "rv1": rv1, "seed": seed, "score": score}
-
-    # If all propagations fail, seed both phases at their time midpoints.
-    t1_guess = 0.5 * (t1min + t1max) if best is None else float(best["t1"])
-    coast = kepler_dense_guess(
-        r0_m=as_vec3(x0.r_m),
-        v0_mps=as_vec3(x0.v_mps),
-        t0_s=0.0,
-        tf_s=t1_guess,
-        npts=nsegs0 + 1,
+    guess = build_precoast_guess(
+        x0,
+        BoundaryState(rf, vf_target),
         mu_m3ps2=mu,
+        coast_bounds_s=t1_bounds,
+        final_bounds_s=tf_bounds,
+        min_coast_s=0.1,
+        min_transfer_s=0.1,
+        coast_segments=nsegs0,
+        transfer_segments=nsegs1,
+        precoast_grid_size=precoast_grid_size,
+        lambert_grid_size=lambert_grid_size,
+        nrevs_to_try=nrevs_to_try,
+        limit_precoast_to_one_period=limit_precoast_to_one_period,
+        transfer_duration_s=p1.tof_bounds_s if p1.tof_is_relative else None,
     )
-    if best is None:
-        position = coast[-1][:3]
-        velocity = coast[-1][3:6]
-        end_time = 0.5 * (tfmin + tfmax)
-    else:
-        position = best["rv1"][:3]
-        velocity = best["seed"].v1_mps
-        end_time = t1_guess + best["seed"].tof_s
-    transfer = kepler_dense_guess(
-        r0_m=as_vec3(position),
-        v0_mps=as_vec3(velocity),
-        t0_s=t1_guess,
-        tf_s=end_time,
-        npts=nsegs1 + 1,
-        mu_m3ps2=mu,
-    )
-    return coast, transfer
+    return guess.coast, guess.transfer
 
 
 def terminal_position_guess(

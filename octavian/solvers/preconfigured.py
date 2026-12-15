@@ -26,8 +26,8 @@ from .._asset import (
     solve_with_standard_sequence,
     vf,
 )
-from ..astro.kepler import estimate_orbital_period_s, kepler_dense_guess, propagate_cartesian_rv
-from ..astro.lambert import LambertSeed, select_best_lambert_seed
+from ..astro.kepler import kepler_dense_guess
+from ..astro.lambert import select_best_lambert_seed
 from ..astro.types import as_vec3
 from ..astro.units import default_scaling
 from ..dynamics import TwoBodyECI
@@ -35,6 +35,7 @@ from ..result import RendezvousResult
 from ..specs import TwoImpulseFreeTimeSpec, TwoImpulsePreCoastSpec
 from ..types import Maneuver
 from .options import SolverOptions
+from .precoast import build_precoast_guess
 
 
 def _require_asset() -> None:
@@ -282,93 +283,26 @@ def solve_two_impulse_precoast(
     ode = TwoBodyECI(mu_m3ps2=mu)
     t0 = 0.0
 
-    # Seed both phases with positive durations inside the requested time bounds.
-    min_precoast = float(spec.min_dt_precoast_s)
-    min_transfer = float(spec.min_dt_transfer_s)
-    if not all(np.isfinite(dt) and dt > 0.0 for dt in (min_precoast, min_transfer)):
-        raise ValueError("Minimum precoast and transfer durations must be finite and positive")
-    seed_t1_min = max(t1min, min_precoast)
-    seed_t1_max = min(t1max, tfmax - min_transfer)
-    if seed_t1_max < seed_t1_min:
-        raise ValueError(
-            "Time bounds leave no room for the minimum precoast and transfer durations"
-        )
-
-    n_t1 = max(int(spec.precoast_grid_size), 2)
-    t1_candidates = np.linspace(seed_t1_min, seed_t1_max, n_t1)
-
-    if bool(spec.limit_precoast_to_one_period):
-        T0 = estimate_orbital_period_s(spec.x0.r_m, spec.x0.v_mps, mu)
-        if T0 is not None:
-            span = seed_t1_max - seed_t1_min
-            if span > 1.5 * T0:
-                t1_candidates = np.linspace(seed_t1_min, min(seed_t1_min + T0, seed_t1_max), n_t1)
-
-    rv0 = np.hstack([as_vec3(spec.x0.r_m), as_vec3(spec.x0.v_mps)])
-
-    best = None
-    for t1_try in t1_candidates:
-        try:
-            rv1 = propagate_cartesian_rv(rv0, float(t1_try - t0), mu)
-        except Exception:
-            continue
-        r1 = rv1[0:3]
-        v1_minus = rv1[3:6]
-
-        dtmin = max(min_transfer, tfmin - float(t1_try))
-        dtmax = tfmax - float(t1_try)
-        if dtmax <= dtmin:
-            continue
-
-        seed = select_best_lambert_seed(
-            r0_m=as_vec3(r1),
-            rf_m=as_vec3(spec.xf.r_m),
-            v0_mps=as_vec3(v1_minus),
-            vf_mps=as_vec3(spec.xf.v_mps),
-            mu_m3ps2=mu,
-            tmin_s=float(dtmin),
-            tmax_s=float(dtmax),
-            n_tofs=int(spec.lambert_grid_size),
-            nrevs=tuple(int(n) for n in spec.nrevs_to_try),
-        )
-
-        dv1 = as_vec3(seed.v1_mps) - as_vec3(v1_minus)
-        dv2 = as_vec3(spec.xf.v_mps) - as_vec3(seed.v2_mps)
-        score = float(np.linalg.norm(dv1) + np.linalg.norm(dv2))
-        if best is None or score < best["score"]:
-            best = {"t1": float(t1_try), "rv1": rv1, "seed": seed, "score": score}
-
-    if best is None:
+    guess = build_precoast_guess(
+        spec.x0,
+        spec.xf,
+        mu_m3ps2=mu,
+        coast_bounds_s=(t1min, t1max),
+        final_bounds_s=(tfmin, tfmax),
+        min_coast_s=float(spec.min_dt_precoast_s),
+        min_transfer_s=float(spec.min_dt_transfer_s),
+        coast_segments=spec.nsegs_precoast,
+        transfer_segments=spec.nsegs_transfer,
+        precoast_grid_size=spec.precoast_grid_size,
+        lambert_grid_size=spec.lambert_grid_size,
+        nrevs_to_try=spec.nrevs_to_try,
+        limit_precoast_to_one_period=spec.limit_precoast_to_one_period,
+    )
+    seed = guess.lambert
+    if seed is None:
         raise RuntimeError("Failed to find any feasible pre-coast + Lambert seed.")
-
-    t1_guess = float(best["t1"])
-    rv1_guess = np.asarray(best["rv1"], dtype=float).reshape(6)
-    r1_guess = rv1_guess[0:3]
-    seed: LambertSeed = best["seed"]
-
-    tf_guess = float(t1_guess + seed.tof_s)
-    v1_plus_guess = as_vec3(seed.v1_mps)
-
-    # Dense guesses for both phases
-    ig0 = kepler_dense_guess(
-        r0_m=as_vec3(spec.x0.r_m),
-        v0_mps=as_vec3(spec.x0.v_mps),
-        t0_s=t0,
-        tf_s=t1_guess,
-        npts=int(spec.nsegs_precoast) + 1,
-        mu_m3ps2=mu,
-    )
-    ig1 = kepler_dense_guess(
-        r0_m=as_vec3(r1_guess),
-        v0_mps=v1_plus_guess,
-        t0_s=t1_guess,
-        tf_s=tf_guess,
-        npts=int(spec.nsegs_transfer) + 1,
-        mu_m3ps2=mu,
-    )
-
-    phase0 = ode.phase(Tmodes.LGL3, ig0, int(spec.nsegs_precoast))
-    phase1 = ode.phase(Tmodes.LGL3, ig1, int(spec.nsegs_transfer))
+    phase0 = ode.phase(Tmodes.LGL3, guess.coast, int(spec.nsegs_precoast))
+    phase1 = ode.phase(Tmodes.LGL3, guess.transfer, int(spec.nsegs_transfer))
 
     # Phase 0 boundary: fix full state and t0, bound t1 (time index 6)
 
@@ -418,10 +352,7 @@ def solve_two_impulse_precoast(
             )
 
         # Link Δv1 only for impulsive links
-        if (
-            spec.dv_link
-            and spec.link_kind.lower() != "continuous"
-        ):
+        if spec.dv_link and spec.link_kind.lower() != "continuous":
             a = vf.Arguments(6)
             v_minus = a.head(3)
             v_plus = a.segment(3, 3)
@@ -522,7 +453,7 @@ def solve_two_impulse_precoast(
             "seed_nrev": seed.nrev,
             "seed_rightbranch": seed.rightbranch,
             "seed_total_dv_mps": seed.total_dv_mps,
-            "seed_precoast_s": t1_guess,
-            "precoast_seed_score_mps": float(best["score"]),
+            "seed_precoast_s": guess.departure_s,
+            "precoast_seed_score_mps": seed.total_dv_mps,
         },
     )
