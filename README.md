@@ -176,6 +176,11 @@ the docs workflow publishes the site from pushes to `dev`.
 
 ## Development
 
+Start with the [contributor guide](https://github.com/GHevia/octavian/blob/dev/CONTRIBUTING.md)
+and the [architecture and test map](https://ghevia.github.io/octavian/developer-architecture/).
+The Linux virtual environment uses `python -m pytest`. For Windows Conda, run
+the commands below from the checkout.
+
 ```bash
 conda run --name octavian-dev python -m pip install --no-user -e ".[dev]"
 conda run --name octavian-dev pre-commit install
@@ -190,7 +195,7 @@ disk.
 
 ## Releasing
 
-Release versions are published from Git tags such as `v0.1.5` by GitHub Actions.
+GitHub Actions starts the PyPI publishing workflow on pushes to `dev` and on tags matching `v*`.
 Maintainer steps are documented in
 [RELEASING.md](https://github.com/GHevia/octavian/blob/dev/RELEASING.md).
 
