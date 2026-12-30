@@ -1,6 +1,6 @@
 """Compatibility shim for the renamed preconfigured solver backend.
 
-The ASSET backend for built-in two-impulse problems now lives in
+The adapter for built-in two-impulse problems lives in
 `octavian.solvers.preconfigured`. This module remains so existing imports of
 `octavian.solvers.rendezvous` continue to work during the transition.
 """

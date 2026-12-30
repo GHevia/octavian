@@ -19,26 +19,41 @@ class MissionBuildError(ValueError):
     """Raised when a mission cannot be mapped to a supported solver."""
 
 
-def requires_composable(mission: Mission) -> bool:
-    """Use a fixed transfer seed only when the spec can express all requested inputs."""
-    if any(
-        type(cost) not in (MinimizeDeltaV, MinimizeTime)
-        for cost in resolve_objectives(mission.objectives, mission.w_time)
-    ):
-        return True
-    for phase in mission.phases:
+def can_use_transfer_spec(mission: Mission) -> bool:
+    """Return whether the legacy Lambert search can represent the whole mission."""
+    costs = resolve_objectives(mission.objectives, mission.w_time)
+    phases = mission.phases
+    if len(phases) not in (1, 2):
+        return False
+    if len(phases) == 2:
+        coast, transfer = phases
+        if coast.mode.lower() != "coast" or transfer.tof_is_relative:
+            return False
+        # A transfer spec carries a single force model and coordinate frame.
+        first, second = coast.dynamics, transfer.dynamics
+        if first is None or second is None:
+            return False
+        if first.frame != second.frame or first.mu_m3ps2 != second.mu_m3ps2:
+            return False
+        if first.scaling != second.scaling:
+            return False
+    for cost in costs:
+        # A subclass can override apply() even when it uses a built-in kind.
+        if type(cost) not in (MinimizeDeltaV, MinimizeTime):
+            return False
+    for phase in phases:
         if phase.mode.lower() not in ("coast", "rendezvous", "transfer"):
-            return True
+            return False
         if phase.variables or phase.constraints or phase.initial_guess is not None:
-            return True
+            return False
         dynamics = phase.dynamics
         if dynamics is not None and (dynamics.model is not None or dynamics.has_perturbations()):
-            return True
-    return False
+            return False
+    return True
 
 
-def as_composable(mission: Mission) -> Mission:
-    """Keep implicit rendezvous endpoints and impulses when a quick solve needs ASSET phases.
+def expand_rendezvous(mission: Mission) -> Mission:
+    """Keep implicit rendezvous endpoints and impulses when using a general seed.
 
     A hand-built composable phase uses its state fields as seed anchors. A quick
     rendezvous instead promises both endpoint states and a specific impulse

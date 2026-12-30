@@ -61,7 +61,7 @@ def orbital_element_constraints(
     """Return orbital-element constraints, optionally filtered by boundary.
 
     ``where`` accepts the same user-facing spelling variants used elsewhere in
-    the composable backend: front/start, back/end, and path/all.
+    the compiler, including front/start, back/end and path/all.
     """
     expected_where = _normalize_where(where) if where is not None else None
     matches: list[OrbitalElementConstraint] = []

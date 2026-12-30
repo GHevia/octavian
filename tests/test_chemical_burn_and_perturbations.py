@@ -8,7 +8,7 @@ from octavian.compiler import phase_models, third_bodies
 from octavian.compiler.guesses import rows as guess_rows
 from octavian.data.ephemeris import epoch_to_et, sample_sun_moon_positions_eci_tod
 from octavian.models import Dynamics, Perturbations
-from octavian.solvers.rendezvous_adapter import requires_composable
+from octavian.solvers.rendezvous_adapter import can_use_transfer_spec
 from octavian.time import normalize_time_bounds
 
 MU = 3.986004418e14
@@ -62,7 +62,7 @@ def _burn_coast_burn_phases() -> list[Phase]:
 def test_chemical_burn_mode_uses_composable_backend() -> None:
     mission = Mission(phases=[_burn_phase()])
 
-    assert requires_composable(mission) is True
+    assert not can_use_transfer_spec(mission)
     assert phase_models.is_chemical_burn(mission.phases[0]) is True
     assert phase_models.phase_dimensions(mission.phases[0]) == (7, 3, True)
 
@@ -83,7 +83,7 @@ def test_j2_perturbation_uses_composable_backend() -> None:
     phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
 
     assert phase.dynamics.active_perturbations().j2 is True
-    assert requires_composable(Mission(phases=[phase])) is True
+    assert not can_use_transfer_spec(Mission(phases=[phase]))
 
 
 def test_sun_moon_perturbation_flags_are_normalized() -> None:

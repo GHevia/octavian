@@ -11,8 +11,8 @@ from .solvers import SolverOptions
 from .solvers.composable import solve_composable_mission
 from .solvers.preconfigured import solve as solve_preconfigured
 from .solvers.rendezvous_adapter import (
-    as_composable,
-    requires_composable,
+    can_use_transfer_spec,
+    expand_rendezvous,
     to_spec,
 )
 from .specs import TwoImpulseFreeTimeSpec, TwoImpulsePreCoastSpec
@@ -44,7 +44,7 @@ class MissionRunner:
             Solver result plus an attempt log describing each stage and retry.
         """
         mission = self._validated_copy(mission)
-        use_transfer_spec = not requires_composable(mission)
+        use_transfer_spec = can_use_transfer_spec(mission)
         attempt_logs: list[AttemptLog] = []
         last_error: str | None = None
         last_result: RendezvousResult | None = None
@@ -118,7 +118,7 @@ class MissionRunner:
         return solution
 
     def _validated_copy(self, mission: Mission) -> Mission:
-        """Validate the mission object before backend selection.
+        """Validate the mission object before choosing the seed strategy.
 
         Parameters
         ----------
@@ -189,7 +189,7 @@ def _build_stage_problem(
         )
     if use_transfer_spec:
         return _StageProblem(mission, to_spec(mission))
-    return _StageProblem(as_composable(mission))
+    return _StageProblem(expand_rendezvous(mission))
 
 
 def _solve_stage_problem(problem: _StageProblem, options: SolverOptions) -> RendezvousResult:

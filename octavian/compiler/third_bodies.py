@@ -159,7 +159,7 @@ def build_third_body_tables(
 ) -> dict[str, ThirdBodyTable]:
     """Build shared ASSET interpolation tables for requested third bodies.
 
-    The composable backend uses one time variable per phase, but all phase
+    The compiler uses one time variable per phase, but all phase
     times are mission-relative. This function therefore builds one shared
     table per body covering the whole mission time range. The sample spacing is
     the minimum ``Dynamics.third_body_table_step_s`` among phases, so any phase

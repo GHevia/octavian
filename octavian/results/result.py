@@ -1,4 +1,4 @@
-"""Shared solve result, summaries and persistence for both backends."""
+"""Trajectory results, summaries and persistence."""
 
 from __future__ import annotations
 

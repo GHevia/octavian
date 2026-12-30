@@ -46,3 +46,35 @@ def test_custom_cartesian_model_validates_and_builds_the_solved_ode():
     assert len(solution.result.maneuvers) == 2
     assert calls.count("build") == 1
     assert "validate" in calls and "layout" in calls
+
+
+def test_dimension_mismatch_fails_before_asset_receives_the_guess():
+    import numpy as np
+
+    from octavian import Phase
+    from octavian.compiler.phase import compile_phase
+    from octavian.compiler.resolution import resolve_phase
+
+    class WrongDimensions:
+        def XVars(self):
+            return 7
+
+        def UVars(self):
+            return 0
+
+    class MismatchedModel(DynamicsModel):
+        def validate(self, context):
+            pass
+
+        def state_layout(self, context):
+            return CARTESIAN
+
+        def build_ode(self, context):
+            return WrongDimensions()
+
+    phase = Phase(name="test_coast", dynamics=Dynamics(model=MismatchedModel()))
+    resolved = resolve_phase(
+        phase, index=0, previous_index=None, bounds_s=None, carries_mass=False, tables={}
+    )
+    with pytest.raises(ValueError, match="ODE dimensions.*test_coast"):
+        compile_phase(resolved, [np.zeros(7), np.ones(7)], 1)

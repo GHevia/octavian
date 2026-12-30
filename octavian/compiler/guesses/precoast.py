@@ -130,7 +130,7 @@ def build_precoast_guess(
         mu_m3ps2=mu_m3ps2,
     )
     if best is None:
-        # The composable backend can still use a ballistic midpoint guess.
+        # The general seed builder can still use a ballistic midpoint guess.
         velocity = coast[-1][3:6]
         earliest_end = max(earliest_finish, departure_s + required_transfer_s)
         latest_end = min(latest_finish, departure_s + max_transfer_s)

@@ -94,7 +94,9 @@ class Perturbations:
 class Dynamics:
     """Environment and dynamics configuration.
 
-    ``model`` selects an alternate translational model such as CWH. ``frame``
+    ``model`` selects a built-in formulation such as CWH or an implementation
+    of :class:`octavian.dynamics.DynamicsModel`. A custom model validates the
+    phase, describes its state layout and constructs a fresh ASSET ODE. ``frame``
     records the meaning of Cartesian states throughout compilation and
     reporting. ``scaling`` optionally overrides the solver's automatic
     characteristic units while preserving SI inputs and outputs.

@@ -22,7 +22,7 @@ from octavian._asset import ast, vf
 from octavian.bodies import EARTH
 from octavian.config.environment import build_perturbations
 from octavian.dynamics import PerturbedECI, j2_acceleration_components
-from octavian.solvers.rendezvous_adapter import requires_composable
+from octavian.solvers.rendezvous_adapter import can_use_transfer_spec
 
 MU = EARTH.mu_m3ps2
 RADIUS = EARTH.mean_radius_m
@@ -216,7 +216,7 @@ def test_asset_integration_matches_numerical_propagation(backend):
         initial_state=initial,
         tof_bounds_s=(300, 300),
     )
-    assert requires_composable(Mission(phases=[phase]))
+    assert not can_use_transfer_spec(Mission(phases=[phase]))
 
 
 @pytest.mark.parametrize("degree", [50, 100])

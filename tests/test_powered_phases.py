@@ -27,7 +27,7 @@ from octavian.compiler.phase_models import (
     validate_powered_phase_chain,
 )
 from octavian.dynamics import ChemicalBurnECI, FiniteThrustECI
-from octavian.solvers.rendezvous_adapter import requires_composable
+from octavian.solvers.rendezvous_adapter import can_use_transfer_spec
 
 
 def _spacecraft(name: str = "vehicle") -> Spacecraft:
@@ -73,7 +73,7 @@ def test_powered_phase_modes_are_normalized(mode: str, kind: str) -> None:
 
     assert powered_phase_kind(phase) == kind
     assert is_powered_phase(phase)
-    assert requires_composable(Mission(phases=[phase]))
+    assert not can_use_transfer_spec(Mission(phases=[phase]))
 
 
 def test_mass_is_carried_only_between_first_and_last_powered_phase() -> None:
