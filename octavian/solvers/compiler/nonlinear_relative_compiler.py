@@ -17,7 +17,7 @@ import numpy as np
 from ..._asset import vf
 from ...astro.types import as_vec3
 from ...coordinates import StateLayout
-from ...dynamics import (
+from ...dynamics.forces import (
     ThirdBodyTable,
     _translational_acceleration,
     translational_acceleration_components,

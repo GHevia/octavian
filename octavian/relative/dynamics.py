@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from .._asset import oc, require_asset, vf
 from .._control_dynamics import thrust_vector_and_rate
 from ..control import ThrustControl
-from ..dynamics import (
+from ..dynamics.forces import (
     ThirdBodyTable,
     _gravity_acceleration,
     _translational_acceleration,

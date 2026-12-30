@@ -6,31 +6,11 @@ from collections.abc import Sequence
 
 from ...cislunar import CR3BPSystem
 from ...control import ThrustControl
-from ...coordinates import (
-    CARTESIAN,
-    CARTESIAN_MASS,
-    CARTESIAN_MASS_EULER_COAST,
-    CARTESIAN_MASS_EULER_THRUST,
-    CARTESIAN_MASS_FIXED_THRUST,
-    CARTESIAN_MASS_THRUST,
-    CLASSICAL_RELATIVE_ELEMENTS,
-    COUPLED_RELATIVE_ECI,
-    COUPLED_RELATIVE_ECI_MASS,
-    COUPLED_RELATIVE_ECI_MASS_EULER_COAST,
-    COUPLED_RELATIVE_ECI_MASS_EULER_THRUST,
-    COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST,
-    COUPLED_RELATIVE_ECI_MASS_THRUST,
-    COUPLED_RELATIVE_RIC,
-    DAMICO_RELATIVE_ELEMENTS,
-    RELATIVE_CARTESIAN,
-    StateLayout,
-)
 from ...events import normalize_boundary
 from ...phase import Phase
 from ...relative import (
     ClohessyWiltshire,
     NonlinearRelative,
-    RelativePropagationMode,
 )
 from ...variables import ImpulsiveDeltaV
 
@@ -190,49 +170,10 @@ def first_thruster(phase: Phase):
 
 def phase_dimensions(phase: Phase) -> tuple[int, int, bool]:
     """Return user-visible state and control dimensions for a phase."""
+    from .phase_dynamics import layout_for_phase
+
     layout = layout_for_phase(phase)
     return layout.state_dim, layout.control_dim, is_powered_phase(phase)
-
-
-def layout_for_phase(phase: Phase, *, carries_mass: bool = False) -> StateLayout:
-    """Return the named state/control layout required by a phase."""
-    if cr3bp_model(phase) is not None:
-        return CARTESIAN
-    if cwh_model(phase) is not None:
-        return RELATIVE_CARTESIAN
-    relative_model = nonlinear_relative_model(phase)
-    control = thrust_control_for_phase(phase)
-    if relative_model is not None:
-        if relative_model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
-            if is_powered_phase(phase):
-                if control.representation == "fixed":
-                    return COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST
-                if control.representation == "euler":
-                    return COUPLED_RELATIVE_ECI_MASS_EULER_THRUST
-                return COUPLED_RELATIVE_ECI_MASS_THRUST
-            if carries_mass:
-                if control.representation == "euler":
-                    return COUPLED_RELATIVE_ECI_MASS_EULER_COAST
-                return COUPLED_RELATIVE_ECI_MASS
-        layouts = {
-            RelativePropagationMode.COUPLED_ECI: COUPLED_RELATIVE_ECI,
-            RelativePropagationMode.COUPLED_RIC: COUPLED_RELATIVE_RIC,
-            RelativePropagationMode.NONLINEAR_RIC: RELATIVE_CARTESIAN,
-            RelativePropagationMode.DAMICO: DAMICO_RELATIVE_ELEMENTS,
-            RelativePropagationMode.CLASSICAL_ELEMENTS: CLASSICAL_RELATIVE_ELEMENTS,
-        }
-        return layouts[relative_model.propagation_mode]
-    if is_powered_phase(phase):
-        if control.representation == "fixed":
-            return CARTESIAN_MASS_FIXED_THRUST
-        if control.representation == "euler":
-            return CARTESIAN_MASS_EULER_THRUST
-        return CARTESIAN_MASS_THRUST
-    if carries_mass:
-        if control.representation == "euler":
-            return CARTESIAN_MASS_EULER_COAST
-        return CARTESIAN_MASS
-    return CARTESIAN
 
 
 def compile_phase_dimensions(
@@ -241,5 +182,7 @@ def compile_phase_dimensions(
     carries_mass: bool = False,
 ) -> tuple[int, int, bool]:
     """Return the state/control dimensions required by the compiled ODE."""
+    from .phase_dynamics import layout_for_phase
+
     layout = layout_for_phase(phase, carries_mass=carries_mass)
     return layout.state_dim, layout.control_dim, is_powered_phase(phase)

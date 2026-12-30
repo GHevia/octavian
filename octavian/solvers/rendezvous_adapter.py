@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .. import constraints
+from ..dynamics import DynamicsModel
 from ..objectives import MinimizeDeltaV, MinimizeTime, resolve_objectives
 from ..specs import TwoImpulseFreeTimeSpec, TwoImpulsePreCoastSpec
 from ..variables import ImpulsiveDeltaV
@@ -51,7 +52,8 @@ def as_composable(mission: Mission) -> Mission:
     for phase in phases:
         if phase.variables or any(c.kind in ("state", "position") for c in phase.constraints):
             return mission
-        if phase.dynamics is not None and phase.dynamics.model is not None:
+        model = phase.dynamics.model if phase.dynamics is not None else None
+        if model is not None and not isinstance(model, DynamicsModel):
             return mission
 
     spec = to_spec(mission)

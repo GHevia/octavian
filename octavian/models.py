@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 from .bodies import CelestialBody
 from .bodies import resolve as resolve_body
@@ -19,19 +19,10 @@ from .gravity import SphericalHarmonics
 from .spacecraft import Spacecraft
 from .specs import BoundaryState
 
-
-class TranslationalModel(Protocol):
-    """Configuration contract for non-default translational dynamics models."""
-
-    @property
-    def frame(self) -> CoordinateFrame:
-        """Return the coordinate frame used by the model."""
-        ...
-
-    @property
-    def scaling(self) -> SolverScaling:
-        """Return the model's recommended solver scaling."""
-        ...
+if TYPE_CHECKING:
+    from .cislunar import CR3BPSystem
+    from .dynamics import DynamicsModel
+    from .relative import ClohessyWiltshire, NonlinearRelative
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,7 +126,7 @@ class Dynamics:
     drag: bool = False
     perturbations: Perturbations | None = None
     central_body: CelestialBody | str | None = None
-    model: TranslationalModel | None = None
+    model: DynamicsModel | CR3BPSystem | ClohessyWiltshire | NonlinearRelative | None = None
     frame: CoordinateFrame = EARTH_INERTIAL
     scaling: SolverScaling | None = None
     cr3bp_dimensional: bool = True
@@ -143,6 +134,14 @@ class Dynamics:
 
     def __post_init__(self) -> None:
         if self.model is not None:
+            from .cislunar import CR3BPSystem
+            from .dynamics import DynamicsModel
+            from .relative import ClohessyWiltshire, NonlinearRelative
+
+            if not isinstance(
+                self.model, (DynamicsModel, CR3BPSystem, ClohessyWiltshire, NonlinearRelative)
+            ):
+                raise ValueError(f"Unsupported dynamics model {type(self.model).__name__}")
             self.frame = self.model.frame
             if self.scaling is None:
                 self.scaling = self.model.scaling

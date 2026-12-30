@@ -9,7 +9,28 @@ import numpy as np
 
 from ...astro.kepler import cartesian_to_classic
 from ...cislunar import CR3BPODE
+from ...coordinates import (
+    CARTESIAN,
+    CARTESIAN_MASS,
+    CARTESIAN_MASS_EULER_COAST,
+    CARTESIAN_MASS_EULER_THRUST,
+    CARTESIAN_MASS_FIXED_THRUST,
+    CARTESIAN_MASS_THRUST,
+    CLASSICAL_RELATIVE_ELEMENTS,
+    COUPLED_RELATIVE_ECI,
+    COUPLED_RELATIVE_ECI_MASS,
+    COUPLED_RELATIVE_ECI_MASS_EULER_COAST,
+    COUPLED_RELATIVE_ECI_MASS_EULER_THRUST,
+    COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST,
+    COUPLED_RELATIVE_ECI_MASS_THRUST,
+    COUPLED_RELATIVE_RIC,
+    DAMICO_RELATIVE_ELEMENTS,
+    RELATIVE_CARTESIAN,
+    StateLayout,
+)
 from ...dynamics import (
+    DynamicsContext,
+    DynamicsModel,
     FiniteThrustECI,
     MassCoastECI,
     PerturbedECI,
@@ -48,6 +69,29 @@ from .phase_models import (
 )
 
 
+def model_for_phase(phase: Phase) -> DynamicsModel:
+    """Adapt built-in declarations or use a custom model with the same contract."""
+    if phase.dynamics is None:
+        raise ValueError(f"Phase {phase.name!r} is missing dynamics.")
+    model = phase.dynamics.model
+    if model is None:
+        return CartesianDynamics()
+    if isinstance(model, DynamicsModel):
+        return model
+    if cr3bp_model(phase) is not None:
+        return CR3BPDynamics()
+    if cwh_model(phase) is not None:
+        return CWHDynamics()
+    if nonlinear_relative_model(phase) is not None:
+        return RelativeDynamics()
+    raise ValueError(f"Unsupported dynamics model {type(model).__name__} on phase {phase.name!r}")
+
+
+def layout_for_phase(phase: Phase, *, carries_mass: bool = False) -> StateLayout:
+    """Inspect a phase without constructing solver objects."""
+    return model_for_phase(phase).state_layout(DynamicsContext(phase, carries_mass))
+
+
 def ode_for_phase(
     phase: Phase,
     *,
@@ -55,82 +99,161 @@ def ode_for_phase(
     third_body_tables: Sequence[ThirdBodyTable] = (),
     sun_table: ThirdBodyTable | None = None,
 ):
-    """Construct the ASSET ODE selected by phase intent and environment."""
-    dynamics = phase.dynamics
-    if dynamics is None:
-        raise ValueError(f"Phase {phase.name!r} is missing dynamics.")
+    """Construct one standalone ODE for analysis or diagnostics."""
+    context = DynamicsContext(phase, carries_mass, tuple(third_body_tables), sun_table)
+    model = model_for_phase(phase)
+    model.validate(context)
+    return model.build_ode(context)
 
-    perturbations = phase_perturbations(phase)
-    perturbed = dynamics.has_perturbations() or bool(third_body_tables)
-    powered = is_powered_phase(phase)
-    three_body_model = cr3bp_model(phase)
-    if three_body_model is not None:
-        if powered or carries_mass:
+
+class CartesianDynamics(DynamicsModel):
+    """Inertial coast and powered arcs compose the same optional forces."""
+
+    def validate(self, context: DynamicsContext) -> None:
+        needs_vehicle = context.carries_mass or is_powered_phase(context.phase) or context.perturbed
+        if needs_vehicle and not isinstance(context.phase.spacecraft, Spacecraft):
+            raise ValueError(f"Phase {context.phase.name!r} requires a Spacecraft object.")
+
+    def state_layout(self, context: DynamicsContext) -> StateLayout:
+        control = thrust_control_for_phase(context.phase)
+        if is_powered_phase(context.phase):
+            if control.representation == "fixed":
+                return CARTESIAN_MASS_FIXED_THRUST
+            if control.representation == "euler":
+                return CARTESIAN_MASS_EULER_THRUST
+            return CARTESIAN_MASS_THRUST
+        if context.carries_mass:
+            if control.representation == "euler":
+                return CARTESIAN_MASS_EULER_COAST
+            return CARTESIAN_MASS
+        return CARTESIAN
+
+    def build_ode(self, context: DynamicsContext):
+        phase = context.phase
+        if not (is_powered_phase(phase) or context.carries_mass or context.perturbed):
+            return TwoBodyECI(mu_m3ps2=float(phase.dynamics.mu_m3ps2))
+        return _inertial(phase, _force_options(context), context.carries_mass)
+
+
+class CR3BPDynamics(DynamicsModel):
+    """Rotating-frame circular restricted three-body dynamics."""
+
+    def validate(self, context: DynamicsContext) -> None:
+        if is_powered_phase(context.phase) or context.carries_mass:
             raise ValueError("CR3BP phases currently support ballistic coast dynamics only")
-        if perturbed:
+        if context.perturbed:
             raise ValueError("CR3BP phases cannot include additional perturbations")
-        return CR3BPODE(system=three_body_model, dimensional=cr3bp_is_dimensional(phase))
 
-    cwh = cwh_model(phase)
-    if cwh is not None:
-        if powered or carries_mass:
+    def state_layout(self, context: DynamicsContext) -> StateLayout:
+        return CARTESIAN
+
+    def build_ode(self, context: DynamicsContext):
+        phase = context.phase
+        return CR3BPODE(system=cr3bp_model(phase), dimensional=cr3bp_is_dimensional(phase))
+
+
+class CWHDynamics(DynamicsModel):
+    """Unforced linear relative motion about a circular chief."""
+
+    def validate(self, context: DynamicsContext) -> None:
+        if is_powered_phase(context.phase) or context.carries_mass:
             raise ValueError("CWH phases do not yet support finite-thrust or mass states.")
-        if perturbed:
+        if context.perturbed:
             raise ValueError(
                 "Dynamics.cwh is an unforced linear model and cannot include "
                 "perturbations. Use Dynamics.relative(...) for exact nonlinear "
                 "chief/deputy propagation with perturbations."
             )
-        return ClohessyWiltshireODE(mean_motion_radps=cwh.mean_motion_radps)
 
-    relative = nonlinear_relative_model(phase)
-    if (
-        relative is not None
-        and relative.propagation_mode is not RelativePropagationMode.COUPLED_ECI
-    ):
-        return _two_body_relative(phase, relative, dynamics, perturbed, carries_mass)
+    def state_layout(self, context: DynamicsContext) -> StateLayout:
+        return RELATIVE_CARTESIAN
 
-    if relative is None and not (powered or carries_mass or perturbed):
-        return TwoBodyECI(mu_m3ps2=float(dynamics.mu_m3ps2))
+    def build_ode(self, context: DynamicsContext):
+        return ClohessyWiltshireODE(mean_motion_radps=cwh_model(context.phase).mean_motion_radps)
 
-    # All remaining models use the same gravity and spacecraft force arguments.
-    force_options = {
+
+class RelativeDynamics(DynamicsModel):
+    """Relative Cartesian and element formulations for a configured chief."""
+
+    def validate(self, context: DynamicsContext) -> None:
+        mode = nonlinear_relative_model(context.phase).propagation_mode
+        if mode is RelativePropagationMode.COUPLED_ECI:
+            return
+        if context.perturbed:
+            raise ValueError(
+                f"Relative propagation mode {mode.value!r} is a two-body "
+                "formulation and cannot include perturbations. Use "
+                "propagation_mode='coupled_eci' for perturbations."
+            )
+        if is_powered_phase(context.phase) or context.carries_mass:
+            raise ValueError(
+                "Relative finite-thrust and mass-carrying coast phases require "
+                "propagation_mode='coupled_eci'. Native RIC and relative-element "
+                "thrust formulations are not implemented yet."
+            )
+
+    def state_layout(self, context: DynamicsContext) -> StateLayout:
+        phase = context.phase
+        relative_model = nonlinear_relative_model(phase)
+        control = thrust_control_for_phase(phase)
+        carries_mass = context.carries_mass
+        if relative_model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
+            if is_powered_phase(phase):
+                if control.representation == "fixed":
+                    return COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST
+                if control.representation == "euler":
+                    return COUPLED_RELATIVE_ECI_MASS_EULER_THRUST
+                return COUPLED_RELATIVE_ECI_MASS_THRUST
+            if carries_mass:
+                if control.representation == "euler":
+                    return COUPLED_RELATIVE_ECI_MASS_EULER_COAST
+                return COUPLED_RELATIVE_ECI_MASS
+        layouts = {
+            RelativePropagationMode.COUPLED_ECI: COUPLED_RELATIVE_ECI,
+            RelativePropagationMode.COUPLED_RIC: COUPLED_RELATIVE_RIC,
+            RelativePropagationMode.NONLINEAR_RIC: RELATIVE_CARTESIAN,
+            RelativePropagationMode.DAMICO: DAMICO_RELATIVE_ELEMENTS,
+            RelativePropagationMode.CLASSICAL_ELEMENTS: CLASSICAL_RELATIVE_ELEMENTS,
+        }
+        return layouts[relative_model.propagation_mode]
+
+    def build_ode(self, context: DynamicsContext):
+        phase = context.phase
+        model = nonlinear_relative_model(phase)
+        if model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
+            return _coupled_eci(
+                phase,
+                model,
+                phase_perturbations(phase),
+                _force_options(context),
+                context.carries_mass,
+            )
+        return _two_body_relative(phase, model, phase.dynamics)
+
+
+def _force_options(context: DynamicsContext) -> dict[str, Any]:
+    """Use the same force declarations for inertial and coupled relative motion."""
+    phase = context.phase
+    dynamics = phase.dynamics
+    perturbations = phase_perturbations(phase)
+    return {
         "mu_m3ps2": float(dynamics.mu_m3ps2),
         "j2": bool(perturbations.j2),
         "spherical_harmonics": perturbations.spherical_harmonics,
         "central_body_radius_m": float(dynamics.central_body_radius_m),
         "j2_coefficient": float(dynamics.j2_coefficient),
-        "third_body_tables": tuple(third_body_tables),
-        **_cannonball_force_options(phase, sun_table=sun_table),
+        "third_body_tables": context.third_body_tables,
+        **_cannonball_force_options(phase, sun_table=context.sun_table),
     }
-
-    if relative is not None:
-        return _coupled_eci(phase, relative, perturbations, force_options, carries_mass)
-    return _inertial(phase, force_options, carries_mass)
 
 
 def _two_body_relative(
     phase: Phase,
     nonlinear_model: NonlinearRelative,
     dynamics: Dynamics,
-    perturbed: bool,
-    carries_mass: bool,
 ):
     """Native RIC and element equations support unforced relative motion."""
     mode = nonlinear_model.propagation_mode
-    if perturbed:
-        raise ValueError(
-            f"Relative propagation mode {mode.value!r} is a two-body "
-            "formulation and cannot include perturbations. Use "
-            "propagation_mode='coupled_eci' for perturbations."
-        )
-
-    if is_powered_phase(phase) or carries_mass:
-        raise ValueError(
-            "Relative finite-thrust and mass-carrying coast phases require "
-            "propagation_mode='coupled_eci'. Native RIC and relative-element "
-            "thrust formulations are not implemented yet."
-        )
     if not isinstance(phase.spacecraft, Spacecraft):
         raise ValueError(f"Relative phase {phase.name!r} requires a Spacecraft object.")
     if mode is RelativePropagationMode.COUPLED_RIC:

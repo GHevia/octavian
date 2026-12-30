@@ -13,7 +13,7 @@ from ...astro.types import as_vec3
 from ...guesses import LowThrustQLawGuess, LowThrustSpiralGuess, TrajectoryGuess
 from ...phase import Phase
 from .. import constraint_compiler
-from . import inertial_guessing, phase_models
+from . import inertial_guessing, phase_dynamics, phase_models
 from .burn_guessing import burn_coast_burn_guesses, low_thrust_guess
 from .cr3bp_guessing import build_cr3bp_guesses
 from .mission_context import MissionContext
@@ -148,7 +148,7 @@ def explicit_trajectory_guesses(
             )
         rows = np.asarray(config.rows, dtype=float)
         if config.time_column != 6:
-            layout = phase_models.layout_for_phase(
+            layout = phase_dynamics.layout_for_phase(
                 phase, carries_mass=index in phase_models.mass_state_phase_indices(phases)
             )
             if (

@@ -36,6 +36,7 @@ from ..third_bodies import (
     sun_table_for_phase,
     tables_for_phase,
 )
+from .phase_dynamics import layout_for_phase as layout_for_phase
 from .phase_dynamics import ode_for_phase
 from .phase_models import compile_phase_dimensions as compile_phase_dimensions
 from .phase_models import cr3bp_is_dimensional as cr3bp_is_dimensional
@@ -47,7 +48,6 @@ from .phase_models import is_chemical_burn as is_chemical_burn
 from .phase_models import is_coast_like as is_coast_like
 from .phase_models import is_powered_phase as is_powered_phase
 from .phase_models import is_relative_phase as is_relative_phase
-from .phase_models import layout_for_phase as layout_for_phase
 from .phase_models import mass_state_phase_indices as mass_state_phase_indices
 from .phase_models import nonlinear_relative_model as nonlinear_relative_model
 from .phase_models import phase_dimensions as phase_dimensions
