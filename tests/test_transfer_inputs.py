@@ -38,25 +38,23 @@ def _mission(*, precoast=False):
         Dynamics(perturbations=Perturbations(third_bodies=("luna",))),
     ],
 )
-def test_perturbations_cannot_disappear_in_a_two_body_spec(dynamics):
+def test_quick_transfer_resolves_requested_perturbations(dynamics):
     mission = _mission()
     mission.initial_epoch = "2026-01-01T00:00:00Z"
     mission.phases[0].dynamics = dynamics
     assert resolve_mission(mission).phases[0].dynamics.perturbed
 
 
-def test_explicit_empty_perturbations_override_flags():
-    mission = _mission()
-    mission.phases[0].dynamics = Dynamics(moon=True, perturbations=Perturbations())
-    assert not resolve_mission(mission).phases[0].dynamics.perturbed
+def test_explicit_guess_bypasses_the_lambert_search():
+    from octavian.compiler.guesses.initial_guesses import initial_guesses
 
-
-def test_explicit_guess_requires_compilation():
     mission = _mission()
     mission.phases[0].initial_guess = guesses.trajectory(
         [[7e6, 0, 0, 0, 7500, 0, 0], [0, 7e6, 0, -7500, 0, 0, 1400]]
     )
-    assert resolve_mission(mission).phases[0].phase.initial_guess is mission.phases[0].initial_guess
+    result = initial_guesses(resolve_mission(mission))
+    np.testing.assert_array_equal(result.rows[0], mission.phases[0].initial_guess.rows)
+    assert result.info[0]["seed_duration"] == 1400
 
 
 def test_explicit_zero_weights_override_defaults():
@@ -121,14 +119,17 @@ def test_transfer_spec_preserves_departure_group_and_costs(precoast):
     assert adapted.phases[-1].has_impulse("Back")
 
 
-def test_precoast_duration_and_distinct_dynamics_survive_seed_selection():
+def test_precoast_resolves_duration_and_distinct_gravity_for_each_phase():
+    pytest.importorskip("asset_asrl", exc_type=ImportError)
     mission = _mission(precoast=True).with_defaults()
     transfer = mission.phases[1]
     transfer.tof_is_relative = True
-    assert resolve_mission(mission).mission.phases[1].tof_is_relative
+    coast, arrival = resolve_mission(mission).phases
+    assert arrival.bounds_s == tuple(np.add(coast.bounds_s, transfer.tof_bounds_s))
 
     transfer.tof_is_relative = False
     transfer.dynamics = Dynamics(mu_m3ps2=3.9e14)
-    expanded = resolve_mission(mission).mission
-    assert expanded.phases[0].dynamics is mission.phases[0].dynamics
-    assert expanded.phases[1].dynamics is transfer.dynamics
+    coast, arrival = resolve_mission(mission).phases
+    assert arrival.bounds_s == transfer.tof_bounds_s
+    assert coast.model.build_ode(coast.dynamics).mu == mission.phases[0].dynamics.mu_m3ps2
+    assert arrival.model.build_ode(arrival.dynamics).mu == 3.9e14

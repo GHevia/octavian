@@ -11,7 +11,6 @@ from .cr3bp import CR3BPDynamics
 from .forces import ThirdBodyTable
 from .formulations import cr3bp_model, cwh_model, nonlinear_relative_model
 from .inertial import CartesianDynamics
-from .propulsion import is_powered_phase
 from .relative import CWHDynamics, RelativeDynamics
 
 
@@ -50,9 +49,3 @@ def ode_for_phase(
     model = model_for_phase(phase)
     model.validate(context)
     return model.build_ode(context)
-
-
-def phase_dimensions(phase: Phase) -> tuple[int, int, bool]:
-    """Return user-visible state and control dimensions for a phase."""
-    layout = layout_for_phase(phase)
-    return layout.state_dim, layout.control_dim, is_powered_phase(phase)

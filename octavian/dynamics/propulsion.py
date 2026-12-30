@@ -8,11 +8,6 @@ from ..control import ThrustControl
 from ..phase import Phase
 
 
-def is_chemical_burn(phase: Phase) -> bool:
-    """Return whether a phase uses finite chemical-burn dynamics."""
-    return powered_phase_kind(phase) == "chemical_burn"
-
-
 def powered_phase_kind(phase: Phase) -> str | None:
     """Return the normalized propulsion kind for a finite-thrust phase."""
     normalized_mode = (phase.mode or "").strip().lower().replace("-", "_")

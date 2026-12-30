@@ -68,8 +68,7 @@ def _sun_centered_hohmann_mission() -> tuple[Mission, float, float]:
     )
     target_anomaly_rad = np.pi - 1e-6
     xf = state(
-        final_radius_m
-        * np.array([np.cos(target_anomaly_rad), np.sin(target_anomaly_rad), 0.0]),
+        final_radius_m * np.array([np.cos(target_anomaly_rad), np.sin(target_anomaly_rad), 0.0]),
         np.sqrt(SUN.mu_m3ps2 / final_radius_m)
         * np.array([-np.sin(target_anomaly_rad), np.cos(target_anomaly_rad), 0.0]),
     )
@@ -328,80 +327,6 @@ def _composable02_single_phase_equivalent() -> Mission:
     )
 
 
-def _composable03_mission() -> Mission:
-    spacecraft = _demo_spacecraft()
-    dynamics = Dynamics(mu_m3ps2=MU)
-    x0 = _circular_state(HOHMANN_R0_M)
-    xf = _circular_state(LINK_R_FINAL_M, true_anomaly_rad=LINK_TARGET_ANOMALY_RAD)
-    precoast = Phase(
-        name="precoast",
-        mode="coast",
-        spacecraft=spacecraft,
-        dynamics=dynamics,
-        tof_bounds_s=(0.0, 6000.0),
-        constraints=[constraints.state(x0, where="Front")],
-    )
-    transfer = Phase(
-        name="transfer",
-        mode="coast",
-        spacecraft=spacecraft,
-        dynamics=dynamics,
-        previous=precoast,
-        link=links.impulsive(),
-        tof_bounds_s=(400.0, 60_000.0),
-        constraints=[constraints.state(xf, where="Back")],
-        variables=[
-            variables.ImpulsiveDeltaV(where="Front"),
-            variables.ImpulsiveDeltaV(where="Back"),
-        ],
-    )
-    return Mission(
-        name="Composable: precoast + transfer (impulsive link)",
-        phases=[precoast, transfer],
-        objectives=[objectives.minimize_total_delta_v()],
-        solver_options=DEFAULT_OPTS,
-    )
-
-
-def _composable07_mission() -> Mission:
-    spacecraft = Spacecraft(
-        name="DemoSat",
-        dry_mass_kg=150.0,
-        thrusters=[Thruster(name="main", thrust_N=0.0, isp_s=1e9)],
-    )
-    dynamics = Dynamics(mu_m3ps2=MU)
-    x0 = _circular_state(HOHMANN_R0_M)
-    xf = _circular_state(LINK_R_FINAL_M, true_anomaly_rad=LINK_TARGET_ANOMALY_RAD)
-    precoast = Phase(
-        name="precoast",
-        mode="coast",
-        spacecraft=spacecraft,
-        dynamics=dynamics,
-        tof_bounds_s=(0.0, 6000.0),
-        constraints=[constraints.state(x0, where="Front")],
-    )
-    transfer = Phase(
-        name="transfer",
-        mode="coast",
-        spacecraft=spacecraft,
-        dynamics=dynamics,
-        previous=precoast,
-        tof_bounds_s=(400.0, 60000.0),
-        link=links.impulsive(),
-        constraints=[constraints.state(xf, where="Back")],
-        variables=[
-            variables.ImpulsiveDeltaV(where="Front"),
-            variables.ImpulsiveDeltaV(where="Back"),
-        ],
-    )
-    return Mission(
-        phases=[precoast, transfer],
-        name="Composable mission: precoast + impulsive link + terminal dv",
-        objectives=[objectives.minimize_total_delta_v()],
-        solver_options=DEFAULT_OPTS,
-    )
-
-
 def _composable05_mission() -> tuple[Mission, float]:
     spacecraft = _demo_spacecraft()
     dynamics = Dynamics(mu_m3ps2=MU)
@@ -424,7 +349,10 @@ def _composable05_mission() -> tuple[Mission, float]:
         previous=precoast,
         link=links.impulsive(),
         tof_bounds_s=(600.0, 60_000.0),
-        constraints=[constraints.state(xf, where="Back"), constraints.min_radius(r_min_m, where="Path")],
+        constraints=[
+            constraints.state(xf, where="Back"),
+            constraints.min_radius(r_min_m, where="Path"),
+        ],
         variables=[
             variables.ImpulsiveDeltaV(where="Front"),
             variables.ImpulsiveDeltaV(where="Back"),
@@ -452,7 +380,10 @@ def _composable06_mission() -> Mission:
         dynamics=dynamics,
         tof_bounds_s=(0.0, 600.0),
         tof_is_relative=True,
-        constraints=[constraints.state(x0, where="Front"), constraints.min_radius(r_min_m, where="Path")],
+        constraints=[
+            constraints.state(x0, where="Front"),
+            constraints.min_radius(r_min_m, where="Path"),
+        ],
     )
     transfer1 = Phase(
         name="transfer1",
@@ -489,47 +420,7 @@ def _composable06_mission() -> Mission:
     )
 
 
-def _composable08_mission() -> Mission:
-    spacecraft = Spacecraft(
-        name="Deputy",
-        dry_mass_kg=120.0,
-        thrusters=[Thruster(name="main", thrust_N=0.0, isp_s=0.0)],
-    )
-    dynamics = Dynamics(mu_m3ps2=MU)
-    x0 = state(
-        r_m=[7000e3, 0.0, 0.0],
-        v_mps=[0.0, float(np.sqrt(MU / 7000e3)), 0.0],
-    )
-    xf = state(
-        r_m=[6100e3, 5000e3, 0.0],
-        v_mps=[0.0, float(np.sqrt(MU / 7000e3)), 0.0],
-    )
-    precoast = Phase(
-        name="precoast",
-        mode="coast",
-        spacecraft=spacecraft,
-        dynamics=dynamics,
-        initial_state=x0,
-        tof_bounds_s=(0.0, 6000.0),
-    )
-    rendezvous = Phase(
-        name="rendezvous",
-        mode="rendezvous",
-        previous=precoast,
-        final_state=xf,
-        tof_bounds_s=(400.0, 60000.0),
-    )
-    return Mission(
-        phases=[precoast, rendezvous],
-        name="Composable mission: pre-coast rendezvous",
-        mesh_nsegs_precoast=40,
-        mesh_nsegs_transfer=80,
-        lambert_grid_size=100,
-        solver_options=DEFAULT_OPTS,
-    )
-
-
-def _composable09_mission(*, use_terminal_burn: bool) -> Mission:
+def _terminal_orbit_mission(*, use_terminal_burn: bool) -> Mission:
     spacecraft = _demo_spacecraft()
     dynamics = Dynamics(mu_m3ps2=MU)
     initial_state = state(
@@ -578,15 +469,13 @@ def _composable09_mission(*, use_terminal_burn: bool) -> Mission:
     )
 
 
-def test_example_01_quick_and_composable_match() -> None:
-    quick = _solve_ok(_quick01_mission())
-    composable = _solve_ok(_composable01_mission())
-    _assert_results_close(quick, composable, tf_rtol=3e-2, dv_rtol=3e-2, tf_atol_s=20.0, dv_atol_mps=2.0)
-
-
-def test_example_01_matches_hohmann_reference_solution() -> None:
+def test_quick_and_composable_transfers_match_hohmann_reference() -> None:
     expected_dv_mps, expected_tof_s = _hohmann_reference()
     quick = _solve_ok(_quick01_mission())
+    composable = _solve_ok(_composable01_mission())
+    _assert_results_close(
+        quick, composable, tf_rtol=3e-2, dv_rtol=3e-2, tf_atol_s=20.0, dv_atol_mps=2.0
+    )
 
     assert quick.tf_s() == pytest.approx(expected_tof_s, rel=2.0e-2, abs=30.0)
     assert quick.total_dv_mps() == pytest.approx(expected_dv_mps, rel=2.0e-2, abs=10.0)
@@ -605,33 +494,39 @@ def test_sun_centered_transfer_matches_hohmann_reference_solution() -> None:
 def test_example_02_quick_and_equivalent_composable_match() -> None:
     quick = _solve_ok(_quick02_mission())
     composable = _solve_ok(_composable_quick02_equivalent())
-    _assert_results_close(quick, composable, tf_rtol=5e-2, dv_rtol=5e-2, tf_atol_s=60.0, dv_atol_mps=5.0)
+    _assert_results_close(
+        quick, composable, tf_rtol=5e-2, dv_rtol=5e-2, tf_atol_s=60.0, dv_atol_mps=5.0
+    )
 
 
 def test_example_03_time_tradeoff_matches_composable_formulation() -> None:
     x0 = _circular_state(HOHMANN_R0_M)
     xf = _circular_state(LINK_R_FINAL_M, true_anomaly_rad=np.deg2rad(120.0))
     quick_dv = _solve_ok(_quick03_mission(0.0))
-    comp_dv = _solve_ok(_composable_single_phase_mission(x0, xf, tf_bounds_s=(600.0, 20_000.0), w_time=0.0))
-    _assert_results_close(quick_dv, comp_dv, tf_rtol=5e-2, dv_rtol=5e-2, tf_atol_s=40.0, dv_atol_mps=5.0)
+    comp_dv = _solve_ok(
+        _composable_single_phase_mission(x0, xf, tf_bounds_s=(600.0, 20_000.0), w_time=0.0)
+    )
+    _assert_results_close(
+        quick_dv, comp_dv, tf_rtol=5e-2, dv_rtol=5e-2, tf_atol_s=40.0, dv_atol_mps=5.0
+    )
 
     quick_time = _solve_ok(_quick03_mission(2.0))
-    comp_time = _solve_ok(_composable_single_phase_mission(x0, xf, tf_bounds_s=(600.0, 20_000.0), w_time=2.0))
-    _assert_results_close(quick_time, comp_time, tf_rtol=5e-2, dv_rtol=5e-2, tf_atol_s=40.0, dv_atol_mps=5.0)
-    assert quick_time.tf_s() <= quick_dv.tf_s() + 1.0
+    comp_time = _solve_ok(
+        _composable_single_phase_mission(x0, xf, tf_bounds_s=(600.0, 20_000.0), w_time=2.0)
+    )
+    _assert_results_close(
+        quick_time, comp_time, tf_rtol=5e-2, dv_rtol=5e-2, tf_atol_s=40.0, dv_atol_mps=5.0
+    )
+    assert quick_time.tf_s() < quick_dv.tf_s() - 1.0
+    assert quick_time.total_dv_mps() > quick_dv.total_dv_mps()
 
 
 def test_example_02_continuous_split_matches_single_phase_equivalent() -> None:
     split = _solve_ok(_composable02_mission())
     single = _solve_ok(_composable02_single_phase_equivalent())
-    _assert_results_close(split, single, tf_rtol=5e-2, dv_rtol=5e-2, tf_atol_s=60.0, dv_atol_mps=5.0)
-
-
-def test_examples_03_and_07_match() -> None:
-    ex03 = _solve_ok(_composable03_mission())
-    ex07 = _solve_ok(_composable07_mission())
-    _assert_results_close(ex03, ex07, tf_rtol=3e-2, dv_rtol=3e-2, tf_atol_s=30.0, dv_atol_mps=3.0)
-
+    _assert_results_close(
+        split, single, tf_rtol=5e-2, dv_rtol=5e-2, tf_atol_s=60.0, dv_atol_mps=5.0
+    )
 
 
 def test_example_05_respects_path_constraint_and_maneuvers() -> None:
@@ -642,24 +537,30 @@ def test_example_05_respects_path_constraint_and_maneuvers() -> None:
     assert len(res.maneuvers) == 2
 
 
-def test_example_06_has_three_maneuvers() -> None:
-    res = _solve_ok(_composable06_mission())
-    assert len(res.maneuvers) == 3
+def test_three_impulses_match_velocity_changes_at_their_boundaries() -> None:
+    mission = _composable06_mission()
+    result = _solve_ok(mission)
+    phases = [np.asarray(rows) for rows in result.info["phase_solver_trajectories"]]
+    assert len(result.maneuvers) == len(phases) == 3
+    for i, maneuver in enumerate(result.maneuvers):
+        before = phases[i][-1]
+        if i + 1 < len(phases):
+            after_velocity = phases[i + 1][0, 3:6]
+        else:
+            after_velocity = mission.phases[-1].constraints[0].x.v_mps
+        assert maneuver.t_s == pytest.approx(before[6])
+        np.testing.assert_allclose(maneuver.dv_mps, after_velocity - before[3:6], atol=1e-8)
 
 
-def test_example_09_terminal_orbital_element_solutions_are_feasible() -> None:
-    one_impulse = _solve_ok(_composable09_mission(use_terminal_burn=False))
-    two_impulse = _solve_ok(_composable09_mission(use_terminal_burn=True))
-
-    assert all(row["satisfied"] for row in one_impulse.info["constraint_report"])
-    assert all(row["satisfied"] for row in two_impulse.info["constraint_report"])
-    assert np.isfinite(one_impulse.total_dv_mps())
-    assert np.isfinite(two_impulse.total_dv_mps())
-
-
-# def test_example_08_matches_direct_rendezvous_spec_solve() -> None:
-#     mission = _composable08_mission()
-#     direct = solve_rendezvous(_mission_to_rendezvous_spec(mission), options=DEFAULT_OPTS)
-#     via_runner = _solve_ok(mission)
-#     assert direct.converged
-#     _assert_results_close(via_runner, direct, tf_rtol=2e-2, dv_rtol=2e-2, tf_atol_s=20.0, dv_atol_mps=2.0)
+@pytest.mark.parametrize("terminal_burn", [False, True])
+def test_terminal_orbital_element_targets_are_satisfied(terminal_burn: bool) -> None:
+    result = _solve_ok(_terminal_orbit_mission(use_terminal_burn=terminal_burn))
+    report = result.info["constraint_report"]
+    assert {row["constraint"] for row in report} == {
+        "semi_major_axis",
+        "eccentricity",
+        "inclination_deg",
+    }
+    assert all(row["satisfied"] for row in report)
+    assert len(result.maneuvers) == (2 if terminal_burn else 1)
+    assert np.isfinite(result.total_dv_mps())

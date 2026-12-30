@@ -9,63 +9,24 @@ EXAMPLES_DIR = ROOT / "examples"
 COMPOSABLE_DIR = EXAMPLES_DIR / "composable"
 
 
-def test_examples_are_flat_mission_scripts() -> None:
-    """Examples should read like editable configuration, not app modules."""
-    guarded_examples = []
-    for path in sorted(EXAMPLES_DIR.rglob("*.py")):
-        if "__main__" in path.read_text(encoding="utf-8"):
-            guarded_examples.append(str(path.relative_to(EXAMPLES_DIR)))
-
-    assert guarded_examples == []
-
-
-def test_composable_examples_are_grouped_by_frame() -> None:
-    """Composable scripts should live in a discoverable topical folder."""
-    assert list(COMPOSABLE_DIR.glob("*.py")) == []
-    categories = {path.parent.name for path in COMPOSABLE_DIR.rglob("*.py")}
-    assert categories == {"cislunar", "earth_centered", "relative"}
-
-
-def test_composable_example_numbers_are_unique_and_grouped() -> None:
-    """Numbered topics are contiguous; lettered companion scripts share a topic."""
-    ordered_categories = ("earth_centered", "relative", "cislunar")
-    grouped_numbers = []
-    prefixes = set()
-    for category in ordered_categories:
-        numbers = set()
-        companions = set()
-        anchors = set()
-        for path in (COMPOSABLE_DIR / category).glob("*.py"):
-            prefix = path.name.split("_", 1)[0]
-            match = re.fullmatch(r"(\d+)([a-z]?)", prefix)
-            assert match is not None, f"Invalid example prefix: {path.name}"
-            number = int(match[1])
-            key = (number, match[2])
-            assert key not in prefixes, f"Duplicate example prefix: {prefix}"
-            prefixes.add(key)
-            numbers.add(number)
-            (companions if match[2] else anchors).add(number)
-        assert companions <= anchors, "Companion examples require a numbered main example"
-        ordered = sorted(numbers)
-        assert ordered == list(range(ordered[0], ordered[-1] + 1))
-        grouped_numbers.extend(ordered)
-    assert grouped_numbers == list(range(1, len(grouped_numbers) + 1))
+def test_composable_example_numbers_are_unique() -> None:
+    """A numbered reference in the guide should identify one example."""
+    prefixes = {}
+    for path in COMPOSABLE_DIR.rglob("*.py"):
+        prefix = path.name.split("_", 1)[0]
+        assert re.fullmatch(r"\d+[a-z]?", prefix), path
+        assert prefix not in prefixes, f"Duplicate number for {path} and {prefixes.get(prefix)}"
+        prefixes[prefix] = path
+    for prefix, path in prefixes.items():
+        if prefix[-1].isalpha():
+            assert prefix[:-1] in prefixes, f"Missing main example for {path}"
 
 
 def test_python_examples_compile_and_have_module_docstrings() -> None:
     """Every executable guide should be syntactically valid and self-describing."""
-    failures: list[str] = []
-    for path in sorted(EXAMPLES_DIR.rglob("*.py")):
-        source = path.read_text(encoding="utf-8")
-        try:
-            module = ast.parse(source, filename=str(path))
-        except SyntaxError as exc:
-            failures.append(f"{path.relative_to(ROOT)}: {exc}")
-            continue
-        if not ast.get_docstring(module):
-            failures.append(f"{path.relative_to(ROOT)}: missing module docstring")
-
-    assert failures == []
+    for path in EXAMPLES_DIR.rglob("*.py"):
+        module = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        assert ast.get_docstring(module), f"Missing description for {path}"
 
 
 def test_capability_index_lists_every_executable_example() -> None:

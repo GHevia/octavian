@@ -7,8 +7,6 @@ from octavian import Mission, Phase, Spacecraft, Thruster, constraints, objectiv
 from octavian.compiler import third_bodies
 from octavian.compiler.guesses import rows as guess_rows
 from octavian.data.ephemeris import epoch_to_et, sample_sun_moon_positions_eci_tod
-from octavian.dynamics import environment, propulsion, selection
-from octavian.dynamics.selection import layout_for_phase
 from octavian.models import Dynamics, Perturbations
 from octavian.time import normalize_time_bounds
 
@@ -58,35 +56,6 @@ def _burn_coast_burn_phases() -> list[Phase]:
     burn1.tof_bounds_s = (10.0, 500.0)
     burn1.tof_is_relative = True
     return [burn0, coast, burn1]
-
-
-def test_chemical_burn_resolves_a_powered_layout() -> None:
-    mission = Mission(phases=[_burn_phase()])
-
-    assert layout_for_phase(mission.phases[0]).has_state_group("mass")
-    assert propulsion.is_chemical_burn(mission.phases[0]) is True
-    assert selection.phase_dimensions(mission.phases[0]) == (7, 3, True)
-
-
-def test_powered_phase_chain_supports_standalone_and_burn_coast_burn_shapes() -> None:
-    standalone = [_burn_phase()]
-    propulsion.validate_powered_phase_chain(standalone)
-    assert propulsion.mass_state_phase_indices(standalone) == {0}
-
-    phases = _burn_coast_burn_phases()
-    propulsion.validate_powered_phase_chain(phases)
-    assert propulsion.mass_state_phase_indices(phases) == {0, 1, 2}
-
-
-def test_j2_perturbation_reaches_resolved_dynamics() -> None:
-    phase = _burn_phase()
-    phase.mode = "coast"
-    phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
-
-    assert phase.dynamics.active_perturbations().j2 is True
-    from octavian.compiler import resolve_mission
-
-    assert resolve_mission(Mission(phases=[phase])).phases[0].dynamics.perturbed
 
 
 def test_sun_moon_perturbation_flags_are_normalized() -> None:
@@ -244,51 +213,17 @@ def test_mass_coast_guess_carries_constant_mass_state() -> None:
     assert rows[-1][7] == pytest.approx(120.0)
 
 
-def test_drag_flag_is_accepted_before_spacecraft_force_validation() -> None:
-    phase = _burn_phase()
-    phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(drag=True))
+def test_powered_chain_resolves_j2_mass_and_cumulative_coast_window() -> None:
+    from octavian.compiler import resolve_mission
 
-    assert environment.phase_perturbations(phase).drag is True
-
-
-def test_zero_weight_objective_remains_zero() -> None:
-    mission = Mission(objectives=[objectives.minimize_total_delta_v(weight=0.0)])
-
-    costs = objectives.resolve_objectives(mission.objectives, mission.w_time)
-    assert costs == (objectives.minimize_total_delta_v(0.0),)
-
-
-def test_propellant_objective_has_an_independent_weight() -> None:
-    mission = Mission(objectives=[objectives.minimize_propellant(weight=0.25)])
-
-    costs = objectives.resolve_objectives(mission.objectives, mission.w_time)
-    assert costs == (objectives.minimize_propellant(0.25),)
-
-
-def test_burn_coast_burn_fixture_supports_j2() -> None:
     phases = _burn_coast_burn_phases()
-    for phase in phases:
-        phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
-    mission = Mission(
-        phases=phases,
-        objectives=[objectives.minimize_propellant(weight=0.0)],
-    )
-
-    assert [phase.mode for phase in phases] == ["chemical_burn", "coast", "chemical_burn"]
-    assert all(phase.dynamics.active_perturbations().j2 for phase in phases)
-    assert mission.objectives[0].weight == pytest.approx(0.0)
-    propulsion.validate_powered_phase_chain(phases)
-
-
-def test_burn_coast_burn_fixture_accepts_a_reference_coast_window() -> None:
-    phases = _burn_coast_burn_phases()
-    phases[1].tof_bounds_s = (1_800.0, 3_000.0)
-    chemical_mission = Mission(phases=phases)
-
-    assert chemical_mission.phases[1].tof_bounds_s == (1_800.0, 3_000.0)
-    assert [phase.mode for phase in chemical_mission.phases] == [
-        "chemical_burn",
-        "coast",
-        "chemical_burn",
-    ]
-    propulsion.validate_powered_phase_chain(chemical_mission.phases)
+    phases[1].tof_bounds_s = (1800.0, 3000.0)
+    mission = Mission(phases=phases, objectives=[objectives.minimize_propellant(weight=0.25)])
+    resolved = resolve_mission(mission)
+    departure, coast, arrival = resolved.phases
+    assert [p.layout.control_dim for p in resolved.phases] == [3, 0, 3]
+    assert all(p.layout.has_state_group("mass") and p.dynamics.perturbed for p in resolved.phases)
+    assert departure.bounds_s == (10.0, 500.0)
+    assert coast.bounds_s == (1810.0, 3500.0)
+    assert arrival.bounds_s == (1820.0, 4000.0)
+    assert resolved.objectives[0].weight == pytest.approx(0.25)

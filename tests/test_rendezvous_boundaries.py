@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from octavian import SolverOptions, constraints, state, two_burn_rendezvous
+from octavian.compiler import constraints as constraint_compiler
 
 
 @pytest.mark.parametrize("precoast", [False, True])
@@ -79,3 +80,16 @@ def test_explicit_arrival_velocity_conflict_cannot_change_the_objective():
     mission.phases[-1].constraints.append(constraints.state(other, where="Back"))
     with pytest.raises(ValueError, match="Conflicting V targets"):
         mission.solve()
+
+
+def test_boundary_lookup_uses_the_same_location_aliases_as_factories():
+    from octavian import Phase
+
+    boundary = state([7e6, 0, 0], [0, 7500, 0])
+    arrival = constraints.state(boundary, where="Back")
+    departure = constraints.position(boundary.r_m, where="Front")
+    orbit = constraints.eccentricity(0.0, where="Back")
+    phase = Phase(constraints=[arrival, departure, orbit])
+    assert constraint_compiler.get_state_constraint(phase, "final") is arrival
+    assert constraint_compiler.get_position_constraint(phase, "initial") is departure
+    assert constraint_compiler.orbital_element_constraints(phase, "end") == (orbit,)

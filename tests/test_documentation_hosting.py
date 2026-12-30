@@ -1,46 +1,44 @@
-"""Regression tests for the hosted documentation configuration."""
-
-from __future__ import annotations
+"""Check published links and ensure only one workflow deploys the site."""
 
 import re
 from pathlib import Path
 
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOWS = ROOT / ".github" / "workflows"
+SITE = "https://octavianastro.org/"
 
 
-def test_only_docs_workflow_deploys_github_pages() -> None:
-    """A second Pages artifact can silently overwrite the valid MkDocs site."""
-    deployers = []
-    for workflow in sorted(WORKFLOWS.glob("*.yml")):
-        if "actions/deploy-pages@" in workflow.read_text(encoding="utf-8"):
-            deployers.append(workflow.name)
+def test_one_pages_deployment_checks_the_canonical_site() -> None:
+    workflows = ROOT / ".github" / "workflows"
+    deployments = []
+    uploads = []
+    for workflow in workflows.glob("*.y*ml"):
+        jobs = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
+        for job in jobs.values():
+            for step in job.get("steps", []):
+                if step.get("uses", "").startswith("actions/deploy-pages@"):
+                    deployments.append(job)
+                if step.get("uses", "").startswith("actions/upload-pages-artifact@"):
+                    uploads.append(step["with"]["path"])
 
-    assert deployers == ["docs.yml"]
-
-
-def test_docs_workflow_deploys_site_and_checks_public_urls() -> None:
-    """The deploy job should publish MkDocs output and verify public routing."""
-    workflow = (WORKFLOWS / "docs.yml").read_text(encoding="utf-8")
-
-    assert "actions/deploy-pages@v5" in workflow
-    assert "path: site" in workflow
-    assert "steps.deployment.outputs.page_url" in workflow
-    assert '"$DOCS_URL/tutorials/getting-started/"' in workflow
-    assert '"$DOCS_URL/"' in workflow
-    assert "DOCS_URL: https://octavianastro.org" in workflow
-
-
-def test_canonical_and_packaging_urls_use_public_domain() -> None:
-    site = "https://octavianastro.org/"
-    assert f"site_url: {site}" in (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-    assert f'Documentation = "{site}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert f"]({site})" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert uploads == ["site"]
+    assert len(deployments) == 1
+    deploy = deployments[0]
+    assert deploy["env"]["DOCS_URL"].rstrip("/") + "/" == SITE
+    commands = "\n".join(step.get("run", "") for step in deploy["steps"])
+    urls = set(re.findall(r'\$DOCS_URL(/[^"\s]*)', commands))
+    assert {"/", "/tutorials/getting-started/"} <= urls
 
 
-def test_readme_documentation_links_work_outside_github() -> None:
+def test_documentation_links_work_outside_github() -> None:
     """PyPI renders README links without GitHub's repository-relative context."""
+    config = yaml.safe_load((ROOT / "mkdocs.yml").read_text(encoding="utf-8"))
+    assert config["site_url"] == SITE
+    assert f'Documentation = "{SITE}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    relative_markdown_links = re.findall(r"\]\((?!https?://|#|mailto:)([^)]+)\)", readme)
-
-    assert relative_markdown_links == []
+    assert f"]({SITE})" in readme
+    relative_links = re.findall(r"\]\((?!https?://|#|mailto:)([^)]+)\)", readme)
+    assert relative_links == []
