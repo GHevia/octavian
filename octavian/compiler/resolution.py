@@ -190,13 +190,13 @@ def _mission_scaling(
     """Use endpoint states or their boundary constraints to set characteristic units."""
     x0_for_units = (
         first.initial_state
-        or constraints.state_boundary_value(constraints.get_state_constraint(first, "Front"))
-        or constraints.state_boundary_value(constraints.get_state_constraint(first, "Back"))
+        or constraints.boundary_state(first, "Front")
+        or constraints.boundary_state(first, "Back")
     )
     xf_for_units = (
         last.final_state
-        or constraints.state_boundary_value(constraints.get_state_constraint(last, "Back"))
-        or constraints.state_boundary_value(constraints.get_state_constraint(last, "Front"))
+        or constraints.boundary_state(last, "Back")
+        or constraints.boundary_state(last, "Front")
     )
 
     if x0_for_units is None or xf_for_units is None:

@@ -39,9 +39,7 @@ def precoast_transfer_guess(
     Lambert candidate is viable, midpoint Kepler guesses are returned so the
     solver can still attempt the problem.
     """
-    x0 = p0.initial_state or constraints.state_boundary_value(
-        constraints.get_state_constraint(p0, "Front")
-    )
+    x0 = p0.initial_state or constraints.boundary_state(p0, "Front")
     if x0 is None:
         raise ValueError("Precoast phase requires an initial state or State constraint at Front.")
     target = terminal_target(p1)
@@ -88,9 +86,7 @@ def terminal_position_guess(
     reach the terminal position, and lets boundary delta-v objectives account
     for the impulsive mismatch.
     """
-    x0 = phase.initial_state or constraints.state_boundary_value(
-        constraints.get_state_constraint(phase, "Front")
-    )
+    x0 = phase.initial_state or constraints.boundary_state(phase, "Front")
     if x0 is None:
         raise ValueError(
             "Single-phase Lambert seeding requires an initial state or State constraint at Front."

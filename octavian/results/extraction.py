@@ -9,12 +9,13 @@ from typing import Any
 import numpy as np
 
 from .._asset import AssetSolveReport
-from ..compiler import constraints, nonlinear_relative, phase_models
+from ..compiler import nonlinear_relative, phase_models
 from ..compiler.boundary_targets import departure_velocity, explicit_velocity_target
 from ..compiler.guesses.initial_guesses import GuessInfo
 from ..compiler.linking import predecessor
 from ..compiler.phase import CompiledPhase, trajectory_rvt
 from ..compiler.resolution import ResolvedMission
+from ..constraints import ConstraintReportContext
 from ..dynamics import DynamicsModel
 from ..relative import RelativePropagationMode
 from ..types import Maneuver
@@ -285,7 +286,7 @@ def _constraint_report(
             )
         elif build.resolved.index in context.solar_direction_tables:
             solar_direction_at = context.solar_direction_tables[build.resolved.index].at
-        report_context = constraints.ConstraintReport(
+        report_context = ConstraintReportContext(
             phase_name=constraint_phase.name,
             phase_trajectory=phase_traj,
             native_trajectory=history.raw,

@@ -25,9 +25,7 @@ def low_thrust_guess(
     nsegs: int,
 ) -> tuple[list[np.ndarray], dict[str, float | int | bool | str]]:
     """Build a two-body spiral or orbit-targeted Q-law seed."""
-    initial_state = phase.initial_state or constraints.state_boundary_value(
-        constraints.get_state_constraint(phase, "Front")
-    )
+    initial_state = phase.initial_state or constraints.boundary_state(phase, "Front")
     if initial_state is None:
         raise ValueError(
             "Low-thrust spiral seeding requires an initial state or Front state constraint."
@@ -149,9 +147,7 @@ def burn_coast_burn_guesses(
     ):
         return {}, {}
 
-    x0 = burn0.initial_state or constraints.state_boundary_value(
-        constraints.get_state_constraint(burn0, "Front")
-    )
+    x0 = burn0.initial_state or constraints.boundary_state(burn0, "Front")
     terminal = terminal_target(burn1)
     if x0 is None or terminal is None:
         return {}, {}

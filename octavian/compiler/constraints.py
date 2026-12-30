@@ -1,108 +1,58 @@
-"""Constraint helpers for the composable ASSET backend.
-
-This module supplies transient application/report contexts, compatibility
-wrappers, lookup helpers, and terminal post-burn shell handling. Concrete
-constraint formulas live with their declarations in ``octavian.constraints``.
-"""
+"""Apply declared constraints, locate boundary targets and build post-impulse shells."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any
 
-import numpy as np
-
-from .._asset import vf
-from ..cislunar import CR3BPSystem
 from ..constraints import (
     Constraint,
-    JacobiConstant,
+    ConstraintApplicationContext,
     OrbitalElementConstraint,
-    PeriodicState,
-    StateComponent,
+    Position,
+    State,
 )
 from ..constraints.base import _normalize_where
-from ..coordinates import StateLayout
 from ..events import normalize_boundary
 from ..links import impulsive as impulsive_link
 from ..phase import Phase
+from ..specs import BoundaryState
 from ..variables import ImpulsiveDeltaV
-
-
-@dataclass(frozen=True, slots=True)
-class ConstraintContext:
-    """Phase-specific inputs shared by concrete ``Constraint.apply`` methods."""
-
-    vector_functions: Any = vf
-    layout: Any = None
-    declared_phase: Any = None
-    phase_index: int = 0
-    mu_m3ps2: float = 0.0
-    cr3bp_system: Any | None = None
-    cr3bp_dimensional: bool = True
-    is_relative_phase: bool = False
-    relative_expressions: Any | None = None
-    third_body_tables: dict[str, Any] | None = None
-    solar_direction_table: Any | None = None
-    solar_position_table: Any | None = None
-
-    def __post_init__(self) -> None:
-        if self.third_body_tables is None:
-            object.__setattr__(self, "third_body_tables", {})
-
-
-@dataclass(frozen=True, slots=True)
-class ConstraintReport:
-    """Solved phase data supplied to polymorphic constraint reports."""
-
-    phase_name: str
-    phase_trajectory: np.ndarray
-    native_trajectory: np.ndarray
-    relative_trajectory: np.ndarray | None
-    layout: Any
-    mu_m3ps2: float
-    cr3bp_system: Any | None = None
-    cr3bp_dimensional: bool = True
-    solar_direction_at: Callable[[np.ndarray], np.ndarray] | None = None
-
-
-def apply_constraint(
-    asset_phase: Any,
-    constraint: Constraint,
-    context: ConstraintContext,
-) -> None:
-    """Apply one declaration through its concrete single-dispatch method."""
-    constraint.apply(asset_phase, context)
 
 
 def apply_constraints(
     asset_phase: Any,
     constraints: Iterable[Constraint],
-    context: ConstraintContext,
+    context: ConstraintApplicationContext,
 ) -> None:
     """Apply phase constraints without a central concrete-type registry."""
     for constraint in constraints:
         constraint.apply(asset_phase, context)
 
 
-def _boundary_constraint(phase: Phase, kind: str, where: str) -> Constraint | None:
-    """Look up a declaration using the same aliases accepted by the factory."""
+def get_state_constraint(phase: Phase, where: str) -> State | None:
+    """Find the first Cartesian state target at the given boundary."""
     location = normalize_boundary(where)
     for constraint in phase.constraints:
-        if constraint.kind == kind and constraint.where == location:
+        if isinstance(constraint, State) and constraint.where == location:
             return constraint
     return None
 
 
-def get_state_constraint(phase: Phase, where: str) -> Constraint | None:
-    """Return the first state constraint at a phase boundary, if present."""
-    return _boundary_constraint(phase, "state", where)
+def boundary_state(phase: Phase, where: str) -> BoundaryState | None:
+    """Return the state that can anchor a trajectory guess at this boundary."""
+    target = get_state_constraint(phase, where)
+    return target.x if target is not None else None
 
 
-def get_position_constraint(phase: Phase, where: str) -> Constraint | None:
-    """Return the first position constraint at a phase boundary, if present."""
-    return _boundary_constraint(phase, "position", where)
+def get_position_constraint(phase: Phase, where: str) -> Position | None:
+    """Find the first position-only target at the given boundary."""
+    location = normalize_boundary(where)
+    for constraint in phase.constraints:
+        if isinstance(constraint, Position) and constraint.where == location:
+            return constraint
+    return None
 
 
 def orbital_element_constraints(
@@ -116,70 +66,12 @@ def orbital_element_constraints(
     expected_where = _normalize_where(where) if where is not None else None
     matches: list[OrbitalElementConstraint] = []
     for constraint in phase.constraints:
-        if getattr(constraint, "family", "") != "orbital_element":
+        if not isinstance(constraint, OrbitalElementConstraint):
             continue
         if expected_where is not None and constraint.where != expected_where:
             continue
         matches.append(constraint)
     return tuple(matches)
-
-
-def state_boundary_value(constraint: Constraint | None) -> Any:
-    """Return the boundary-state payload stored by a state constraint."""
-    if constraint is None:
-        return None
-    return getattr(constraint, "value", {}).get("x")
-
-
-def state_groups(constraint: Constraint | None) -> tuple[str, ...]:
-    """Return state groups constrained by a state constraint."""
-    if constraint is None:
-        return tuple()
-    groups = getattr(constraint, "value", {}).get("groups", ("R", "V"))
-    return tuple(str(group) for group in groups)
-
-
-def position_boundary_value(constraint: Constraint | None) -> np.ndarray | None:
-    """Return the Cartesian position payload stored by a position constraint."""
-    if constraint is None:
-        return None
-    return np.asarray(constraint.value, dtype=float).reshape(3)
-
-
-def apply_state_component_constraint(
-    asset_phase: Any,
-    constraint: StateComponent,
-    layout: StateLayout,
-) -> None:
-    """Compatibility wrapper for ``StateComponent.apply``."""
-    constraint.apply(
-        asset_phase,
-        ConstraintContext(vector_functions=vf, layout=layout),
-    )
-
-
-def apply_periodic_state_constraint(
-    asset_phase: Any,
-    constraint: PeriodicState,
-    layout: StateLayout,
-) -> None:
-    """Compatibility wrapper for ``PeriodicState.apply``."""
-    constraint.apply(
-        asset_phase,
-        ConstraintContext(vector_functions=vf, layout=layout),
-    )
-
-
-def apply_jacobi_constant_constraint(
-    asset_phase: Any,
-    constraint: JacobiConstant,
-    system: CR3BPSystem,
-) -> None:
-    """Compatibility wrapper for ``JacobiConstant.apply``."""
-    constraint.apply(
-        asset_phase,
-        ConstraintContext(vector_functions=vf, cr3bp_system=system),
-    )
 
 
 def make_terminal_shell(last_phase: Phase) -> tuple[Phase, Phase] | None:
@@ -220,65 +112,6 @@ def make_terminal_shell(last_phase: Phase) -> tuple[Phase, Phase] | None:
         variables=[ImpulsiveDeltaV(where="Front")],
     )
     return compile_last, shell_phase
-
-
-def apply_orbital_element_constraint(
-    asset_phase: Any, constraint: OrbitalElementConstraint, mu_m3ps2: float
-) -> None:
-    """Compatibility wrapper for concrete orbital-element ``apply`` methods."""
-    constraint.apply(
-        asset_phase,
-        ConstraintContext(vector_functions=vf, mu_m3ps2=float(mu_m3ps2)),
-    )
-
-
-def orbital_constraint_report_row(
-    *,
-    phase_name: str,
-    constraint: OrbitalElementConstraint,
-    phase_traj: np.ndarray,
-    mu_m3ps2: float,
-) -> dict[str, float | str | bool]:
-    """Compatibility wrapper for orbital-element ``report`` methods."""
-    trajectory = np.asarray(phase_traj, dtype=float)
-    rows = constraint.report(
-        ConstraintReport(
-            phase_name=phase_name,
-            phase_trajectory=trajectory,
-            native_trajectory=trajectory,
-            relative_trajectory=trajectory,
-            layout=None,
-            mu_m3ps2=float(mu_m3ps2),
-        )
-    )
-    if not rows:
-        raise ValueError("Orbital-element reporting requires a Front or Back constraint")
-    return rows[0]
-
-
-def jacobi_constraint_report_row(
-    *,
-    phase_name: str,
-    constraint: JacobiConstant,
-    phase_traj: np.ndarray,
-    system: CR3BPSystem,
-) -> dict[str, float | str | bool]:
-    """Compatibility wrapper for ``JacobiConstant.report``."""
-    trajectory = np.asarray(phase_traj, dtype=float)
-    rows = constraint.report(
-        ConstraintReport(
-            phase_name=phase_name,
-            phase_trajectory=trajectory,
-            native_trajectory=trajectory,
-            relative_trajectory=trajectory,
-            layout=None,
-            mu_m3ps2=0.0,
-            cr3bp_system=system,
-        )
-    )
-    if not rows:
-        raise ValueError("Jacobi reporting requires a CR3BP system")
-    return rows[0]
 
 
 def _has_terminal_post_burn_orbital_target(phase: Phase) -> bool:

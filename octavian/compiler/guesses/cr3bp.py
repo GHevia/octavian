@@ -31,17 +31,13 @@ def build_cr3bp_guesses(
     previous_time = 0.0
     for index, phase in enumerate(phases):
         initial_state = (
-            constraints.state_boundary_value(constraints.get_state_constraint(phase, "Front"))
-            or phase.initial_state
-            or previous_terminal
+            constraints.boundary_state(phase, "Front") or phase.initial_state or previous_terminal
         )
         if initial_state is None:
             raise ValueError(
                 f"CR3BP phase {phase.name!r} requires an initial state or linked predecessor"
             )
-        final_state = phase.final_state or constraints.state_boundary_value(
-            constraints.get_state_constraint(phase, "Back")
-        )
+        final_state = phase.final_state or constraints.boundary_state(phase, "Back")
         bounds = abs_bounds[index]
         if bounds is None:
             raise ValueError(f"CR3BP phase {phase.name!r} requires tof_bounds_s")

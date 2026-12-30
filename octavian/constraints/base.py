@@ -4,45 +4,55 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
-from typing import Any, ClassVar, Literal, Protocol
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import numpy as np
 
+from .._asset import vf
 from ..events import normalize_boundary
+
+if TYPE_CHECKING:
+    from ..cislunar import CR3BPSystem
+    from ..coordinates import StateLayout
+    from ..dynamics import ThirdBodyTable
+    from ..phase import Phase
 
 Where = Literal["Front", "Back", "Path"]
 RelativeElementRepresentation = Literal["damico", "classical_elements"]
 
 
-class ConstraintApplicationContext(Protocol):
-    """Compiler-owned data available while a constraint is applied."""
+@dataclass(frozen=True, slots=True)
+class ConstraintApplicationContext:
+    """Phase-specific inputs supplied to each constraint during compilation."""
 
-    vector_functions: Any
-    layout: Any
-    declared_phase: Any
-    phase_index: int
-    mu_m3ps2: float
-    cr3bp_system: Any | None
-    cr3bp_dimensional: bool
-    is_relative_phase: bool
-    relative_expressions: Any | None
-    third_body_tables: dict[str, Any]
-    solar_direction_table: Any | None
-    solar_position_table: Any | None
+    layout: StateLayout
+    vector_functions: Any = vf
+    declared_phase: Phase | None = None
+    phase_index: int = 0
+    mu_m3ps2: float = 0.0
+    cr3bp_system: CR3BPSystem | None = None
+    cr3bp_dimensional: bool = True
+    is_relative_phase: bool = False
+    relative_expressions: Any | None = None
+    third_body_tables: dict[str, ThirdBodyTable] = field(default_factory=dict)
+    solar_direction_table: Any | None = None
+    solar_position_table: Any | None = None
 
 
-class ConstraintReportContext(Protocol):
-    """Solved phase data available to constraint reporting methods."""
+@dataclass(frozen=True, slots=True)
+class ConstraintReportContext:
+    """Solved phase data used to evaluate the same constraint for reporting."""
 
     phase_name: str
     phase_trajectory: np.ndarray
     native_trajectory: np.ndarray
     relative_trajectory: np.ndarray | None
-    layout: Any
+    layout: StateLayout | None
     mu_m3ps2: float
-    cr3bp_system: Any | None
-    cr3bp_dimensional: bool
-    solar_direction_at: Callable[[np.ndarray], np.ndarray] | None
+    cr3bp_system: CR3BPSystem | None = None
+    cr3bp_dimensional: bool = True
+    solar_direction_at: Callable[[np.ndarray], np.ndarray] | None = None
 
 
 def _normalize_where(where: str) -> Where:

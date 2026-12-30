@@ -182,9 +182,7 @@ def fill_missing_guess(
     mission = context.mission
     phase = mission.phases[index]
     if previous_end is None:
-        initial = phase.initial_state or constraints.state_boundary_value(
-            constraints.get_state_constraint(phase, "Front")
-        )
+        initial = phase.initial_state or constraints.boundary_state(phase, "Front")
         if initial is None:
             raise ValueError("First phase must have an initial_state or State constraint at Front.")
         start_time = 0.0

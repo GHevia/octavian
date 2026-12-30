@@ -34,14 +34,10 @@ def _build_guess_single_phase_cwh(
     if model is None:
         raise TypeError("Relative guess construction requires relative dynamics")
     initial_state = (
-        initial_state_override
-        or phase.initial_state
-        or constraints.state_boundary_value(constraints.get_state_constraint(phase, "Front"))
+        initial_state_override or phase.initial_state or constraints.boundary_state(phase, "Front")
     )
     final_state = (
-        final_state_override
-        or phase.final_state
-        or constraints.state_boundary_value(constraints.get_state_constraint(phase, "Back"))
+        final_state_override or phase.final_state or constraints.boundary_state(phase, "Back")
     )
     if initial_state is None or final_state is None:
         raise ValueError(
@@ -140,17 +136,13 @@ def build_relative_guesses(
         model = phase_models.cwh_model(phase) or phase_models.nonlinear_relative_model(phase)
         if model is None:
             raise TypeError("Every phase in a relative chain requires relative dynamics")
-        front_constraint = constraints.state_boundary_value(
-            constraints.get_state_constraint(phase, "Front")
-        )
+        front_constraint = constraints.boundary_state(phase, "Front")
         initial_state = front_constraint or phase.initial_state or previous_terminal
         if initial_state is None:
             raise ValueError(
                 f"Relative phase {phase.name!r} needs an initial state or a linked predecessor"
             )
-        final_state = phase.final_state or constraints.state_boundary_value(
-            constraints.get_state_constraint(phase, "Back")
-        )
+        final_state = phase.final_state or constraints.boundary_state(phase, "Back")
         bounds = abs_bounds[index] or (
             previous_time_s + 600.0,
             previous_time_s + 7_200.0,

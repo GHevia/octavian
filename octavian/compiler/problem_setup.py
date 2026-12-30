@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from .._asset import add_back_time_bound, configure_optimizer, fix_front_time, set_ocp_threads, vf
+from ..constraints import ConstraintApplicationContext
 from ..coordinates import SolverScaling
 from ..relative import RelativePropagationMode
 from ..solvers.options import SolverOptions
@@ -136,7 +137,7 @@ def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMis
             and nonlinear_model.propagation_mode is RelativePropagationMode.COUPLED_ECI
             else None
         )
-        constraint_context = constraints.ConstraintContext(
+        constraint_context = ConstraintApplicationContext(
             vector_functions=vf,
             layout=build.layout,
             declared_phase=phase,
@@ -157,11 +158,13 @@ def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMis
 def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhase]) -> None:
     """Fix time, chief, mass and attitude only at the start of the relevant chain."""
     phase = build.constraint_override or build.phase
+    previous_index = build.resolved.previous_index
+    previous = built[previous_index] if previous_index is not None else None
     asset_phase = build.asset_phase
     nonlinear_model = phase_models.nonlinear_relative_model(phase)
     if build.resolved.index == 0:
         front = constraints.get_state_constraint(phase, "Front")
-        groups = constraints.state_groups(front)
+        groups = front.groups if front is not None else ()
         # Coupled relative constraints use position and velocity expressions
         # only. Their time always needs its own boundary condition.
         coupled = (
@@ -177,10 +180,7 @@ def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhas
         spacecraft = phase.spacecraft
         if isinstance(spacecraft, str) or spacecraft is None:
             raise ValueError(f"Mass-carrying phase {phase.name!r} requires a Spacecraft object.")
-        has_mass_predecessor = any(
-            previous_build.phase is phase.previous and previous_build.layout.has_state_group("mass")
-            for previous_build in built
-        )
+        has_mass_predecessor = previous is not None and previous.layout.has_state_group("mass")
         if not has_mass_predecessor:
             asset_phase.addBoundaryValue(
                 "Front",
@@ -190,10 +190,7 @@ def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhas
         dry_mass_kg = float(spacecraft.dry_mass_kg)
         if dry_mass_kg > 0.0:
             asset_phase.addLUVarBound("Back", "M", dry_mass_kg, float(spacecraft.initial_mass_kg))
-    has_attitude_predecessor = any(
-        previous_build.phase is phase.previous and previous_build.layout.has_state_group("attitude")
-        for previous_build in built
-    )
+    has_attitude_predecessor = previous is not None and previous.layout.has_state_group("attitude")
     apply_control_constraints(
         asset_phase,
         phase,

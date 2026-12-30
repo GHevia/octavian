@@ -33,8 +33,7 @@ from ..relative import (
 )
 from ..relative.transforms import inertial_to_relative_state, relative_to_inertial_state, ric_basis
 from ..specs import BoundaryState
-from .constraints import ConstraintContext
-from .relative_geometry import RelativeGeometryConstraint
+from .phase_models import nonlinear_relative_model
 from .third_bodies import phase_perturbations, sun_table_for_phase, tables_for_phase
 
 
@@ -55,13 +54,6 @@ class RelativeStateExpressions:
     argument_indices: tuple[int, ...]
 
 
-def model_for_phase(phase: Phase) -> NonlinearRelative | None:
-    """Return the phase's exact relative model, when configured."""
-    dynamics = phase.dynamics
-    model = dynamics.model if dynamics is not None else None
-    return model if isinstance(model, NonlinearRelative) else None
-
-
 def relative_state_expressions(
     phase: Phase,
     third_body_tables: dict[str, ThirdBodyTable],
@@ -74,7 +66,7 @@ def relative_state_expressions(
     13-argument symbolic expression used by unpowered coupled phases.
     """
     dynamics = phase.dynamics
-    model = model_for_phase(phase)
+    model = nonlinear_relative_model(phase)
     if (
         dynamics is None
         or model is None
@@ -167,25 +159,6 @@ def fix_initial_chief(asset_phase: Any, model: NonlinearRelative) -> None:
     )
 
 
-def apply_geometry_constraint(
-    asset_phase: Any,
-    constraint: RelativeGeometryConstraint,
-    expressions: RelativeStateExpressions,
-    *,
-    solar_position_table: Any | None = None,
-) -> None:
-    """Compatibility wrapper for exact-relative geometry ``apply`` methods."""
-    constraint.apply(
-        asset_phase,
-        ConstraintContext(
-            vector_functions=vf,
-            relative_expressions=expressions,
-            is_relative_phase=True,
-            solar_position_table=solar_position_table,
-        ),
-    )
-
-
 def add_velocity_objective(
     asset_phase: Any,
     where: str,
@@ -224,12 +197,12 @@ def coupled_trajectory_rvt(
     raw = np.asarray(raw_trajectory, dtype=float)
     time_column = _coupled_time_column(raw)
     dynamics = phase.dynamics
-    if dynamics is None or model_for_phase(phase) is None:
+    if dynamics is None or nonlinear_relative_model(phase) is None:
         raise TypeError("Coupled extraction requires Dynamics.relative(...)")
     perturbations = phase_perturbations(phase)
     body_tables = tables_for_phase(phase, third_body_tables)
     sun_table = sun_table_for_phase(phase, third_body_tables)
-    model = model_for_phase(phase)
+    model = nonlinear_relative_model(phase)
     if model is None:
         raise TypeError("Coupled extraction requires Dynamics.relative(...)")
     chief_spacecraft = model.chief_spacecraft
@@ -276,7 +249,7 @@ def relative_trajectory_rvt(
 ) -> np.ndarray:
     """Return the public RIC view for any nonlinear relative formulation."""
     raw = np.asarray(raw_trajectory, dtype=float)
-    model = model_for_phase(phase)
+    model = nonlinear_relative_model(phase)
     dynamics = phase.dynamics
     if model is None or dynamics is None:
         raise TypeError("Relative extraction requires Dynamics.relative(...)")
@@ -322,7 +295,7 @@ def absolute_trajectories(
 ) -> tuple[np.ndarray | None, np.ndarray | None]:
     """Return chief/deputy ECI histories when reconstructable from a mode."""
     raw = np.asarray(raw_trajectory, dtype=float)
-    model = model_for_phase(phase)
+    model = nonlinear_relative_model(phase)
     dynamics = phase.dynamics
     if model is None or dynamics is None:
         return None, None

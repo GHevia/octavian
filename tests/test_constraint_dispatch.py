@@ -56,7 +56,7 @@ class _DeveloperConstraint(constraints.Constraint):
 def test_custom_constraint_compiles_without_central_type_dispatch() -> None:
     compiled: list[tuple[float, Any]] = []
     layout = object()
-    context = constraint_compiler.ConstraintContext(layout=layout)
+    context = constraints.ConstraintApplicationContext(layout=layout)
 
     constraint_compiler.apply_constraints(
         compiled,
