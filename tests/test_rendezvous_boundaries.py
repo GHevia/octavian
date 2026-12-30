@@ -1,0 +1,58 @@
+"""Quick builders must preserve their physical endpoints with extra constraints."""
+
+import numpy as np
+import pytest
+
+from octavian import SolverOptions, constraints, state, two_burn_rendezvous
+
+
+@pytest.mark.parametrize("precoast", [False, True])
+@pytest.mark.parametrize("repeat", ["state", "position"])
+def test_additional_arrival_target_keeps_both_burns_and_departure(precoast, repeat):
+    pytest.importorskip("asset_asrl", exc_type=ImportError)
+    start = state([7e6, 0, 0], [0, 7500, 0])
+    end = state([0, 7e6, 0], [-7500, 0, 0])
+    if repeat == "position":
+        arrival = constraints.position(end.r_m, where="Back")
+    else:
+        arrival = constraints.state(end, where="Back")
+    mission = two_burn_rendezvous(
+        start,
+        end,
+        constraints=[arrival],
+        precoast=precoast,
+        solver_options=SolverOptions(asset_threads=(1, 1)),
+    )
+    solution = mission.solve()
+    assert solution.ok
+    result = solution.result
+    np.testing.assert_allclose(result.traj[0, :3], start.r_m, atol=1, rtol=0)
+    np.testing.assert_allclose(result.traj[-1, :3], end.r_m, atol=1, rtol=0)
+    assert len(result.maneuvers) == 2
+
+
+@pytest.mark.parametrize("precoast", [False, True])
+def test_quick_mission_exposes_all_endpoints_before_solving(precoast):
+    start = state([7e6, 0, 0], [0, 7500, 0])
+    end = state([0, 7e6, 0], [-7500, 0, 0])
+    mission = two_burn_rendezvous(start, end, precoast=precoast)
+    first, last = mission.phases[0], mission.phases[-1]
+    assert first.constraints[0].x is start
+    assert first.constraints[0].groups == ("R", "V", "t")
+    assert last.constraints[-1].x is end
+    assert last.has_impulse("Front") and last.has_impulse("Back")
+    if precoast:
+        assert not first.has_impulse("Front")
+        assert last.previous is first and last.link.is_impulsive()
+
+
+def test_conflicting_target_is_rejected_before_optimization():
+    start = state([7e6, 0, 0], [0, 7500, 0])
+    end = state([0, 7e6, 0], [-7500, 0, 0])
+    conflict = constraints.position(start.r_m, where="Back")
+    with pytest.raises(ValueError, match="Conflicting R targets at Back"):
+        two_burn_rendezvous(start, end, constraints=[conflict])
+    mission = two_burn_rendezvous(start, end)
+    mission.phases[0].constraints.append(conflict)
+    with pytest.raises(ValueError, match="Conflicting R targets at Back"):
+        mission.solve()

@@ -33,9 +33,9 @@ from .astro.mean_elements import (
     osculating_to_mean,
 )
 from .bodies import EARTH, MOON, SUN, CelestialBody
+from .builders import rendezvous_precoast_then_transfer, rendezvous_two_impulse
 from .cislunar import CR3BPSystem
 from .config import MissionConfigError, load_mission, load_mission_mapping, mission_from_dict
-from .conops import rendezvous_precoast_then_transfer, rendezvous_two_impulse
 from .control import ThrustControl
 from .coordinates import CoordinateFrame, SolverScaling, StateLayout
 from .events import BoundaryEvent

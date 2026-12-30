@@ -10,7 +10,7 @@ import numpy as np
 from . import constraints as mission_constraints
 from . import links, objectives, variables
 from .bodies import EARTH, CelestialBody
-from .conops import rendezvous_precoast_then_transfer, rendezvous_two_impulse
+from .builders import rendezvous_precoast_then_transfer, rendezvous_two_impulse
 from .mission import Mission
 from .models import Dynamics, Perturbations
 from .phase import Phase
@@ -56,7 +56,7 @@ def two_burn_rendezvous(
     precoast_grid_size: int = 10,
     limit_precoast_to_one_period: bool = True,
     name: str = "Two-burn rendezvous",
-    constraints: Sequence[object] | None = None,
+    constraints: Sequence[mission_constraints.Constraint] | None = None,
     solver_options: SolverOptions | None = None,
 ) -> Mission:
     """Create a ready-to-solve impulsive rendezvous mission.

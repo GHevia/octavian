@@ -141,7 +141,9 @@ def resolve_mission(
                 bounds_s=abs_bounds[index],
                 carries_mass=index in mass_state_indices,
                 tables=tables,
-                minimum_duration_s=minimum_durations_s[index] if minimum_durations_s else 0.1,
+                minimum_duration_s=minimum_durations_s[index]
+                if minimum_durations_s
+                else phase.minimum_duration_s,
             )
         )
     return ResolvedMission(
