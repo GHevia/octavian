@@ -26,7 +26,16 @@ def test_docs_workflow_deploys_site_and_checks_public_urls() -> None:
     assert "actions/deploy-pages@v5" in workflow
     assert "path: site" in workflow
     assert "steps.deployment.outputs.page_url" in workflow
-    assert "tutorials/getting-started/" in workflow
+    assert '"$DOCS_URL/tutorials/getting-started/"' in workflow
+    assert '"$DOCS_URL/"' in workflow
+    assert "DOCS_URL: https://octavianastro.org" in workflow
+
+
+def test_canonical_and_packaging_urls_use_public_domain() -> None:
+    site = "https://octavianastro.org/"
+    assert f"site_url: {site}" in (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    assert f'Documentation = "{site}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert f"]({site})" in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_readme_documentation_links_work_outside_github() -> None:
