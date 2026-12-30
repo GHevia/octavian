@@ -7,28 +7,14 @@ from typing import Any
 
 import numpy as np
 
-from ..._asset import (
-    add_back_time_bound,
-    configure_optimizer,
-    fix_front_time,
-    set_ocp_threads,
-    vf,
-)
-from ...coordinates import SolverScaling
-from ...relative import RelativePropagationMode
-from .. import constraint_compiler
-from ..options import SolverOptions
-from ..third_bodies import (
-    sun_table_for_phase,
-    tables_for_phase,
-)
-from . import (
-    nonlinear_relative_compiler,
-    phase_compiler,
-    phase_models,
-)
-from .mission_context import ResolvedMission
-from .phase_compiler import CompiledPhase
+from .._asset import add_back_time_bound, configure_optimizer, fix_front_time, set_ocp_threads, vf
+from ..coordinates import SolverScaling
+from ..relative import RelativePropagationMode
+from ..solvers.options import SolverOptions
+from . import constraints, nonlinear_relative, phase_models
+from .phase import CompiledPhase, apply_control_constraints
+from .resolution import ResolvedMission
+from .third_bodies import sun_table_for_phase, tables_for_phase
 
 
 def configure_problem(
@@ -141,7 +127,7 @@ def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMis
         _apply_time_bounds(build)
         nonlinear_model = phase_models.nonlinear_relative_model(phase)
         relative_expressions = (
-            nonlinear_relative_compiler.relative_state_expressions(
+            nonlinear_relative.relative_state_expressions(
                 phase,
                 third_body_tables,
                 build.layout,
@@ -150,7 +136,7 @@ def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMis
             and nonlinear_model.propagation_mode is RelativePropagationMode.COUPLED_ECI
             else None
         )
-        constraint_context = constraint_compiler.ConstraintContext(
+        constraint_context = constraints.ConstraintContext(
             vector_functions=vf,
             layout=build.layout,
             declared_phase=phase,
@@ -165,9 +151,7 @@ def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMis
             solar_position_table=asset_solar_position_tables.get(build.resolved.index),
         )
 
-        constraint_compiler.apply_constraints(
-            build.asset_phase, phase.constraints, constraint_context
-        )
+        constraints.apply_constraints(build.asset_phase, phase.constraints, constraint_context)
 
 
 def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhase]) -> None:
@@ -176,8 +160,8 @@ def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhas
     asset_phase = build.asset_phase
     nonlinear_model = phase_models.nonlinear_relative_model(phase)
     if build.resolved.index == 0:
-        front = constraint_compiler.get_state_constraint(phase, "Front")
-        groups = constraint_compiler.state_groups(front)
+        front = constraints.get_state_constraint(phase, "Front")
+        groups = constraints.state_groups(front)
         # Coupled relative constraints use position and velocity expressions
         # only. Their time always needs its own boundary condition.
         coupled = (
@@ -187,7 +171,7 @@ def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhas
         if coupled or ("t" not in groups and "time" not in groups):
             fix_front_time(asset_phase, 0.0)
     if nonlinear_model is not None and phase.previous is None:
-        nonlinear_relative_compiler.fix_initial_chief(asset_phase, nonlinear_model)
+        nonlinear_relative.fix_initial_chief(asset_phase, nonlinear_model)
 
     if build.layout.has_state_group("mass"):
         spacecraft = phase.spacecraft
@@ -210,7 +194,7 @@ def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhas
         previous_build.phase is phase.previous and previous_build.layout.has_state_group("attitude")
         for previous_build in built
     )
-    phase_compiler.apply_control_constraints(
+    apply_control_constraints(
         asset_phase,
         phase,
         build.layout,

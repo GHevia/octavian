@@ -13,7 +13,7 @@ from ..relative import RelativePropagationMode
 from .base import Objective, ObjectiveContext
 
 if TYPE_CHECKING:
-    from ..solvers.compiler.phase_compiler import CompiledPhase
+    from ..compiler.phase import CompiledPhase
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,16 +23,12 @@ class MinimizeDeltaV(Objective):
     kind: str = field(default="delta_v", init=False)
 
     def apply(self, problem: Any, context: ObjectiveContext) -> None:
-        from ..solvers.compiler.boundary_targets import departure_velocity, explicit_velocity_target
-        from ..solvers.compiler.phase_links import predecessor
+        from ..compiler.boundary_targets import departure_velocity, explicit_velocity_target
+        from ..compiler.linking import predecessor
 
         for current in context.phases:
             link = current.phase.link
-            if (
-                link is None
-                or link.is_continuous()
-                or not current.phase.has_impulse("Front")
-            ):
+            if link is None or link.is_continuous() or not current.phase.has_impulse("Front"):
                 continue
             previous = predecessor(current, context.phases)
             if previous is not None:
@@ -67,17 +63,17 @@ def _velocity_cost(
     context: ObjectiveContext,
 ) -> None:
     """Penalize the velocity jump in Cartesian or chief-relative coordinates."""
-    from ..solvers.compiler import nonlinear_relative_compiler, phase_models
+    from ..compiler import nonlinear_relative, phase_models
 
     model = phase_models.nonlinear_relative_model(build.phase)
     velocity_unit = context.scaling.velocity_mps
     if model is not None and model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
-        expressions = nonlinear_relative_compiler.relative_state_expressions(
+        expressions = nonlinear_relative.relative_state_expressions(
             build.phase,
             context.third_body_tables,
             build.layout,
         )
-        nonlinear_relative_compiler.add_velocity_objective(
+        nonlinear_relative.add_velocity_objective(
             build.asset_phase,
             where,
             target,

@@ -296,7 +296,7 @@ def test_phase_compilation_applies_harmonics_to_all_cartesian_eoms(
     backend, relative, powered, carries_mass
 ):
     from octavian import Thruster
-    from octavian.solvers.compiler.phase_dynamics import ode_for_phase
+    from octavian.compiler.phase_dynamics import ode_for_phase
 
     if ast is None:
         pytest.skip("ASSET unavailable")
@@ -391,7 +391,7 @@ def test_native_sectoral_closed_form_and_laplace_equation(degree):
 
 def test_native_earth_harmonics_with_sun_and_moon():
     """Configured third-body tables and the numerical API share the same EOM."""
-    from octavian.solvers.third_bodies import build_third_body_tables
+    from octavian.compiler.third_bodies import build_third_body_tables
 
     require_native()
     if ast is None:

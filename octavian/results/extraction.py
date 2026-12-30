@@ -8,22 +8,17 @@ from typing import Any
 
 import numpy as np
 
-from ..._asset import AssetSolveReport
-from ...dynamics import DynamicsModel
-from ...relative import RelativePropagationMode
-from ...result import RendezvousResult
-from ...types import Maneuver
-from .. import constraint_compiler
-from . import (
-    nonlinear_relative_compiler,
-    phase_compiler,
-    phase_models,
-)
-from .boundary_targets import departure_velocity, explicit_velocity_target
-from .initial_guesses import GuessInfo
-from .mission_context import ResolvedMission
-from .phase_compiler import CompiledPhase
-from .phase_links import predecessor
+from .._asset import AssetSolveReport
+from ..compiler import constraints, nonlinear_relative, phase_models
+from ..compiler.boundary_targets import departure_velocity, explicit_velocity_target
+from ..compiler.guesses.initial_guesses import GuessInfo
+from ..compiler.linking import predecessor
+from ..compiler.phase import CompiledPhase, trajectory_rvt
+from ..compiler.resolution import ResolvedMission
+from ..dynamics import DynamicsModel
+from ..relative import RelativePropagationMode
+from ..types import Maneuver
+from .result import RendezvousResult
 
 
 @dataclass(slots=True)
@@ -93,16 +88,16 @@ def _read_history(build: CompiledPhase, context: ResolvedMission) -> PhaseHistor
     raw = np.asarray(build.asset_phase.returnTraj(), dtype=float)
     model = phase_models.nonlinear_relative_model(build.phase)
     if model is None:
-        return PhaseHistory(build, raw, phase_compiler.trajectory_rvt(raw, build.layout))
-    trajectory = nonlinear_relative_compiler.relative_trajectory_rvt(
+        return PhaseHistory(build, raw, trajectory_rvt(raw, build.layout))
+    trajectory = nonlinear_relative.relative_trajectory_rvt(
         raw, build.phase, context.third_body_tables
     )
-    chief, deputy = nonlinear_relative_compiler.absolute_trajectories(raw, build.phase)
+    chief, deputy = nonlinear_relative.absolute_trajectories(raw, build.phase)
     directions = None
     # The solar table spans the whole mission, including unconstrained phases.
     solar = next(iter(context.solar_direction_tables.values()), None)
     if solar is not None and model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
-        directions = nonlinear_relative_compiler.solar_directions_ric(raw, solar)
+        directions = nonlinear_relative.solar_directions_ric(raw, solar)
     return PhaseHistory(build, raw, trajectory, chief, deputy, directions)
 
 
@@ -290,7 +285,7 @@ def _constraint_report(
             )
         elif build.resolved.index in context.solar_direction_tables:
             solar_direction_at = context.solar_direction_tables[build.resolved.index].at
-        report_context = constraint_compiler.ConstraintReport(
+        report_context = constraints.ConstraintReport(
             phase_name=constraint_phase.name,
             phase_trajectory=phase_traj,
             native_trajectory=history.raw,

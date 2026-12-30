@@ -7,20 +7,12 @@ from typing import Any
 
 import numpy as np
 
-from ..._asset import vf
-from ...constraints import (
-    ApproachCone,
-    Constraint,
-    KeepOutSphere,
-    LightingAngle,
-    SolarPhaseAngle,
-)
-from ...phase import Phase
-from ..constraint_compiler import ConstraintContext, ConstraintReport
+from .._asset import vf
+from ..constraints import ApproachCone, Constraint, KeepOutSphere, LightingAngle, SolarPhaseAngle
+from ..phase import Phase
+from .constraints import ConstraintContext, ConstraintReport
 
-RelativeGeometryConstraint = (
-    KeepOutSphere | ApproachCone | LightingAngle | SolarPhaseAngle
-)
+RelativeGeometryConstraint = KeepOutSphere | ApproachCone | LightingAngle | SolarPhaseAngle
 
 
 def is_relative_geometry_constraint(constraint: Constraint) -> bool:

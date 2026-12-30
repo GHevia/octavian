@@ -1,6 +1,6 @@
 """Optimization solvers."""
 
-from ..result import RendezvousResult
+from ..results import RendezvousResult
 from .options import SolverOptions
 from .preconfigured import (
     solve,

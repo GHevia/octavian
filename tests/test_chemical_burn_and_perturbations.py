@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 
 from octavian import Mission, Phase, Spacecraft, Thruster, constraints, objectives, state
+from octavian.compiler import phase_models, third_bodies
+from octavian.compiler.guesses import rows as guess_rows
 from octavian.data.ephemeris import epoch_to_et, sample_sun_moon_positions_eci_tod
 from octavian.models import Dynamics, Perturbations
-from octavian.solvers import third_bodies
-from octavian.solvers.compiler import phase_compiler, phase_models
 from octavian.solvers.rendezvous_adapter import requires_composable
 from octavian.time import normalize_time_bounds
 
@@ -202,7 +202,7 @@ def test_chemical_burn_guess_adds_mass_time_and_direction_controls() -> None:
         np.array([7001e3, 10e3, 0.0, 20.0, 7520.0, 0.0, 100.0]),
     ]
 
-    rows = phase_compiler.augment_powered_guess(
+    rows = guess_rows.augment_powered_guess(
         base_guess,
         phase=phase,
         mass0_kg=550.0,
@@ -228,7 +228,7 @@ def test_mass_coast_guess_carries_constant_mass_state() -> None:
         np.array([7100e3, 20e3, 0.0, 10.0, 7520.0, 0.0, 120.0]),
     ]
 
-    rows = phase_compiler.augment_mass_coast_guess(
+    rows = guess_rows.augment_mass_coast_guess(
         base_guess,
         phase=phase,
         mass0_kg=550.0,

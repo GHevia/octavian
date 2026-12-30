@@ -6,16 +6,16 @@ from typing import Any
 
 import numpy as np
 
-from ..._asset import vf
-from ...constraints import (
+from .._asset import vf
+from ..constraints import (
     Constraint,
     RelativeOrbitalElementConstraint,
     RelativeOrbitalElementsConstraint,
     RelativeStateComponent,
 )
-from ...coordinates import StateLayout
-from ...phase import Phase
-from ..constraint_compiler import ConstraintContext, ConstraintReport
+from ..coordinates import StateLayout
+from ..phase import Phase
+from .constraints import ConstraintContext, ConstraintReport
 
 NativeRelativeConstraint = (
     RelativeStateComponent | RelativeOrbitalElementConstraint | RelativeOrbitalElementsConstraint
@@ -32,9 +32,7 @@ def native_relative_constraints(
 ) -> tuple[NativeRelativeConstraint, ...]:
     """Return direct RIC and relative-element constraints on a phase."""
     return tuple(
-        constraint
-        for constraint in phase.constraints
-        if is_native_relative_constraint(constraint)
+        constraint for constraint in phase.constraints if is_native_relative_constraint(constraint)
     )
 
 

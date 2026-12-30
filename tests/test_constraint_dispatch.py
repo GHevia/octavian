@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from octavian import constraints, state
-from octavian.solvers import constraint_compiler
+from octavian.compiler import constraints as constraint_compiler
 
 
 def test_every_builtin_constraint_owns_its_apply_method() -> None:
@@ -29,8 +29,7 @@ def test_every_builtin_constraint_owns_its_apply_method() -> None:
     )
 
     assert all(
-        type(declaration).apply is not constraints.Constraint.apply
-        for declaration in declarations
+        type(declaration).apply is not constraints.Constraint.apply for declaration in declarations
     )
 
 

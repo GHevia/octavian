@@ -8,7 +8,8 @@ import pytest
 pytest.importorskip("asset_asrl", exc_type=ImportError)
 
 from octavian import state, two_burn_rendezvous
-from octavian.solvers import SolverOptions, precoast, preconfigured
+from octavian.compiler.guesses import precoast
+from octavian.solvers import SolverOptions, preconfigured
 from octavian.specs import TwoImpulsePreCoastSpec
 
 MU = 3.986004418e14
@@ -131,7 +132,7 @@ def test_one_feasible_flight_time_is_evaluated_once():
 
 
 def test_composable_precoast_respects_both_duration_and_final_bounds():
-    from octavian.solvers.compiler.inertial_guessing import precoast_transfer_guess
+    from octavian.compiler.guesses.inertial import precoast_transfer_guess
 
     initial, target = _boundary_states(9_000e3)
     mission = two_burn_rendezvous(initial, target, precoast=True)

@@ -117,8 +117,7 @@ def third_body_table_duration_s(
     max_upper_s = max(upper_bounds)
     if not math.isfinite(max_upper_s) or max_upper_s <= 0.0:
         raise ValueError(
-            "Moon/Sun ephemeris tables require a finite positive absolute "
-            "mission-time upper bound."
+            "Moon/Sun ephemeris tables require a finite positive absolute mission-time upper bound."
         )
     margin_s = max(
         float(getattr(phase.dynamics, "third_body_table_margin_s", 0.0) or 0.0)  # type: ignore[union-attr]

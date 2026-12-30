@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from ...coordinates import StateLayout
+from ..coordinates import StateLayout
 from . import phase_models
-from .phase_compiler import CompiledPhase
+from .phase import CompiledPhase
 
 
 def predecessor(build: CompiledPhase, built: Sequence[CompiledPhase]) -> CompiledPhase | None:

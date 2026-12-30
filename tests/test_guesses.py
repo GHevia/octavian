@@ -22,8 +22,8 @@ def test_explicit_trajectory_guess_validates_dense_history() -> None:
 
 def test_powered_trajectory_guess_uses_time_instead_of_decreasing_mass():
     from octavian import Dynamics, Phase, Spacecraft, Thruster
-    from octavian.solvers.compiler.initial_guesses import explicit_trajectory_guesses
-    from octavian.solvers.compiler.phase_compiler import prepare_phase_guess
+    from octavian.compiler.guesses.initial_guesses import explicit_trajectory_guesses
+    from octavian.compiler.guesses.rows import prepare_phase_guess
 
     rows = np.zeros((3, 11))
     rows[:, 0] = 7e6

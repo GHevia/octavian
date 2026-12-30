@@ -8,23 +8,22 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ...astro.units import endpoint_scaling
-from ...cislunar import CR3BPSystem
-from ...coordinates import SolverScaling, StateLayout
-from ...dynamics import DynamicsContext, DynamicsModel, ThirdBodyTable
-from ...guesses import LowThrustQLawGuess
-from ...objectives import Objective, resolve_objectives
-from ...phase import Phase
-from ...relative import SolarDirectionTable
-from ...time import normalize_time_bounds
-from .. import constraint_compiler
-from ..relative_environment import build_solar_direction_tables
-from ..third_bodies import build_third_body_tables, sun_table_for_phase, tables_for_phase
-from . import phase_models
+from ..astro.units import endpoint_scaling
+from ..cislunar import CR3BPSystem
+from ..coordinates import SolverScaling, StateLayout
+from ..dynamics import DynamicsContext, DynamicsModel, ThirdBodyTable
+from ..guesses import LowThrustQLawGuess
+from ..objectives import Objective, resolve_objectives
+from ..phase import Phase
+from ..relative import SolarDirectionTable
+from ..time import normalize_time_bounds
+from . import constraints, phase_models
 from .phase_dynamics import model_for_phase
+from .relative_environment import build_solar_direction_tables
+from .third_bodies import build_third_body_tables, sun_table_for_phase, tables_for_phase
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...mission import Mission
+    from ..mission import Mission
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +54,10 @@ def resolve_phase(
     """Resolve model-specific decisions before seeding or constructing any ODE."""
     model = model_for_phase(phase)
     dynamics = DynamicsContext(
-        phase, carries_mass, tuple(tables_for_phase(phase, tables)), sun_table_for_phase(phase, tables)
+        phase,
+        carries_mass,
+        tuple(tables_for_phase(phase, tables)),
+        sun_table_for_phase(phase, tables),
     )
     model.validate(dynamics)
     return ResolvedPhase(
@@ -86,7 +88,6 @@ class ResolvedMission:
     third_body_tables: dict[str, ThirdBodyTable]
     solar_direction_tables: dict[int, SolarDirectionTable]
 
-
     @property
     def abs_bounds(self) -> list[tuple[float, float] | None]:
         return [phase.bounds_s for phase in self.phases]
@@ -108,7 +109,7 @@ def resolve_mission(
         cr3bp_system, cr3bp_dimensional = _validate_cr3bp_phase_chain(phases)
     if is_relative:
         _validate_relative_phase_chain(phases)
-    if any(constraint_compiler.orbital_element_constraints(phase) for phase in phases):
+    if any(constraints.orbital_element_constraints(phase) for phase in phases):
         if is_relative:
             raise ValueError(
                 "Inertial orbital-element constraints are not valid in a relative frame."
@@ -132,11 +133,17 @@ def resolve_mission(
     resolved = []
     for index, phase in enumerate(phases):
         previous = indices[id(phase.previous)] if phase.previous is not None else None
-        resolved.append(resolve_phase(
-            phase, index=index, previous_index=previous, bounds_s=abs_bounds[index],
-            carries_mass=index in mass_state_indices, tables=tables,
-            minimum_duration_s=minimum_durations_s[index] if minimum_durations_s else 0.1,
-        ))
+        resolved.append(
+            resolve_phase(
+                phase,
+                index=index,
+                previous_index=previous,
+                bounds_s=abs_bounds[index],
+                carries_mass=index in mass_state_indices,
+                tables=tables,
+                minimum_duration_s=minimum_durations_s[index] if minimum_durations_s else 0.1,
+            )
+        )
     return ResolvedMission(
         mission=mission,
         phases=tuple(resolved),
@@ -183,21 +190,13 @@ def _mission_scaling(
     """Use endpoint states or their boundary constraints to set characteristic units."""
     x0_for_units = (
         first.initial_state
-        or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(first, "Front")
-        )
-        or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(first, "Back")
-        )
+        or constraints.state_boundary_value(constraints.get_state_constraint(first, "Front"))
+        or constraints.state_boundary_value(constraints.get_state_constraint(first, "Back"))
     )
     xf_for_units = (
         last.final_state
-        or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(last, "Back")
-        )
-        or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(last, "Front")
-        )
+        or constraints.state_boundary_value(constraints.get_state_constraint(last, "Back"))
+        or constraints.state_boundary_value(constraints.get_state_constraint(last, "Front"))
     )
 
     if x0_for_units is None or xf_for_units is None:

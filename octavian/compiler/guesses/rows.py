@@ -1,21 +1,15 @@
-"""Shape guess rows, constrain controls and build one ASSET phase."""
+"""Convert initial histories to the state, time and control columns of each phase."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 
-from ..._asset import Tmodes
 from ...astro.types import as_vec3
 from ...control import ThrustControl
 from ...coordinates import (
     CARTESIAN_MASS_THRUST,
-    CLASSICAL_RELATIVE_ELEMENTS,
-    COUPLED_RELATIVE_ECI,
-    DAMICO_RELATIVE_ELEMENTS,
     StateLayout,
 )
 from ...phase import Phase
@@ -28,94 +22,14 @@ from ...relative import (
 from ...relative.solar import circular_chief_state
 from ...relative.transforms import relative_to_inertial_state, ric_basis
 from ...specs import BoundaryState
-from .mission_context import ResolvedPhase
-from .phase_dynamics import layout_for_phase
-from .phase_models import (
+from ..phase_dynamics import layout_for_phase
+from ..phase_models import (
     first_thruster,
-    is_powered_phase,
     nonlinear_relative_model,
     powered_phase_kind,
     thrust_control_for_phase,
 )
-
-
-@dataclass(slots=True)
-class CompiledPhase:
-    """An ASSET phase with its ODE and the resolved inputs that produced it."""
-
-    resolved: ResolvedPhase
-    asset_phase: Any
-    ode: Any
-    constraint_override: Phase | None = None
-    enable_adaptive_mesh: bool = True
-
-    @property
-    def phase(self) -> Phase:
-        return self.resolved.phase
-
-    @property
-    def layout(self) -> StateLayout:
-        return self.resolved.layout
-
-    @property
-    def is_powered(self) -> bool:
-        return self.resolved.powered_kind is not None
-
-
-def apply_control_constraints(
-    asset_phase: Any,
-    phase: Phase,
-    layout: StateLayout,
-    *,
-    fix_initial_attitude: bool,
-) -> None:
-    """Apply throttle, Euler-angle, and kinematic slew-rate bounds."""
-    control = thrust_control_for_phase(phase)
-    if is_powered_phase(phase):
-        if control.representation == "vector":
-            asset_phase.addUpperNormBound("Path", "U", 1.0)
-        else:
-            asset_phase.addLUVarBound("Path", "Throttle", 0.0, 1.0)
-
-    if not control.carries_attitude:
-        return
-    if fix_initial_attitude:
-        asset_phase.addBoundaryValue(
-            "Front",
-            ["Attitude"],
-            np.asarray(control.initial_angles_rad, dtype=float),
-        )
-    asset_phase.addUpperSquaredNormBound(
-        "Path",
-        "SlewControl",
-        1.0,
-    )
-    for group, bounds in (
-        ("Yaw", control.yaw_bounds_rad),
-        ("Pitch", control.pitch_bounds_rad),
-        ("Roll", control.roll_bounds_rad),
-    ):
-        asset_phase.addLUVarBound("Path", group, float(bounds[0]), float(bounds[1]))
-
-
-def trajectory_rvt(raw_traj: np.ndarray, layout: StateLayout | int) -> np.ndarray:
-    """Return the public ``[R, V, t]`` view of an ASSET trajectory."""
-    raw = np.asarray(raw_traj, dtype=float)
-    if isinstance(layout, StateLayout):
-        if layout in {
-            COUPLED_RELATIVE_ECI,
-            DAMICO_RELATIVE_ELEMENTS,
-            CLASSICAL_RELATIVE_ELEMENTS,
-        }:
-            raise ValueError("This relative trajectory requires phase-aware RIC conversion")
-        columns = layout.public_rvt_columns()
-        time_column = layout.time_column
-    else:
-        time_column = int(layout)
-        columns = (0, 1, 2, 3, 4, 5, time_column)
-    if raw.shape[1] <= time_column:
-        raise ValueError("ASSET trajectory is missing the phase time column.")
-    return raw[:, columns]
+from ..resolution import ResolvedPhase
 
 
 def augment_powered_guess(
@@ -170,10 +84,6 @@ def augment_powered_guess(
             states = np.hstack([row[0:6], mass, attitude])
         augmented.append(np.hstack([states, row[6], controls]))
     return augmented
-
-
-# Compatibility name retained for focused downstream tests and imports.
-augment_chemical_burn_guess = augment_powered_guess
 
 
 def augment_mass_coast_guess(
@@ -495,21 +405,3 @@ def augment_nonlinear_relative_guess(
             )
         )
     return augmented
-
-
-def compile_phase(
-    resolved: ResolvedPhase,
-    guess: Sequence[np.ndarray],
-    nsegs: int,
-    *,
-    seed_phase: Phase | None = None,
-) -> CompiledPhase:
-    """Construct exactly one ODE using the validated model and layout."""
-    rows, layout, _ = prepare_phase_guess(seed_phase or resolved.phase, guess, resolved=resolved)
-    ode = resolved.model.build_ode(resolved.dynamics)
-    if ode.XVars() != layout.state_dim or ode.UVars() != layout.control_dim:
-        raise ValueError(
-            f"ODE dimensions for phase {resolved.phase.name!r} disagree with layout {layout.name!r}."
-        )
-    asset_phase = ode.phase(Tmodes.LGL3, rows, int(nsegs))
-    return CompiledPhase(resolved, asset_phase, ode)

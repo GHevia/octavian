@@ -152,11 +152,7 @@ def build_low_thrust_spiral_seed(
             state = state + step * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
             integration_steps += 1
         previous_time = float(output_time)
-        rows.append(
-            np.hstack(
-                [state[0:6], state[6], float(output_time), control_for(state)]
-            )
-        )
+        rows.append(np.hstack([state[0:6], state[6], float(output_time), control_for(state)]))
 
     return rows, {
         "guess_kind": "low_thrust_tangential_spiral",

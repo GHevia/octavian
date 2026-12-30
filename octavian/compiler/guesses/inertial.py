@@ -6,17 +6,14 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from ...astro.kepler import (
-    estimate_orbital_period_s,
-    kepler_dense_guess,
-)
+from ...astro.kepler import estimate_orbital_period_s, kepler_dense_guess
 from ...astro.lambert import select_best_lambert_seed
 from ...astro.types import as_vec3
 from ...phase import Phase
 from ...specs import BoundaryState
-from .. import constraint_compiler
-from ..precoast import build_precoast_guess
-from .boundary_targets import guess_velocity_target, terminal_target
+from .. import constraints
+from ..boundary_targets import guess_velocity_target, terminal_target
+from .precoast import build_precoast_guess
 
 
 def precoast_transfer_guess(
@@ -42,8 +39,8 @@ def precoast_transfer_guess(
     Lambert candidate is viable, midpoint Kepler guesses are returned so the
     solver can still attempt the problem.
     """
-    x0 = p0.initial_state or constraint_compiler.state_boundary_value(
-        constraint_compiler.get_state_constraint(p0, "Front")
+    x0 = p0.initial_state or constraints.state_boundary_value(
+        constraints.get_state_constraint(p0, "Front")
     )
     if x0 is None:
         raise ValueError("Precoast phase requires an initial state or State constraint at Front.")
@@ -91,8 +88,8 @@ def terminal_position_guess(
     reach the terminal position, and lets boundary delta-v objectives account
     for the impulsive mismatch.
     """
-    x0 = phase.initial_state or constraint_compiler.state_boundary_value(
-        constraint_compiler.get_state_constraint(phase, "Front")
+    x0 = phase.initial_state or constraints.state_boundary_value(
+        constraints.get_state_constraint(phase, "Front")
     )
     if x0 is None:
         raise ValueError(

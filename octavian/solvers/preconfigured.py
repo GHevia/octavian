@@ -9,17 +9,17 @@ from .. import links, objectives
 from ..astro.kepler import kepler_dense_guess
 from ..astro.lambert import LambertSeed, select_best_lambert_seed
 from ..astro.units import default_scaling
+from ..compiler.guesses.initial_guesses import PhaseGuesses
+from ..compiler.guesses.precoast import build_precoast_guess
+from ..compiler.mission import compile_mission
+from ..compiler.resolution import resolve_mission
 from ..models import Dynamics
 from ..phase import Phase
-from ..result import RendezvousResult
+from ..results import RendezvousResult
 from ..spacecraft import Spacecraft
 from ..specs import TwoImpulseFreeTimeSpec, TwoImpulsePreCoastSpec
 from .asset import solve_compiled_mission
-from .compiler.initial_guesses import PhaseGuesses
-from .compiler.mission import compile_mission
-from .compiler.mission_context import resolve_mission
 from .options import SolverOptions
-from .precoast import build_precoast_guess
 from .rendezvous_adapter import with_transfer_boundaries
 
 if TYPE_CHECKING:

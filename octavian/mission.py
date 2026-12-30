@@ -8,8 +8,8 @@ from datetime import datetime
 from .models import RetryPolicy, RunPlan, SolveConfig
 from .objectives import Objective, minimize_total_delta_v, resolve_objectives
 from .phase import Phase
+from .results import Solution
 from .runner import MissionRunner
-from .solution import Solution
 from .solvers import SolverOptions
 from .spacecraft import Spacecraft
 
@@ -75,7 +75,9 @@ class Mission:
             phase = declared.with_defaults(previous)
             if isinstance(phase.spacecraft, str):
                 if phase.spacecraft not in self.spacecraft:
-                    raise ValueError(f"Unknown spacecraft {phase.spacecraft!r} on phase {phase.name!r}.")
+                    raise ValueError(
+                        f"Unknown spacecraft {phase.spacecraft!r} on phase {phase.name!r}."
+                    )
                 phase.spacecraft = self.spacecraft[phase.spacecraft]
             by_identity[id(declared)] = phase
             resolved.append(phase)

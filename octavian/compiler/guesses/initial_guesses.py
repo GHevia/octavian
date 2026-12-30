@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -12,16 +11,12 @@ from ...astro.kepler import kepler_dense_guess
 from ...astro.types import as_vec3
 from ...guesses import LowThrustQLawGuess, LowThrustSpiralGuess, TrajectoryGuess
 from ...phase import Phase
-from .. import constraint_compiler
-from . import inertial_guessing, phase_dynamics, phase_models
-from .burn_guessing import burn_coast_burn_guesses, low_thrust_guess
-from .cr3bp_guessing import build_cr3bp_guesses
-from .mission_context import ResolvedMission
-from .relative_guessing import build_relative_guesses
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ...mission import Mission
-
+from .. import constraints, phase_dynamics, phase_models
+from ..resolution import ResolvedMission
+from . import inertial
+from .burn import burn_coast_burn_guesses, low_thrust_guess
+from .cr3bp import build_cr3bp_guesses
+from .relative import build_relative_guesses
 
 GuessInfo = dict[int, dict[str, float | int | bool | str]]
 GuessRows = dict[int, list[np.ndarray]]
@@ -35,21 +30,24 @@ class PhaseGuesses:
     info: GuessInfo = field(default_factory=dict)
 
 
-def initial_guesses(mission: Mission, context: ResolvedMission) -> PhaseGuesses:
+def initial_guesses(context: ResolvedMission) -> PhaseGuesses:
     """Prefer explicit histories. A complete set skips all numerical seed searches."""
-    explicit_rows, explicit_info = explicit_trajectory_guesses(context.mission.phases, context=context)
+    explicit_rows, explicit_info = explicit_trajectory_guesses(
+        context.mission.phases, context=context
+    )
     if len(explicit_rows) == len(context.mission.phases):
         return PhaseGuesses(explicit_rows, explicit_info)
 
-    guesses = _automatic_guesses(mission, context)
+    guesses = _automatic_guesses(context)
     guesses.rows.update(explicit_rows)
     guesses.info.update(explicit_info)
     return guesses
 
 
-def _automatic_guesses(mission: Mission, context: ResolvedMission) -> PhaseGuesses:
+def _automatic_guesses(context: ResolvedMission) -> PhaseGuesses:
     """Choose a specialized seed when the model and phase sequence allow it."""
-    phases = context.mission.phases
+    mission = context.mission
+    phases = mission.phases
     bounds = context.abs_bounds
     transfer_segments = mission.mesh_nsegs_transfer
     coast_segments = mission.mesh_nsegs_precoast
@@ -83,7 +81,7 @@ def _automatic_guesses(mission: Mission, context: ResolvedMission) -> PhaseGuess
                 nsegs=transfer_segments,
             )
         else:
-            seed, details = inertial_guessing.terminal_position_guess(
+            seed, details = inertial.terminal_position_guess(
                 phases[0],
                 mu=context.mu_m3ps2,
                 tf_bounds=bounds[0] or (600.0, 7200.0),
@@ -110,7 +108,7 @@ def _automatic_guesses(mission: Mission, context: ResolvedMission) -> PhaseGuess
         and phases[1].link is not None
         and phases[1].link.is_impulsive()
     ):
-        coast, transfer = inertial_guessing.precoast_transfer_guess(
+        coast, transfer = inertial.precoast_transfer_guess(
             phases[0],
             phases[1],
             mu=context.mu_m3ps2,
@@ -129,7 +127,9 @@ def _automatic_guesses(mission: Mission, context: ResolvedMission) -> PhaseGuess
 
 
 def explicit_trajectory_guesses(
-    phases: Sequence[Phase], *, context: ResolvedMission | None = None,
+    phases: Sequence[Phase],
+    *,
+    context: ResolvedMission | None = None,
 ) -> tuple[
     dict[int, list[np.ndarray]],
     dict[int, dict[str, float | int | bool | str]],
@@ -172,7 +172,6 @@ def explicit_trajectory_guesses(
 
 
 def fill_missing_guess(
-    mission: Mission,
     context: ResolvedMission,
     guesses: PhaseGuesses,
     index: int,
@@ -180,10 +179,11 @@ def fill_missing_guess(
     impulse_targets: dict[int, np.ndarray],
 ) -> None:
     """Seed a continuous chain, a single Lambert arc, or a Kepler fallback."""
-    phase = context.mission.phases[index]
+    mission = context.mission
+    phase = mission.phases[index]
     if previous_end is None:
-        initial = phase.initial_state or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(phase, "Front")
+        initial = phase.initial_state or constraints.state_boundary_value(
+            constraints.get_state_constraint(phase, "Front")
         )
         if initial is None:
             raise ValueError("First phase must have an initial_state or State constraint at Front.")
@@ -195,7 +195,7 @@ def fill_missing_guess(
         position = as_vec3(previous_end[:3])
         velocity = as_vec3(previous_end[3:6])
 
-    rows, info = inertial_guessing.continuous_chain_guesses(
+    rows, info = inertial.continuous_chain_guesses(
         phases=context.mission.phases,
         start_idx=index,
         abs_bounds=context.abs_bounds,
@@ -217,7 +217,7 @@ def fill_missing_guess(
 
     segments = mission.mesh_nsegs_precoast if index == 0 else mission.mesh_nsegs_transfer
     departure = impulse_targets.get(index, velocity)
-    lambert = inertial_guessing.lambert_phase_guess(
+    lambert = inertial.lambert_phase_guess(
         phase=phase,
         phase_idx=index,
         phases=context.mission.phases,
@@ -234,7 +234,7 @@ def fill_missing_guess(
         guesses.rows[index], guesses.info[index] = lambert
         return
 
-    end_time = inertial_guessing.fallback_end_time(
+    end_time = inertial.fallback_end_time(
         phase=phase,
         bounds_abs=context.abs_bounds[index],
         t_start=start_time,

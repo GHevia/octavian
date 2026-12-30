@@ -298,7 +298,9 @@ class FiniteThrustRelativeODE(oc.ODEBase if oc is not None else object):
         control_dim = (
             4
             if control_config.representation == "euler"
-            else 1 if control_config.representation == "fixed" else 3
+            else 1
+            if control_config.representation == "fixed"
+            else 3
         )
         arguments = oc.ODEArguments(state_dim, control_dim)
         state = arguments.XVec()

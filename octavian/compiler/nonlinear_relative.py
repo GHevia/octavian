@@ -14,32 +14,28 @@ from typing import Any
 
 import numpy as np
 
-from ..._asset import vf
-from ...astro.types import as_vec3
-from ...coordinates import StateLayout
-from ...dynamics.forces import (
+from .._asset import vf
+from ..astro.types import as_vec3
+from ..coordinates import StateLayout
+from ..dynamics.forces import (
     ThirdBodyTable,
     _translational_acceleration,
     translational_acceleration_components,
 )
-from ...forces import EARTH_EXPONENTIAL_ATMOSPHERE
-from ...phase import Phase
-from ...relative import (
+from ..forces import EARTH_EXPONENTIAL_ATMOSPHERE
+from ..phase import Phase
+from ..relative import (
     NonlinearRelative,
     RelativePropagationMode,
     classical_relative_orbital_elements_to_relative_state,
     propagate_two_body_state,
     relative_orbital_elements_to_relative_state,
 )
-from ...relative.transforms import (
-    inertial_to_relative_state,
-    relative_to_inertial_state,
-    ric_basis,
-)
-from ...specs import BoundaryState
-from ..constraint_compiler import ConstraintContext
-from ..third_bodies import phase_perturbations, sun_table_for_phase, tables_for_phase
-from .relative_constraint_compiler import RelativeGeometryConstraint
+from ..relative.transforms import inertial_to_relative_state, relative_to_inertial_state, ric_basis
+from ..specs import BoundaryState
+from .constraints import ConstraintContext
+from .relative_geometry import RelativeGeometryConstraint
+from .third_bodies import phase_perturbations, sun_table_for_phase, tables_for_phase
 
 
 @dataclass(frozen=True, slots=True)

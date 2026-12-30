@@ -7,6 +7,9 @@ import pytest
 
 from octavian import Dynamics, Phase, Solution, Spacecraft, StateLayout, Thruster
 from octavian.astro import default_scaling, default_units
+from octavian.compiler.phase import CompiledPhase, trajectory_rvt
+from octavian.compiler.phase_dynamics import layout_for_phase
+from octavian.compiler.resolution import resolve_phase
 from octavian.coordinates import (
     CARTESIAN,
     CARTESIAN_MASS,
@@ -17,9 +20,6 @@ from octavian.coordinates import (
     SolverScaling,
     inertial,
 )
-from octavian.solvers.compiler.mission_context import resolve_phase
-from octavian.solvers.compiler.phase_compiler import CompiledPhase, trajectory_rvt
-from octavian.solvers.compiler.phase_dynamics import layout_for_phase
 from octavian.solvers.preconfigured import RendezvousResult
 from octavian.specs import BoundaryState
 
@@ -68,8 +68,9 @@ def test_phase_compiler_selects_layout_from_phase_intent() -> None:
 
 def test_phase_build_dimensions_are_derived_from_layout() -> None:
     phase = Phase(mode="chemical_burn", spacecraft=Spacecraft(name="sat"), dynamics=Dynamics())
-    resolved = resolve_phase(phase, index=0, previous_index=None, bounds_s=(0.0, 1.0),
-                             carries_mass=True, tables={})
+    resolved = resolve_phase(
+        phase, index=0, previous_index=None, bounds_s=(0.0, 1.0), carries_mass=True, tables={}
+    )
     build = CompiledPhase(resolved=resolved, asset_phase=object(), ode=object())
     assert build.layout is CARTESIAN_MASS_THRUST
     assert build.layout.state_dim == 7
@@ -124,8 +125,8 @@ def test_dynamics_and_solution_report_coordinate_metadata() -> None:
 
 @pytest.mark.parametrize("continuous", [True, False])
 def test_inertial_links_keep_mass_and_attitude_across_impulses(continuous):
+    from octavian.compiler.linking import link_groups
     from octavian.coordinates import CARTESIAN_MASS_EULER_COAST, CARTESIAN_MASS_EULER_THRUST
-    from octavian.solvers.compiler.phase_links import link_groups
 
     groups = link_groups(
         CARTESIAN_MASS_EULER_THRUST,

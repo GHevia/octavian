@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Any
 from ..coordinates import SolverScaling
 
 if TYPE_CHECKING:
+    from ..compiler.phase import CompiledPhase
     from ..dynamics import ThirdBodyTable
-    from ..solvers.compiler.phase_compiler import CompiledPhase
 
 
 @dataclass(frozen=True, slots=True)

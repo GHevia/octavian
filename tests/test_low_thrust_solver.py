@@ -188,7 +188,7 @@ def test_qlaw_plane_change_converges_and_reports_physical_thrust(monkeypatch) ->
     # mass and controls, avoid unrelated Lambert seeding, and honor the new
     # mesh rather than interpreting every dense sample as a segment boundary.
     from octavian import Perturbations
-    from octavian.solvers.compiler import initial_guesses
+    from octavian.compiler.guesses import initial_guesses
 
     guess = solution.trajectory_guess()
     np.testing.assert_allclose(guess.rows[:, 8:11], controls[:, 1:4])

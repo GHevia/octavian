@@ -12,13 +12,9 @@ from ...astro.types import as_vec3
 from ...guesses import LowThrustQLawGuess, LowThrustSpiralGuess
 from ...phase import Phase
 from ...relative.transforms import ric_basis
-from .. import constraint_compiler
-from . import (
-    phase_models,
-    powered_guessing,
-    qlaw_guessing,
-)
-from .boundary_targets import terminal_target
+from .. import constraints, phase_models
+from ..boundary_targets import terminal_target
+from . import powered, qlaw
 
 
 def low_thrust_guess(
@@ -29,8 +25,8 @@ def low_thrust_guess(
     nsegs: int,
 ) -> tuple[list[np.ndarray], dict[str, float | int | bool | str]]:
     """Build a two-body spiral or orbit-targeted Q-law seed."""
-    initial_state = phase.initial_state or constraint_compiler.state_boundary_value(
-        constraint_compiler.get_state_constraint(phase, "Front")
+    initial_state = phase.initial_state or constraints.state_boundary_value(
+        constraints.get_state_constraint(phase, "Front")
     )
     if initial_state is None:
         raise ValueError(
@@ -58,7 +54,7 @@ def low_thrust_guess(
         control = phase_models.thrust_control_for_phase(phase)
         if control.representation != "vector":
             raise ValueError("Q-law seeding currently requires vector thrust control.")
-        rows, info = qlaw_guessing.build_low_thrust_qlaw_seed(
+        rows, info = qlaw.build_low_thrust_qlaw_seed(
             initial_rv=np.hstack([initial_state.r_m, initial_state.v_mps]),
             target_rv=np.hstack([phase.final_state.r_m, phase.final_state.v_mps]),
             mu_m3ps2=mu,
@@ -81,7 +77,7 @@ def low_thrust_guess(
             for row in rows:
                 row[8:11] = ric_basis(row[:3], row[3:6]) @ row[8:11]
         return rows, info
-    return powered_guessing.build_low_thrust_spiral_seed(
+    return powered.build_low_thrust_spiral_seed(
         initial_position_m=initial_state.r_m,
         initial_velocity_mps=initial_state.v_mps,
         target_radius_m=float(np.linalg.norm(target_position)),
@@ -153,8 +149,8 @@ def burn_coast_burn_guesses(
     ):
         return {}, {}
 
-    x0 = burn0.initial_state or constraint_compiler.state_boundary_value(
-        constraint_compiler.get_state_constraint(burn0, "Front")
+    x0 = burn0.initial_state or constraints.state_boundary_value(
+        constraints.get_state_constraint(burn0, "Front")
     )
     terminal = terminal_target(burn1)
     if x0 is None or terminal is None:

@@ -57,9 +57,7 @@ def build_solar_direction_tables(
                 "solar_phase_angle requires Mission.initial_epoch or the first phase epoch"
             )
         if bounds is None or float(bounds[1]) <= 0.0:
-            raise ValueError(
-                "solar_phase_angle requires a finite positive phase-time upper bound"
-            )
+            raise ValueError("solar_phase_angle requires a finite positive phase-time upper bound")
         info = dynamics.info if dynamics is not None else {}
         tables[index] = sample_solar_directions_ric(
             chief_initial_state_eci=chief_initial_state,

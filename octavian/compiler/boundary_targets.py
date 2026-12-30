@@ -4,20 +4,20 @@ from __future__ import annotations
 
 import numpy as np
 
-from ...astro.types import as_vec3
-from ...events import normalize_boundary
-from ...phase import Phase
-from .. import constraint_compiler
+from ..astro.types import as_vec3
+from ..events import normalize_boundary
+from ..phase import Phase
+from . import constraints
 
 
 def explicit_velocity_target(phase: Phase, where: str) -> np.ndarray | None:
     """Return an explicitly constrained boundary velocity target from State constraints."""
-    st = constraint_compiler.get_state_constraint(phase, where)
+    st = constraints.get_state_constraint(phase, where)
     if st is None:
         return None
-    if "V" not in constraint_compiler.state_groups(st):
+    if "V" not in constraints.state_groups(st):
         return None
-    st_val = constraint_compiler.state_boundary_value(st)
+    st_val = constraints.state_boundary_value(st)
     if st_val is None:
         return None
     return as_vec3(st_val.v_mps)
@@ -38,10 +38,10 @@ def guess_velocity_target(phase: Phase, where: str) -> np.ndarray | None:
 
 def terminal_target(phase: Phase) -> tuple[np.ndarray, np.ndarray | None] | None:
     """Return the phase's terminal position target and optional velocity target."""
-    xf_state = constraint_compiler.get_state_constraint(phase, "Back")
-    xf_pos = constraint_compiler.get_position_constraint(phase, "Back")
-    xf_state_val = constraint_compiler.state_boundary_value(xf_state)
-    xf_pos_val = constraint_compiler.position_boundary_value(xf_pos)
+    xf_state = constraints.get_state_constraint(phase, "Back")
+    xf_pos = constraints.get_position_constraint(phase, "Back")
+    xf_state_val = constraints.state_boundary_value(xf_state)
+    xf_pos_val = constraints.position_boundary_value(xf_pos)
 
     if xf_state_val is not None:
         return as_vec3(xf_state_val.r_m), as_vec3(xf_state_val.v_mps)
@@ -54,8 +54,8 @@ def terminal_target(phase: Phase) -> tuple[np.ndarray, np.ndarray | None] | None
 
 def departure_velocity(phase: Phase) -> np.ndarray:
     """Velocity before an initial impulse, shared by costing and reporting."""
-    constraint = constraint_compiler.get_state_constraint(phase, "Front")
-    initial = constraint_compiler.state_boundary_value(constraint) or phase.initial_state
+    constraint = constraints.get_state_constraint(phase, "Front")
+    initial = constraints.state_boundary_value(constraint) or phase.initial_state
     if initial is None:
         raise ValueError(
             "ImpulsiveDeltaV at mission start requires a desired initial velocity "

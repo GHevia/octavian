@@ -7,17 +7,9 @@ from collections.abc import Sequence
 import numpy as np
 
 from ...phase import Phase
-from ...relative import (
-    CWHRendezvousSeed,
-    cwh_dense_guess,
-    select_cwh_rendezvous_seed,
-)
+from ...relative import CWHRendezvousSeed, cwh_dense_guess, select_cwh_rendezvous_seed
 from ...specs import BoundaryState
-from .. import constraint_compiler
-from . import (
-    phase_models,
-    relative_constraint_compiler,
-)
+from .. import constraints, phase_models, relative_geometry
 
 
 def _build_guess_single_phase_cwh(
@@ -44,16 +36,12 @@ def _build_guess_single_phase_cwh(
     initial_state = (
         initial_state_override
         or phase.initial_state
-        or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(phase, "Front")
-        )
+        or constraints.state_boundary_value(constraints.get_state_constraint(phase, "Front"))
     )
     final_state = (
         final_state_override
         or phase.final_state
-        or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(phase, "Back")
-        )
+        or constraints.state_boundary_value(constraints.get_state_constraint(phase, "Back"))
     )
     if initial_state is None or final_state is None:
         raise ValueError(
@@ -67,7 +55,7 @@ def _build_guess_single_phase_cwh(
         raise ValueError(
             f"Relative phase {phase.name!r} has no positive duration inside its time bounds"
         )
-    geometry_constraints = relative_constraint_compiler.relative_geometry_constraints(phase)
+    geometry_constraints = relative_geometry.relative_geometry_constraints(phase)
 
     def geometry_is_feasible(candidate: CWHRendezvousSeed) -> bool:
         """Return whether a CWH seed satisfies declared relative geometry."""
@@ -85,7 +73,7 @@ def _build_guess_single_phase_cwh(
         return all(
             row["satisfied"]
             for constraint in geometry_constraints
-            for row in relative_constraint_compiler.relative_constraint_report_rows(
+            for row in relative_geometry.relative_constraint_report_rows(
                 phase_name=phase.name,
                 constraint=constraint,
                 phase_traj=candidate_traj,
@@ -152,16 +140,16 @@ def build_relative_guesses(
         model = phase_models.cwh_model(phase) or phase_models.nonlinear_relative_model(phase)
         if model is None:
             raise TypeError("Every phase in a relative chain requires relative dynamics")
-        front_constraint = constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(phase, "Front")
+        front_constraint = constraints.state_boundary_value(
+            constraints.get_state_constraint(phase, "Front")
         )
         initial_state = front_constraint or phase.initial_state or previous_terminal
         if initial_state is None:
             raise ValueError(
                 f"Relative phase {phase.name!r} needs an initial state or a linked predecessor"
             )
-        final_state = phase.final_state or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(phase, "Back")
+        final_state = phase.final_state or constraints.state_boundary_value(
+            constraints.get_state_constraint(phase, "Back")
         )
         bounds = abs_bounds[index] or (
             previous_time_s + 600.0,

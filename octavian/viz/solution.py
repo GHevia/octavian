@@ -9,8 +9,7 @@ from typing import TYPE_CHECKING
 from . import matplotlib, plotly
 
 if TYPE_CHECKING:
-    from ..result import RendezvousResult
-    from ..solution import Solution
+    from ..results import RendezvousResult, Solution
 
 
 @dataclass(slots=True)

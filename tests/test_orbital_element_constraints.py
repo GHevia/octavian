@@ -7,9 +7,9 @@ import pytest
 
 from octavian import Phase, constraints
 from octavian.astro import cartesian_to_classic, classic_to_cartesian, classical_to_cartesian
+from octavian.compiler import constraints as constraint_compiler
+from octavian.compiler.boundary_targets import explicit_velocity_target
 from octavian.quick import state
-from octavian.solvers import constraint_compiler
-from octavian.solvers.compiler.boundary_targets import explicit_velocity_target
 from octavian.variables import ImpulsiveDeltaV
 
 MU = 3.986004418e14
@@ -289,9 +289,7 @@ def test_back_impulse_target_uses_state_constraint_velocity_group() -> None:
         final_state=None,
         variables=[ImpulsiveDeltaV(where="Back")],
     )
-    assert np.allclose(
-        explicit_velocity_target(phase, "Back"), terminal_state.v_mps
-    )
+    assert np.allclose(explicit_velocity_target(phase, "Back"), terminal_state.v_mps)
 
 
 def test_terminal_shell_moves_only_orbital_constraints() -> None:

@@ -9,7 +9,7 @@ import numpy as np
 from ...cislunar import CR3BPSystem, cr3bp_hermite_guess, propagate_cr3bp
 from ...phase import Phase
 from ...specs import BoundaryState
-from .. import constraint_compiler
+from .. import constraints
 
 
 def build_cr3bp_guesses(
@@ -31,9 +31,7 @@ def build_cr3bp_guesses(
     previous_time = 0.0
     for index, phase in enumerate(phases):
         initial_state = (
-            constraint_compiler.state_boundary_value(
-                constraint_compiler.get_state_constraint(phase, "Front")
-            )
+            constraints.state_boundary_value(constraints.get_state_constraint(phase, "Front"))
             or phase.initial_state
             or previous_terminal
         )
@@ -41,8 +39,8 @@ def build_cr3bp_guesses(
             raise ValueError(
                 f"CR3BP phase {phase.name!r} requires an initial state or linked predecessor"
             )
-        final_state = phase.final_state or constraint_compiler.state_boundary_value(
-            constraint_compiler.get_state_constraint(phase, "Back")
+        final_state = phase.final_state or constraints.state_boundary_value(
+            constraints.get_state_constraint(phase, "Back")
         )
         bounds = abs_bounds[index]
         if bounds is None:

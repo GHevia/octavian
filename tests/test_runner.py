@@ -6,10 +6,10 @@ import pytest
 from octavian.mission import Mission
 from octavian.models import Dynamics, RetryPolicy, RunPlan, SolveConfig, Stage
 from octavian.phase import Phase, state
+from octavian.results.extraction import _validated_convergence
 from octavian.runner import MissionRunner
 from octavian.solution import Solution
 from octavian.solvers import SolverOptions
-from octavian.solvers.compiler.result_extraction import _validated_convergence
 from octavian.solvers.preconfigured import RendezvousResult
 from octavian.solvers.rendezvous import RendezvousResult as LegacyRendezvousResult
 from octavian.spacecraft import Spacecraft

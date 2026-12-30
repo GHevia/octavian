@@ -4,13 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from ...cislunar import CR3BPSystem
-from ...control import ThrustControl
-from ...phase import Phase
-from ...relative import (
-    ClohessyWiltshire,
-    NonlinearRelative,
-)
+from ..cislunar import CR3BPSystem
+from ..control import ThrustControl
+from ..phase import Phase
+from ..relative import ClohessyWiltshire, NonlinearRelative
 
 
 def is_chemical_burn(phase: Phase) -> bool:

@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .result import RendezvousResult
+from .results import RendezvousResult
 from .solvers import SolverOptions
 from .solvers.preconfigured import solve
 from .specs import TwoImpulseFreeTimeSpec, TwoImpulsePreCoastSpec

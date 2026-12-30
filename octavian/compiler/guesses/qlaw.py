@@ -11,7 +11,7 @@ from ...astro.equinoctial import (
     mean_longitude,
     true_longitude,
 )
-from .powered_guessing import G0_MPS2
+from .powered import G0_MPS2
 
 
 def proximity_quotient_gradient(

@@ -66,8 +66,7 @@ from .relative import (
     RelativeElementPropagationResult,
     RelativePropagationMode,
 )
-from .result import RendezvousResult
-from .solution import Solution
+from .results import RendezvousResult, Solution
 from .solvers import SolverOptions
 from .solvers.preconfigured import (
     solve,

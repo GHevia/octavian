@@ -14,19 +14,19 @@ from octavian import (
     objectives,
     state,
 )
-from octavian.dynamics import ChemicalBurnECI, FiniteThrustECI
-from octavian.solvers.compiler.phase_compiler import prepare_phase_guess
-from octavian.solvers.compiler.phase_models import (
+from octavian.compiler.guesses.powered import (
+    build_low_thrust_spiral_seed,
+    circular_spiral_delta_v_mps,
+    constant_throttle_burn_time_s,
+)
+from octavian.compiler.guesses.rows import prepare_phase_guess
+from octavian.compiler.phase_models import (
     is_powered_phase,
     mass_state_phase_indices,
     powered_phase_kind,
     validate_powered_phase_chain,
 )
-from octavian.solvers.compiler.powered_guessing import (
-    build_low_thrust_spiral_seed,
-    circular_spiral_delta_v_mps,
-    constant_throttle_burn_time_s,
-)
+from octavian.dynamics import ChemicalBurnECI, FiniteThrustECI
 from octavian.solvers.rendezvous_adapter import requires_composable
 
 

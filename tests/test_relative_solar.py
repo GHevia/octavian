@@ -6,12 +6,12 @@ import numpy as np
 import pytest
 
 from octavian import EARTH, Dynamics, Mission, Phase, constraints, state
+from octavian.compiler.relative_environment import build_solar_direction_tables
 from octavian.relative import (
     SolarDirectionTable,
     circular_chief_state,
     sample_solar_directions_ric,
 )
-from octavian.solvers.relative_environment import build_solar_direction_tables
 
 
 def _chief_state():
@@ -106,7 +106,7 @@ def test_relative_environment_samples_full_multiphase_duration(monkeypatch) -> N
         )
 
     monkeypatch.setattr(
-        "octavian.solvers.relative_environment.sample_solar_directions_ric",
+        "octavian.compiler.relative_environment.sample_solar_directions_ric",
         fake_sample_solar_directions_ric,
     )
 
@@ -157,7 +157,7 @@ def test_relative_environment_uses_cumulative_relative_upper_bound(
         )
 
     monkeypatch.setattr(
-        "octavian.solvers.relative_environment.sample_solar_directions_ric",
+        "octavian.compiler.relative_environment.sample_solar_directions_ric",
         fake_sample_solar_directions_ric,
     )
 

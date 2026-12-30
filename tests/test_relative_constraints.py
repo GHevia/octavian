@@ -4,19 +4,17 @@ import numpy as np
 import pytest
 
 from octavian import constraints
+from octavian.compiler.relative_geometry import relative_constraint_report_rows
+from octavian.compiler.relative_state import (
+    apply_native_relative_constraint,
+    relative_state_constraint_report_rows,
+)
 from octavian.coordinates import (
     COUPLED_RELATIVE_ECI,
     COUPLED_RELATIVE_RIC,
     DAMICO_RELATIVE_ELEMENTS,
 )
 from octavian.relative import ClassicalRelativeOrbitalElements
-from octavian.solvers.compiler.relative_constraint_compiler import (
-    relative_constraint_report_rows,
-)
-from octavian.solvers.compiler.relative_state_constraint_compiler import (
-    apply_native_relative_constraint,
-    relative_state_constraint_report_rows,
-)
 
 
 def test_relative_constraint_factories_normalize_geometry() -> None:

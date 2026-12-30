@@ -5,15 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ..._asset import oc, require_asset
-from ...objectives import ObjectiveContext
-from ..options import SolverOptions
-from .initial_guesses import GuessInfo, PhaseGuesses, initial_guesses
-from .mission_context import ResolvedMission
-from .phase_assembly import build_phases
-from .phase_compiler import CompiledPhase
-from .phase_links import apply_links
+from .._asset import oc, require_asset
+from ..objectives import ObjectiveContext
+from ..solvers.options import SolverOptions
+from .guesses.initial_guesses import GuessInfo, PhaseGuesses, initial_guesses
+from .linking import apply_links
+from .phase import CompiledPhase, build_phases
 from .problem_setup import apply_phase_constraints, configure_problem
+from .resolution import ResolvedMission
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,8 +35,8 @@ def compile_mission(
     """Compile constraints and costs once for all mission entry points."""
     require_asset("optimization solves")
     if guesses is None:
-        guesses = initial_guesses(resolved.mission, resolved)
-    phases = build_phases(resolved.mission, resolved, guesses)
+        guesses = initial_guesses(resolved)
+    phases = build_phases(resolved, guesses)
 
     problem = oc.OptimalControlProblem()
     for phase in phases:
