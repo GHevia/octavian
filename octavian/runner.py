@@ -50,7 +50,7 @@ class MissionRunner:
         Solution
             Solver result plus an attempt log describing each stage and retry.
         """
-        self._validate_mission(mission)
+        mission = self._validated_copy(mission)
         backend = _select_backend(mission)
         attempt_logs: list[AttemptLog] = []
         last_error: str | None = None
@@ -124,7 +124,7 @@ class MissionRunner:
             raise RuntimeError(solution.summary())
         return solution
 
-    def _validate_mission(self, mission: Mission) -> None:
+    def _validated_copy(self, mission: Mission) -> Mission:
         """Validate the mission object before backend selection.
 
         Parameters
@@ -143,7 +143,7 @@ class MissionRunner:
 
         if not isinstance(mission, Mission):
             raise TypeError("MissionRunner.solve expects a Mission.")
-        mission.validate()
+        return mission.with_defaults()
 
     def _max_attempts(self) -> int:
         """Return the configured maximum attempt count.

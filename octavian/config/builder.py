@@ -118,9 +118,8 @@ def _build_mission(value: Mapping[str, Any]) -> Mission:
     _add_execution_options(mission_kwargs, mission_config)
     _add_numerical_options(mission_kwargs, mission_config)
 
-    mission = Mission(**mission_kwargs)
-    mission.validate()
-    return mission
+    # File loaders return a fully populated mission for callers inspecting the parsed fields.
+    return Mission(**mission_kwargs).with_defaults()
 
 
 def _add_execution_options(

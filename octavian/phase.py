@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -68,6 +68,19 @@ class Phase:
     initial_guess: LowThrustQLawGuess | LowThrustSpiralGuess | TrajectoryGuess | None = None
     thrust_control: ThrustControl | None = None
 
+    def with_defaults(self, previous: Phase | None) -> Phase:
+        """Return a per-solve copy linked to its already resolved predecessor."""
+        phase = replace(
+            self,
+            previous=previous,
+            constraints=list(self.constraints),
+            events=list(self.events),
+            variables=list(self.variables),
+            info=self.info.copy(),
+        )
+        phase.inherit_defaults()
+        return phase
+
     def inherit_defaults(self) -> None:
         """Inherit spacecraft, dynamics, and default link from the previous phase."""
         if self.previous is None:
@@ -107,7 +120,9 @@ class Phase:
             ValueError: If the phase is missing dynamics, spacecraft, or valid
                 time-of-flight bounds.
         """
-        self.inherit_defaults()
+        self.with_defaults(self.previous)._validate_fields()
+
+    def _validate_fields(self) -> None:
         if self.dynamics is None:
             raise ValueError(f"Phase {self.name!r} is missing dynamics.")
         if self.spacecraft is None:

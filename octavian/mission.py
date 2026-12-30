@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from .models import RetryPolicy, RunPlan, SolveConfig
@@ -55,10 +55,31 @@ class Mission:
         Raises:
             ValueError: If the mission has no phases or a phase is invalid.
         """
+        self.with_defaults()
+
+    def with_defaults(self) -> Mission:
+        """Resolve inheritance on copies in mission order, leaving the script untouched."""
         if not self.phases:
             raise ValueError("Mission has no phases.")
-        for phase in self.phases:
-            phase.validate()
+        resolved: list[Phase] = []
+        by_identity: dict[int, Phase] = {}
+        for declared in self.phases:
+            if id(declared) in by_identity:
+                raise ValueError(f"Phase {declared.name!r} occurs more than once.")
+            previous = None
+            if declared.previous is not None:
+                previous = by_identity.get(id(declared.previous))
+                if previous is None:
+                    raise ValueError(f"Phase {declared.name!r} must reference an earlier phase.")
+            phase = declared.with_defaults(previous)
+            if isinstance(phase.spacecraft, str):
+                if phase.spacecraft not in self.spacecraft:
+                    raise ValueError(f"Unknown spacecraft {phase.spacecraft!r} on phase {phase.name!r}.")
+                phase.spacecraft = self.spacecraft[phase.spacecraft]
+            phase._validate_fields()
+            by_identity[id(declared)] = phase
+            resolved.append(phase)
+        return replace(self, phases=resolved, objectives=list(self.objectives))
 
     def solve(
         self,

@@ -33,8 +33,11 @@ def build_phases(
     impulse_targets = front_impulse_velocity_targets(phases)
     built: list[PhaseBuild] = []
     for index, phase in enumerate(phases):
+        previous = None
+        if phase.previous is not None:
+            previous = next(build for build in built if build.ph is phase.previous)
         if index not in guesses.rows:
-            previous_end = _terminal_row(built[-1], guesses) if built else None
+            previous_end = _terminal_row(previous, guesses) if previous is not None else None
             fill_missing_guess(mission, context, guesses, index, previous_end, impulse_targets)
 
         rows = guesses.rows[index]
@@ -47,8 +50,8 @@ def build_phases(
 
         carries_mass = index in context.mass_state_indices
         seed_phase = None
-        if carries_mass and built:
-            seed_phase = _inherit_seed(phase, built[-1])
+        if carries_mass and previous is not None:
+            seed_phase = _inherit_seed(phase, previous)
         build = phase_compiler.compile_phase(
             phase,
             rows,
