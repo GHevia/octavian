@@ -49,7 +49,7 @@ python -m mkdocs serve
 The configured site URL is:
 
 ```text
-https://ghevia.github.io/octavian/
+https://octavianastro.org/
 ```
 
 ## Troubleshooting A 404

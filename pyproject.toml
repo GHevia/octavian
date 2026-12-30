@@ -31,7 +31,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/GHevia/octavian"
-Documentation = "https://ghevia.github.io/octavian/"
+Documentation = "https://octavianastro.org/"
 Repository = "https://github.com/GHevia/octavian"
 Issues = "https://github.com/GHevia/octavian/issues"
 

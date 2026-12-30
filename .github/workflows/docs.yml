@@ -43,9 +43,11 @@ jobs:
           path: site
 
   deploy:
+    env:
+      DOCS_URL: https://octavianastro.org
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://octavianastro.org/
     runs-on: ubuntu-latest
     needs: build
     steps:
@@ -56,6 +58,6 @@ jobs:
       - name: Verify public documentation
         run: |
           curl --fail --location --retry 12 --retry-all-errors --retry-delay 5 \
-            "${{ steps.deployment.outputs.page_url }}"
+            "$DOCS_URL/"
           curl --fail --location --retry 12 --retry-all-errors --retry-delay 5 \
-            "${{ steps.deployment.outputs.page_url }}tutorials/getting-started/"
+            "$DOCS_URL/tutorials/getting-started/"
