@@ -44,6 +44,14 @@ def test_standard_state_layouts_expose_named_groups_and_time_columns() -> None:
 def test_state_layout_rejects_duplicate_names_and_invalid_groups() -> None:
     with pytest.raises(ValueError, match="unique"):
         StateLayout(name="bad", state_names=("x", "x"))
+    with pytest.raises(ValueError, match="unknown state group"):
+        StateLayout(
+            name="bad",
+            state_names=("x",),
+            control_names=("u",),
+            control_groups=(("command", (0,)),),
+            linked_states=(("command", "U"),),
+        )
     with pytest.raises(ValueError, match="out-of-range"):
         StateLayout(
             name="bad",

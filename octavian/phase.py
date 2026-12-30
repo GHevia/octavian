@@ -69,7 +69,6 @@ class Phase:
     info: dict[str, Any] = field(default_factory=dict)
     initial_guess: LowThrustQLawGuess | LowThrustSpiralGuess | TrajectoryGuess | None = None
     thrust_control: ThrustControl | None = None
-
     minimum_duration_s: float = 0.1
 
     def with_defaults(self, previous: Phase | None) -> Phase:

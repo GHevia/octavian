@@ -59,8 +59,9 @@ def link_groups(
         if continuous:
             groups.append("DeputyV" if deputy else "V")
 
-    previous_links = dict(previous_layout.linked_states)
+    previous_links = {name.strip().lower(): asset for name, asset in previous_layout.linked_states}
     for group, asset_name in current_layout.linked_states:
+        group = group.strip().lower()
         if group not in previous_links:
             continue
         previous_size = len(previous_layout.state_indices(group))

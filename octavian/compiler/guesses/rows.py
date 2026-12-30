@@ -240,12 +240,12 @@ def prepare_phase_guess(
         layout = resolved.layout
         propulsion_kind = resolved.powered_kind
         carries_mass = resolved.dynamics.carries_mass
+    rows = [np.asarray(row, dtype=float).reshape(-1) for row in guess]
+    if rows and all(row.size == layout.row_width for row in rows):
+        return rows, layout, propulsion_kind
+
     nonlinear_model = nonlinear_relative_model(phase)
     if nonlinear_model is not None:
-        rows = [np.asarray(row, dtype=float).reshape(-1) for row in guess]
-        compiled_width = layout.row_width
-        if rows and all(row.size == compiled_width for row in rows):
-            return rows, layout, propulsion_kind
         coupled_rows = augment_nonlinear_relative_guess(rows, nonlinear_model)
         if propulsion_kind is None and not carries_mass:
             return coupled_rows, layout, None
@@ -277,12 +277,7 @@ def prepare_phase_guess(
             propulsion_kind,
         )
     if propulsion_kind is None and not carries_mass:
-        return [np.asarray(row, dtype=float) for row in guess], layout, None
-
-    rows = [np.asarray(row, dtype=float).reshape(-1) for row in guess]
-    compiled_width = layout.row_width
-    if rows and all(row.size == compiled_width for row in rows):
-        return rows, layout, propulsion_kind
+        return rows, layout, None
     if (
         propulsion_kind is not None
         and rows

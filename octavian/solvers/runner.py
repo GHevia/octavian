@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 @dataclass(slots=True)
 class MissionRunner:
-    """Coordinate mission validation, seed selection and retries."""
+    """Resolve mission inputs and coordinate numerical stages and retries."""
 
     solve_options: SolverOptions
     solve_config: SolveConfig = field(default_factory=SolveConfig)
@@ -25,23 +25,13 @@ class MissionRunner:
     retry: RetryPolicy = field(default_factory=RetryPolicy.default)
 
     def solve(self, mission: Mission) -> Solution:
-        """Solve a mission through validation, staging, seed selection and retry.
-
-        Parameters
-        ----------
-        mission
-            Mission to validate, compile, and solve.
-
-        Returns
-        -------
-        Solution
-            Solver result plus an attempt log describing each stage and retry.
-        """
+        """Resolve once, then log each attempt with its stage and outcome."""
         from ..mission import Mission
 
         if not isinstance(mission, Mission):
             raise TypeError("MissionRunner.solve expects a Mission.")
         resolved = resolve_mission(mission)
+        max_attempts = self._max_attempts()
         attempt_logs: list[AttemptLog] = []
         last_error: str | None = None
         last_result: RendezvousResult | None = None
@@ -51,57 +41,40 @@ class MissionRunner:
             current = _stage_settings(resolved, stage)
             tf_guess_s = None
 
-            for attempt_index in range(1, self._max_attempts() + 1):
-                result = None
+            for attempt_index in range(1, max_attempts + 1):
                 try:
-                    result = solve_resolved_mission(
+                    last_result = solve_resolved_mission(
                         current, self.solve_options, tf_guess_s=tf_guess_s
                     )
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:  # Record backend errors for the caller and retry policy.
                     last_result = None
                     last_error = str(exc)
-                    attempt_logs.append(
-                        AttemptLog(
-                            stage=stage_label,
-                            attempt=attempt_index,
-                            status="fail",
-                            message=last_error,
-                        )
-                    )
-                    if not self._should_retry(attempt_index):
-                        break
-                    current, tf_guess_s = _retry_settings(current, attempt_index, last_error)
-                    continue
-
-                last_result = result
-                if result.converged:
-                    attempt_logs.append(
-                        AttemptLog(stage=stage_label, attempt=attempt_index, status="ok")
-                    )
                 else:
-                    last_error = "Solver did not converge"
-                    attempt_logs.append(
-                        AttemptLog(
-                            stage=stage_label,
-                            attempt=attempt_index,
-                            status="fail",
-                            message=last_error,
-                        )
+                    last_error = None if last_result.converged else "Solver did not converge"
+
+                converged = last_result is not None and last_result.converged
+                attempt_logs.append(
+                    AttemptLog(
+                        stage=stage_label,
+                        attempt=attempt_index,
+                        status="ok" if converged else "fail",
+                        message=last_error or "",
                     )
-                solution = Solution(ok=bool(result.converged), result=result, attempts=attempt_logs)
-                solution.info.update(
-                    {
-                        "stage": stage_label,
-                        "stage_index": stage_index,
-                        "mission_name": mission.name,
-                        "initial_epoch": mission.initial_epoch,
-                    }
                 )
-                if result.converged or not self.solve_config.raise_on_fail:
-                    return solution
-                if not self._should_retry(attempt_index):
-                    break
-                current, tf_guess_s = _retry_settings(current, attempt_index, last_error)
+                if last_result is not None and (converged or not self.solve_config.raise_on_fail):
+                    return Solution(
+                        ok=bool(converged),
+                        result=last_result,
+                        attempts=attempt_logs,
+                        info={
+                            "stage": stage_label,
+                            "stage_index": stage_index,
+                            "mission_name": mission.name,
+                            "initial_epoch": mission.initial_epoch,
+                        },
+                    )
+                if attempt_index < max_attempts:
+                    current, tf_guess_s = _retry_settings(current, attempt_index, last_error or "")
 
         solution = Solution(
             ok=False,
@@ -114,33 +87,12 @@ class MissionRunner:
         return solution
 
     def _max_attempts(self) -> int:
-        """Return the configured maximum attempt count.
-
-        Returns
-        -------
-        int
-            At least one attempt.
-        """
-        configured_attempts = max(1, int(self.solve_config.max_attempts))
+        """Count the first attempt and any retries allowed by both settings."""
         if not self.retry.enabled:
-            return configured_attempts
-        retry_limited_attempts = max(1, 1 + int(self.retry.max_retries))
-        return min(configured_attempts, retry_limited_attempts)
-
-    def _should_retry(self, attempt_index: int) -> bool:
-        """Return whether another attempt should be made.
-
-        Parameters
-        ----------
-        attempt_index
-            One-based attempt index that just finished.
-
-        Returns
-        -------
-        bool
-            Whether retry policy and solve config allow another attempt.
-        """
-        return bool(self.retry.enabled) and attempt_index < self._max_attempts()
+            return 1
+        configured = int(self.solve_config.max_attempts)
+        allowed = 1 + int(self.retry.max_retries)
+        return max(1, min(configured, allowed))
 
 
 def _stage_settings(resolved: ResolvedMission, stage: Stage | None) -> ResolvedMission:

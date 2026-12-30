@@ -31,13 +31,17 @@ class StateLayout:
         _validate_groups("state_groups", self.state_groups, len(self.state_names))
         _validate_groups("control_groups", self.control_groups, len(self.control_names))
 
-        seen = set()
+        linked_groups = set()
+        asset_names = set()
         for group, asset_name in self.linked_states:
             if not self.has_state_group(group):
                 raise ValueError(f"Cannot link unknown state group {group!r}")
-            if not asset_name.strip() or asset_name in seen:
+            if group.strip().lower() in linked_groups:
+                raise ValueError(f"State group {group!r} can only be linked once")
+            if not asset_name.strip() or asset_name in asset_names:
                 raise ValueError("Linked ASSET group names must be non-empty and unique")
-            seen.add(asset_name)
+            linked_groups.add(group.strip().lower())
+            asset_names.add(asset_name)
 
     @property
     def row_width(self) -> int:
