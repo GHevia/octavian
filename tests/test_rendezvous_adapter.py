@@ -95,3 +95,20 @@ def test_infeasible_minimum_radius_cannot_report_success():
     solution = mission.solve(solve_config=SolveConfig(max_attempts=1, raise_on_fail=False))
     assert not solution.ok
     assert solution.result is not None
+
+
+@pytest.mark.parametrize("precoast", [False, True])
+def test_transfer_spec_preserves_departure_group_and_costs(precoast):
+    from octavian.solvers.preconfigured import _transfer_mission
+
+    original = _mission(precoast=precoast)
+    original.objectives = [
+        objectives.minimize_total_delta_v(2),
+        objectives.minimize_total_time(0.3),
+    ]
+    adapted = _transfer_mission(to_spec(original.with_defaults()))
+    start = adapted.phases[0].constraints[0]
+    assert start.where == "Front"
+    assert start.groups == ("R", "V", "t")
+    assert adapted.objectives == original.objectives
+    assert all(not phase.constraints for phase in original.phases)

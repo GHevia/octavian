@@ -1,4 +1,4 @@
-"""Mission runner and backend mapping logic."""
+"""Mission runner and transfer seed selection."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from .solvers import SolverOptions
 from .solvers.composable import solve_composable_mission
 from .solvers.preconfigured import solve as solve_preconfigured
 from .solvers.rendezvous_adapter import (
-    MissionBuildError,
     as_composable,
     requires_composable,
     to_spec,
@@ -23,14 +22,9 @@ if TYPE_CHECKING:
     from .mission import Mission
 
 
-# Older callers import these two helpers from the runner.
-_is_composable_mission = requires_composable
-_mission_to_rendezvous_spec = to_spec
-
-
 @dataclass(slots=True)
 class MissionRunner:
-    """Coordinate mission validation, backend selection, and retry behavior."""
+    """Coordinate mission validation, seed selection and retries."""
 
     solve_options: SolverOptions
     solve_config: SolveConfig = field(default_factory=SolveConfig)
@@ -38,7 +32,7 @@ class MissionRunner:
     retry: RetryPolicy = field(default_factory=RetryPolicy.default)
 
     def solve(self, mission: Mission) -> Solution:
-        """Solve a mission through validation, staging, backend dispatch, and retry.
+        """Solve a mission through validation, staging, seed selection and retry.
 
         Parameters
         ----------
@@ -51,14 +45,14 @@ class MissionRunner:
             Solver result plus an attempt log describing each stage and retry.
         """
         mission = self._validated_copy(mission)
-        backend = _select_backend(mission)
+        use_transfer_spec = not requires_composable(mission)
         attempt_logs: list[AttemptLog] = []
         last_error: str | None = None
         last_result: RendezvousResult | None = None
 
         for stage_index, stage in enumerate(self.plan.stages or [None]):
             stage_label = stage.name if stage is not None else "default"
-            stage_problem = _build_stage_problem(mission, backend, stage)
+            stage_problem = _build_stage_problem(mission, use_transfer_spec, stage)
 
             for attempt_index in range(1, self._max_attempts() + 1):
                 result = None
@@ -177,75 +171,33 @@ class MissionRunner:
 
 @dataclass(frozen=True, slots=True)
 class _StageProblem:
-    """Backend input for one runner stage."""
+    """The script and, when applicable, its retryable Lambert seed settings."""
 
-    backend: str
     mission: Mission
     rendezvous_spec: TwoImpulseFreeTimeSpec | TwoImpulsePreCoastSpec | None = None
 
 
-def _select_backend(mission: Mission) -> str:
-    """Choose the solver backend for a mission.
-
-    Parameters
-    ----------
-    mission
-        Validated mission.
-
-    Returns
-    -------
-    str
-        ``"composable"`` or ``"rendezvous"``.
-    """
-    return "composable" if requires_composable(mission) else "rendezvous"
-
-
-def _build_stage_problem(mission: Mission, backend: str, stage: Stage | None) -> _StageProblem:
-    """Build the solver input for one stage.
-
-    Parameters
-    ----------
-    mission
-        Validated mission.
-    backend
-        Selected backend name.
-    stage
-        Stage configuration or ``None``.
-
-    Returns
-    -------
-    _StageProblem
-        Backend input for a single stage.
-    """
-    if backend == "composable":
-        return _StageProblem(backend=backend, mission=as_composable(mission))
-
-    rendezvous_spec = to_spec(mission)
-    if stage is not None and stage.nsegs_scale:
-        rendezvous_spec = _scale_mesh(rendezvous_spec, float(stage.nsegs_scale))
-    return _StageProblem(backend=backend, mission=mission, rendezvous_spec=rendezvous_spec)
+def _build_stage_problem(
+    mission: Mission, use_transfer_spec: bool, stage: Stage | None
+) -> _StageProblem:
+    """Prepare a stage without changing the declared mesh or seed settings."""
+    if stage is not None and stage.nsegs_scale is not None and stage.nsegs_scale > 0:
+        scale = stage.nsegs_scale
+        mission = replace(
+            mission,
+            mesh_nsegs_transfer=max(10, int(mission.mesh_nsegs_transfer * scale)),
+            mesh_nsegs_precoast=max(10, int(mission.mesh_nsegs_precoast * scale)),
+        )
+    if use_transfer_spec:
+        return _StageProblem(mission, to_spec(mission))
+    return _StageProblem(as_composable(mission))
 
 
-def _solve_stage_problem(problem: _StageProblem, options: SolverOptions):
-    """Run the selected backend for one stage.
-
-    Parameters
-    ----------
-    problem
-        Stage-specific backend input.
-    options
-        Solver options.
-
-    Returns
-    -------
-    RendezvousResult
-        Backend result object.
-    """
-    if problem.backend == "composable":
-        return solve_composable_mission(problem.mission, options=options)
-    if problem.rendezvous_spec is None:
-        raise MissionBuildError("Preconfigured backend requires a transfer specification.")
-    return solve_preconfigured(problem.rendezvous_spec, options=options)
+def _solve_stage_problem(problem: _StageProblem, options: SolverOptions) -> RendezvousResult:
+    """Both inputs compile into the same ASSET problem type."""
+    if problem.rendezvous_spec is not None:
+        return solve_preconfigured(problem.rendezvous_spec, options=options)
+    return solve_composable_mission(problem.mission, options=options)
 
 
 def _retry_stage_problem(problem: _StageProblem, attempt_index: int, message: str) -> _StageProblem:
@@ -270,22 +222,6 @@ def _retry_stage_problem(problem: _StageProblem, attempt_index: int, message: st
     return replace(
         problem,
         rendezvous_spec=_apply_simple_retry(problem.rendezvous_spec, attempt_index, message),
-    )
-
-
-def _scale_mesh(
-    spec: TwoImpulseFreeTimeSpec | TwoImpulsePreCoastSpec,
-    scale: float,
-) -> TwoImpulseFreeTimeSpec | TwoImpulsePreCoastSpec:
-    """Scale mesh counts for a rendezvous specification."""
-    if scale <= 0:
-        return spec
-    if isinstance(spec, TwoImpulseFreeTimeSpec):
-        return replace(spec, nsegs=max(10, int(spec.nsegs * scale)))
-    return replace(
-        spec,
-        nsegs_transfer=max(10, int(spec.nsegs_transfer * scale)),
-        nsegs_precoast=max(10, int(spec.nsegs_precoast * scale)),
     )
 
 

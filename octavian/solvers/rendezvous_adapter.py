@@ -1,4 +1,4 @@
-"""Select the backend and translate simple rendezvous missions into solver inputs."""
+"""Translate simple rendezvous inputs and preserve their Lambert seed settings."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class MissionBuildError(ValueError):
 
 
 def requires_composable(mission: Mission) -> bool:
-    """Only use a preconfigured solver when its spec can express the mission."""
+    """Use a fixed transfer seed only when the spec can express all requested inputs."""
     if any(
         type(cost) not in (MinimizeDeltaV, MinimizeTime)
         for cost in resolve_objectives(mission.objectives, mission.w_time)
@@ -56,8 +56,19 @@ def as_composable(mission: Mission) -> Mission:
         if model is not None and not isinstance(model, DynamicsModel):
             return mission
 
-    spec = to_spec(mission)
-    start = constraints.state(spec.x0, where="Front")
+    return with_transfer_boundaries(mission, to_spec(mission))
+
+
+def with_transfer_boundaries(
+    mission: Mission,
+    spec: TwoImpulseFreeTimeSpec | TwoImpulsePreCoastSpec,
+    *,
+    group_start_time: bool = False,
+) -> Mission:
+    """Express the rendezvous promises as explicit boundary conditions on copies."""
+    phases = mission.phases
+    groups = ("R", "V", "t") if group_start_time else ("R", "V")
+    start = constraints.state(spec.x0, where="Front", groups=groups)
     end = constraints.state(spec.xf, where="Back")
     transfer = replace(
         phases[-1],
@@ -69,7 +80,7 @@ def as_composable(mission: Mission) -> Mission:
         transfer.variables.append(ImpulsiveDeltaV(where="Back"))
 
     if isinstance(spec, TwoImpulseFreeTimeSpec):
-        transfer.constraints.append(start)
+        transfer.constraints.insert(0, start)
         if spec.dv_front:
             transfer.variables.append(ImpulsiveDeltaV(where="Front"))
         return replace(mission, phases=[transfer])
@@ -83,7 +94,7 @@ def as_composable(mission: Mission) -> Mission:
     if spec.dv_front:
         coast.variables.append(ImpulsiveDeltaV(where="Front"))
     transfer.previous = coast
-    if spec.dv_link:
+    if spec.dv_link and spec.link_kind.lower() != "continuous":
         transfer.variables.append(ImpulsiveDeltaV(where="Front"))
     return replace(mission, phases=[coast, transfer])
 
@@ -93,11 +104,10 @@ def to_spec(
 ) -> TwoImpulseFreeTimeSpec | TwoImpulsePreCoastSpec:
     """Map a mission into one of the built-in preconfigured transfer specs.
 
-    This is the adapter between the mission-script API and the older fixed-shape
-    two-impulse solvers. Only simple one-phase and two-phase mission structures
+    This is the adapter between the mission-script API and the fixed-shape
+    rendezvous seed generators. Only simple one-phase and two-phase mission structures
     can be represented here. Anything with explicit composable variables,
-    finite burns, perturbations, or richer constraints should be routed to the
-    composable backend instead.
+    finite burns, perturbations, or richer constraints should be compiled directly.
     """
     phases = list(mission.phases)
 

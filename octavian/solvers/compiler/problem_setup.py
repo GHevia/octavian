@@ -176,7 +176,16 @@ def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhas
     asset_phase = build.asset_phase
     nonlinear_model = phase_models.nonlinear_relative_model(phase)
     if build.resolved.index == 0:
-        fix_front_time(asset_phase, 0.0)
+        front = constraint_compiler.get_state_constraint(phase, "Front")
+        groups = constraint_compiler.state_groups(front)
+        # Coupled relative constraints use position and velocity expressions
+        # only. Their time always needs its own boundary condition.
+        coupled = (
+            nonlinear_model is not None
+            and nonlinear_model.propagation_mode is RelativePropagationMode.COUPLED_ECI
+        )
+        if coupled or ("t" not in groups and "time" not in groups):
+            fix_front_time(asset_phase, 0.0)
     if nonlinear_model is not None and phase.previous is None:
         nonlinear_relative_compiler.fix_initial_chief(asset_phase, nonlinear_model)
 
