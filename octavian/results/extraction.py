@@ -8,7 +8,6 @@ from typing import Any
 
 import numpy as np
 
-from .._asset import AssetSolveReport
 from ..compiler import nonlinear_relative
 from ..compiler.linking import predecessor
 from ..compiler.mission import CompiledMission
@@ -17,6 +16,7 @@ from ..compiler.resolution import ResolvedMission
 from ..constraints import ConstraintReportContext
 from ..dynamics import DynamicsModel, formulations, propulsion
 from ..relative import RelativePropagationMode
+from ..solvers.asset import AssetSolveReport
 from ..types import Maneuver
 from .result import RendezvousResult
 
