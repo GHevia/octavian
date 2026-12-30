@@ -17,7 +17,7 @@ class MinimizePropellant(Objective):
     def apply(self, problem: Any, context: ObjectiveContext) -> None:
         for phase in reversed(context.phases):
             if phase.is_powered:
-                spacecraft = phase.ph.spacecraft
+                spacecraft = phase.phase.spacecraft
                 phase.asset_phase.addValueObjective(
                     "Back",
                     phase.layout.state_indices("mass")[0],

@@ -15,12 +15,11 @@ from octavian import (
     state,
 )
 from octavian.dynamics import ChemicalBurnECI, FiniteThrustECI
-from octavian.runner import _is_composable_mission
-from octavian.solvers.compiler.phase_compiler import (
+from octavian.solvers.compiler.phase_compiler import prepare_phase_guess
+from octavian.solvers.compiler.phase_models import (
     is_powered_phase,
     mass_state_phase_indices,
     powered_phase_kind,
-    prepare_phase_guess,
     validate_powered_phase_chain,
 )
 from octavian.solvers.compiler.powered_guessing import (
@@ -28,6 +27,7 @@ from octavian.solvers.compiler.powered_guessing import (
     circular_spiral_delta_v_mps,
     constant_throttle_burn_time_s,
 )
+from octavian.solvers.rendezvous_adapter import requires_composable
 
 
 def _spacecraft(name: str = "vehicle") -> Spacecraft:
@@ -73,7 +73,7 @@ def test_powered_phase_modes_are_normalized(mode: str, kind: str) -> None:
 
     assert powered_phase_kind(phase) == kind
     assert is_powered_phase(phase)
-    assert _is_composable_mission(Mission(phases=[phase]))
+    assert requires_composable(Mission(phases=[phase]))
 
 
 def test_mass_is_carried_only_between_first_and_last_powered_phase() -> None:

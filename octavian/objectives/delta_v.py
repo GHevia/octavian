@@ -13,7 +13,7 @@ from ..relative import RelativePropagationMode
 from .base import Objective, ObjectiveContext
 
 if TYPE_CHECKING:
-    from ..solvers.compiler.phase_compiler import PhaseBuild
+    from ..solvers.compiler.phase_compiler import CompiledPhase
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,11 +28,11 @@ class MinimizeDeltaV(Objective):
         from ..solvers.compiler.phase_models import has_impulsive_variable
 
         for current in context.phases:
-            link = current.ph.link
+            link = current.phase.link
             if (
                 link is None
                 or link.is_continuous()
-                or not has_impulsive_variable(current.ph, "Front")
+                or not has_impulsive_variable(current.phase, "Front")
             ):
                 continue
             previous = predecessor(current, context.phases)
@@ -40,10 +40,10 @@ class MinimizeDeltaV(Objective):
                 _link_cost(problem, previous, current, self.weight, context)
 
         first, last = context.phases[0], context.phases[-1]
-        if has_impulsive_variable(first.ph, "Front"):
-            _velocity_cost(first, "Front", departure_velocity(first.ph), self.weight, context)
-        if has_impulsive_variable(last.ph, "Back"):
-            target = explicit_velocity_target(last.ph, "Back")
+        if has_impulsive_variable(first.phase, "Front"):
+            _velocity_cost(first, "Front", departure_velocity(first.phase), self.weight, context)
+        if has_impulsive_variable(last.phase, "Back"):
+            target = explicit_velocity_target(last.phase, "Back")
             if target is not None:
                 _velocity_cost(last, "Back", target, self.weight, context)
 
@@ -61,7 +61,7 @@ def minimize_total_delta_v(weight: float = 1.0) -> MinimizeDeltaV:
 
 
 def _velocity_cost(
-    build: PhaseBuild,
+    build: CompiledPhase,
     where: str,
     target: np.ndarray,
     weight: float,
@@ -70,11 +70,11 @@ def _velocity_cost(
     """Penalize the velocity jump in Cartesian or chief-relative coordinates."""
     from ..solvers.compiler import nonlinear_relative_compiler, phase_models
 
-    model = phase_models.nonlinear_relative_model(build.ph)
+    model = phase_models.nonlinear_relative_model(build.phase)
     velocity_unit = context.scaling.velocity_mps
     if model is not None and model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
         expressions = nonlinear_relative_compiler.relative_state_expressions(
-            build.ph,
+            build.phase,
             context.third_body_tables,
             build.layout,
         )
@@ -108,8 +108,8 @@ def _velocity_cost(
 
 def _link_cost(
     ocp: Any,
-    previous: PhaseBuild,
-    current: PhaseBuild,
+    previous: CompiledPhase,
+    current: CompiledPhase,
     weight: float,
     context: ObjectiveContext,
 ) -> None:

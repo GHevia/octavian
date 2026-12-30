@@ -30,7 +30,7 @@ from octavian.relative.dynamics import (
     CoupledRelativeMassCoastODE,
     FiniteThrustRelativeODE,
 )
-from octavian.solvers.compiler.phase_compiler import ode_for_phase
+from octavian.solvers.compiler.phase_dynamics import ode_for_phase
 from octavian.solvers.third_bodies import (
     phase_ephemeris_body_names,
     phase_third_body_names,

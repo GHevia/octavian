@@ -29,7 +29,7 @@ from octavian.relative import (
     relative_orbital_elements_to_relative_state,
 )
 from octavian.solvers import SolverOptions
-from octavian.solvers.compiler import phase_compiler
+from octavian.solvers.compiler import phase_dynamics
 
 
 def _relative_rendezvous_mission() -> Mission:
@@ -432,7 +432,7 @@ def test_native_ric_mode_rejects_perturbations_with_coupled_eci_guidance() -> No
     )
 
     with pytest.raises(ValueError, match="propagation_mode='coupled_eci'"):
-        phase_compiler.ode_for_phase(phase)
+        phase_dynamics.ode_for_phase(phase)
 
 
 def test_nonlinear_spice_solar_phase_angle_compiles_solves_and_reports() -> None:

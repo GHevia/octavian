@@ -140,7 +140,7 @@ def test_qlaw_compiler_preserves_steering_in_ric_frame():
         state,
     )
     from octavian.relative.transforms import ric_basis
-    from octavian.solvers.composable import _build_guess_single_phase_low_thrust
+    from octavian.solvers.compiler.burn_guessing import low_thrust_guess
 
     initial = state([7e6, 0, 0], [0, np.sqrt(MU / 7e6), 0])
     angle = np.deg2rad(5)
@@ -159,11 +159,11 @@ def test_qlaw_compiler_preserves_steering_in_ric_frame():
         initial_guess=guesses.low_thrust_qlaw(),
     )
     assert isinstance(phase.initial_guess, LowThrustQLawGuess)
-    inertial, info = _build_guess_single_phase_low_thrust(
+    inertial, info = low_thrust_guess(
         phase, mu=MU, tf_bounds=(1, 100), nsegs=10
     )
     phase.thrust_control = ThrustControl.vector(frame="ric")
-    local, _ = _build_guess_single_phase_low_thrust(phase, mu=MU, tf_bounds=(1, 100), nsegs=10)
+    local, _ = low_thrust_guess(phase, mu=MU, tf_bounds=(1, 100), nsegs=10)
     for eci, ric in zip(inertial, local, strict=True):
         np.testing.assert_allclose(ric[8:11], ric_basis(eci[:3], eci[3:6]) @ eci[8:11], atol=1e-12)
     import json

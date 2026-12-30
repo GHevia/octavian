@@ -6,8 +6,9 @@ import pytest
 from octavian import Mission, Phase, Spacecraft, Thruster, constraints, objectives, state
 from octavian.data.ephemeris import epoch_to_et, sample_sun_moon_positions_eci_tod
 from octavian.models import Dynamics, Perturbations
-from octavian.runner import _is_composable_mission
-from octavian.solvers import composable, third_bodies
+from octavian.solvers import third_bodies
+from octavian.solvers.compiler import phase_compiler, phase_models
+from octavian.solvers.rendezvous_adapter import requires_composable
 from octavian.time import normalize_time_bounds
 
 MU = 3.986004418e14
@@ -61,19 +62,19 @@ def _burn_coast_burn_phases() -> list[Phase]:
 def test_chemical_burn_mode_uses_composable_backend() -> None:
     mission = Mission(phases=[_burn_phase()])
 
-    assert _is_composable_mission(mission) is True
-    assert composable._phase_is_chemical_burn(mission.phases[0]) is True
-    assert composable._phase_dimensions(mission.phases[0]) == (7, 3, True)
+    assert requires_composable(mission) is True
+    assert phase_models.is_chemical_burn(mission.phases[0]) is True
+    assert phase_models.phase_dimensions(mission.phases[0]) == (7, 3, True)
 
 
 def test_powered_phase_chain_supports_standalone_and_burn_coast_burn_shapes() -> None:
     standalone = [_burn_phase()]
-    composable._validate_powered_phase_chain(standalone)
-    assert composable._mass_state_phase_indices(standalone) == {0}
+    phase_models.validate_powered_phase_chain(standalone)
+    assert phase_models.mass_state_phase_indices(standalone) == {0}
 
     phases = _burn_coast_burn_phases()
-    composable._validate_powered_phase_chain(phases)
-    assert composable._mass_state_phase_indices(phases) == {0, 1, 2}
+    phase_models.validate_powered_phase_chain(phases)
+    assert phase_models.mass_state_phase_indices(phases) == {0, 1, 2}
 
 
 def test_j2_perturbation_uses_composable_backend() -> None:
@@ -82,7 +83,7 @@ def test_j2_perturbation_uses_composable_backend() -> None:
     phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
 
     assert phase.dynamics.active_perturbations().j2 is True
-    assert _is_composable_mission(Mission(phases=[phase])) is True
+    assert requires_composable(Mission(phases=[phase])) is True
 
 
 def test_sun_moon_perturbation_flags_are_normalized() -> None:
@@ -201,7 +202,7 @@ def test_chemical_burn_guess_adds_mass_time_and_direction_controls() -> None:
         np.array([7001e3, 10e3, 0.0, 20.0, 7520.0, 0.0, 100.0]),
     ]
 
-    rows = composable._augment_guess_for_chemical_burn(
+    rows = phase_compiler.augment_powered_guess(
         base_guess,
         phase=phase,
         mass0_kg=550.0,
@@ -227,7 +228,7 @@ def test_mass_coast_guess_carries_constant_mass_state() -> None:
         np.array([7100e3, 20e3, 0.0, 10.0, 7520.0, 0.0, 120.0]),
     ]
 
-    rows = composable._augment_guess_for_mass_coast(
+    rows = phase_compiler.augment_mass_coast_guess(
         base_guess,
         phase=phase,
         mass0_kg=550.0,
@@ -273,7 +274,7 @@ def test_burn_coast_burn_fixture_supports_j2() -> None:
     assert [phase.mode for phase in phases] == ["chemical_burn", "coast", "chemical_burn"]
     assert all(phase.dynamics.active_perturbations().j2 for phase in phases)
     assert mission.objectives[0].weight == pytest.approx(0.0)
-    composable._validate_chemical_burn_transfer(phases)
+    phase_models.validate_powered_phase_chain(phases)
 
 
 def test_burn_coast_burn_fixture_accepts_a_reference_coast_window() -> None:
@@ -287,4 +288,4 @@ def test_burn_coast_burn_fixture_accepts_a_reference_coast_window() -> None:
         "coast",
         "chemical_burn",
     ]
-    composable._validate_chemical_burn_transfer(chemical_mission.phases)
+    phase_models.validate_powered_phase_chain(chemical_mission.phases)

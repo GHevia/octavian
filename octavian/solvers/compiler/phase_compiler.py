@@ -12,15 +12,11 @@ from ..._asset import Tmodes
 from ...astro.types import as_vec3
 from ...control import ThrustControl
 from ...coordinates import (
-    CARTESIAN,
     CARTESIAN_MASS_THRUST,
     CLASSICAL_RELATIVE_ELEMENTS,
     COUPLED_RELATIVE_ECI,
     DAMICO_RELATIVE_ELEMENTS,
     StateLayout,
-)
-from ...dynamics import (
-    ThirdBodyTable,
 )
 from ...phase import Phase
 from ...relative import (
@@ -32,70 +28,38 @@ from ...relative import (
 from ...relative.solar import circular_chief_state
 from ...relative.transforms import relative_to_inertial_state, ric_basis
 from ...specs import BoundaryState
-from ..third_bodies import (
-    sun_table_for_phase,
-    tables_for_phase,
+from .mission_context import ResolvedPhase
+from .phase_dynamics import layout_for_phase
+from .phase_models import (
+    first_thruster,
+    is_powered_phase,
+    nonlinear_relative_model,
+    powered_phase_kind,
+    thrust_control_for_phase,
 )
-from .phase_dynamics import layout_for_phase as layout_for_phase
-from .phase_dynamics import ode_for_phase
-from .phase_models import compile_phase_dimensions as compile_phase_dimensions
-from .phase_models import cr3bp_is_dimensional as cr3bp_is_dimensional
-from .phase_models import cr3bp_model as cr3bp_model
-from .phase_models import cwh_model as cwh_model
-from .phase_models import first_thruster as first_thruster
-from .phase_models import has_impulsive_variable as has_impulsive_variable
-from .phase_models import is_chemical_burn as is_chemical_burn
-from .phase_models import is_coast_like as is_coast_like
-from .phase_models import is_powered_phase as is_powered_phase
-from .phase_models import is_relative_phase as is_relative_phase
-from .phase_models import mass_state_phase_indices as mass_state_phase_indices
-from .phase_models import nonlinear_relative_model as nonlinear_relative_model
-from .phase_models import phase_dimensions as phase_dimensions
-from .phase_models import powered_phase_kind as powered_phase_kind
-from .phase_models import thrust_control_for_phase as thrust_control_for_phase
-from .phase_models import validate_chemical_burn_transfer as validate_chemical_burn_transfer
-from .phase_models import validate_powered_phase_chain as validate_powered_phase_chain
 
 
 @dataclass(slots=True)
-class PhaseBuild:
-    """Bookkeeping shared by the composable compiler passes.
+class CompiledPhase:
+    """An ASSET phase with its ODE and the resolved inputs that produced it."""
 
-    User phases and compiled phases may diverge when the compiler adds an
-    internal phase, such as a post-burn terminal shell. This record keeps the
-    public phase, compiled ASSET phase, dimensions, and normalized time bounds
-    together for later constraint, linking, solving, and extraction passes.
-    """
-
-    ph: Phase
+    resolved: ResolvedPhase
     asset_phase: Any
-    t_bounds: tuple[float, float]
-    index: int
-    compile_phase: Phase | None = None
-    layout: StateLayout = CARTESIAN
-    powered_kind: str | None = None
+    ode: Any
+    constraint_override: Phase | None = None
     enable_adaptive_mesh: bool = True
-    ode: Any = None
 
     @property
-    def state_dim(self) -> int:
-        """Return the compiled differential-state dimension."""
-        return self.layout.state_dim
+    def phase(self) -> Phase:
+        return self.resolved.phase
 
     @property
-    def control_dim(self) -> int:
-        """Return the compiled control dimension."""
-        return self.layout.control_dim
+    def layout(self) -> StateLayout:
+        return self.resolved.layout
 
     @property
     def is_powered(self) -> bool:
-        """Return whether this compiled phase has finite-thrust controls."""
-        return self.powered_kind is not None
-
-    @property
-    def is_chemical_burn(self) -> bool:
-        """Return whether this is a legacy chemical-burn phase."""
-        return self.powered_kind == "chemical_burn"
+        return self.resolved.powered_kind is not None
 
 
 def apply_control_constraints(
@@ -356,13 +320,16 @@ def prepare_phase_guess(
     guess: Sequence[np.ndarray],
     *,
     carries_mass: bool = False,
+    resolved: ResolvedPhase | None = None,
 ) -> tuple[list[np.ndarray], StateLayout, str | None]:
     """Shape public guess rows for the selected dynamics implementation."""
-    layout = layout_for_phase(
-        phase,
-        carries_mass=carries_mass,
-    )
-    propulsion_kind = powered_phase_kind(phase)
+    if resolved is None:
+        layout = layout_for_phase(phase, carries_mass=carries_mass)
+        propulsion_kind = powered_phase_kind(phase)
+    else:
+        layout = resolved.layout
+        propulsion_kind = resolved.powered_kind
+        carries_mass = resolved.dynamics.carries_mass
     nonlinear_model = nonlinear_relative_model(phase)
     if nonlinear_model is not None:
         rows = [np.asarray(row, dtype=float).reshape(-1) for row in guess]
@@ -531,56 +498,18 @@ def augment_nonlinear_relative_guess(
 
 
 def compile_phase(
-    phase: Phase,
+    resolved: ResolvedPhase,
     guess: Sequence[np.ndarray],
     nsegs: int,
     *,
-    carries_mass: bool = False,
-    third_body_tables: dict[str, ThirdBodyTable] | None = None,
-    index: int,
-    bounds: tuple[float, float],
     seed_phase: Phase | None = None,
-) -> PhaseBuild:
-    """Construct one phase and retain its ODE for the public result."""
-    prepared_guess, layout, propulsion_kind = prepare_phase_guess(
-        seed_phase or phase,
-        guess,
-        carries_mass=carries_mass,
-    )
-    ode = ode_for_phase(
-        phase,
-        carries_mass=carries_mass,
-        third_body_tables=tables_for_phase(phase, third_body_tables or {}),
-        sun_table=sun_table_for_phase(phase, third_body_tables or {}),
-    )
-    asset_phase = ode.phase(Tmodes.LGL3, prepared_guess, int(nsegs))
-    return PhaseBuild(
-        ph=phase,
-        asset_phase=asset_phase,
-        t_bounds=bounds,
-        index=index,
-        layout=layout,
-        powered_kind=propulsion_kind,
-        ode=ode,
-    )
-
-
-def make_asset_phase(
-    phase: Phase,
-    guess: Sequence[np.ndarray],
-    nsegs: int,
-    *,
-    carries_mass: bool = False,
-    third_body_tables: dict[str, ThirdBodyTable] | None = None,
-):
-    """Compatibility wrapper returning the phase, layout and propulsion kind."""
-    build = compile_phase(
-        phase,
-        guess,
-        nsegs,
-        carries_mass=carries_mass,
-        third_body_tables=third_body_tables,
-        index=0,
-        bounds=phase.tof_bounds_s or (0.0, 1.0),
-    )
-    return build.asset_phase, build.layout, build.powered_kind
+) -> CompiledPhase:
+    """Construct exactly one ODE using the validated model and layout."""
+    rows, layout, _ = prepare_phase_guess(seed_phase or resolved.phase, guess, resolved=resolved)
+    ode = resolved.model.build_ode(resolved.dynamics)
+    if ode.XVars() != layout.state_dim or ode.UVars() != layout.control_dim:
+        raise ValueError(
+            f"ODE dimensions for phase {resolved.phase.name!r} disagree with layout {layout.name!r}."
+        )
+    asset_phase = ode.phase(Tmodes.LGL3, rows, int(nsegs))
+    return CompiledPhase(resolved, asset_phase, ode)

@@ -5,6 +5,6 @@ Modules in this package own one compilation responsibility and deliberately do
 not expose ASSET objects through Octavian's user-facing configuration layer.
 """
 
-from .phase_compiler import PhaseBuild
+from .phase_compiler import CompiledPhase
 
-__all__ = ["PhaseBuild"]
+__all__ = ["CompiledPhase"]

@@ -8,7 +8,8 @@ from octavian.models import Dynamics, RetryPolicy, RunPlan, SolveConfig, Stage
 from octavian.phase import Phase, state
 from octavian.runner import MissionRunner
 from octavian.solution import Solution
-from octavian.solvers import SolverOptions, composable
+from octavian.solvers import SolverOptions
+from octavian.solvers.compiler.result_extraction import _validated_convergence
 from octavian.solvers.preconfigured import RendezvousResult
 from octavian.solvers.rendezvous import RendezvousResult as LegacyRendezvousResult
 from octavian.spacecraft import Spacecraft
@@ -81,7 +82,7 @@ def test_reported_constraint_failure_overrides_optimizer_convergence() -> None:
         }
     ]
 
-    assert composable._validated_convergence(True, report) is False
+    assert _validated_convergence(True, report) is False
     result = RendezvousResult(
         converged=False,
         traj=np.zeros((2, 7)),

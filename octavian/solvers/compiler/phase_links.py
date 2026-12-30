@@ -7,33 +7,28 @@ from typing import Any
 
 from ...coordinates import StateLayout
 from . import phase_models
-from .phase_compiler import PhaseBuild
+from .phase_compiler import CompiledPhase
 
 
-def predecessor(build: PhaseBuild, built: Sequence[PhaseBuild]) -> PhaseBuild | None:
+def predecessor(build: CompiledPhase, built: Sequence[CompiledPhase]) -> CompiledPhase | None:
     """Resolve the declared previous phase by identity, including terminal shells."""
-    previous = build.ph.previous
-    if previous is None:
-        return None
-    for candidate in built:
-        if candidate.ph is previous:
-            return candidate
-    raise ValueError(f"Phase {build.ph.name!r} references previous phase not in mission.")
+    index = build.resolved.previous_index
+    return built[index] if index is not None else None
 
 
-def apply_links(ocp: Any, built: Sequence[PhaseBuild]) -> None:
+def apply_links(ocp: Any, built: Sequence[CompiledPhase]) -> None:
     """Constrain each link."""
     for current in built:
         previous = predecessor(current, built)
         if previous is None:
             continue
-        link = current.ph.link
+        link = current.phase.link
         continuous = link is None or link.is_continuous()
         groups = link_groups(
             previous.layout,
             current.layout,
             continuous=continuous,
-            relative=phase_models.is_relative_phase(current.ph),
+            relative=phase_models.is_relative_phase(current.phase),
         )
         ocp.addForwardLinkEqualCon(previous.asset_phase, current.asset_phase, groups)
 

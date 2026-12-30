@@ -20,8 +20,8 @@ from . import (
 )
 from .boundary_targets import departure_velocity, explicit_velocity_target
 from .initial_guesses import GuessInfo
-from .mission_context import MissionContext
-from .phase_compiler import PhaseBuild
+from .mission_context import ResolvedMission
+from .phase_compiler import CompiledPhase
 from .phase_links import predecessor
 
 
@@ -29,7 +29,7 @@ from .phase_links import predecessor
 class PhaseHistory:
     """Native solver rows and public position, velocity and time for one phase."""
 
-    build: PhaseBuild
+    build: CompiledPhase
     raw: np.ndarray
     trajectory: np.ndarray
     chief: np.ndarray | None = None
@@ -38,8 +38,8 @@ class PhaseHistory:
 
 
 def extract_result(
-    built: Sequence[PhaseBuild],
-    context: MissionContext,
+    built: Sequence[CompiledPhase],
+    context: ResolvedMission,
     report: AssetSolveReport,
     *,
     guess_info: GuessInfo,
@@ -88,15 +88,15 @@ def extract_result(
     )
 
 
-def _read_history(build: PhaseBuild, context: MissionContext) -> PhaseHistory:
+def _read_history(build: CompiledPhase, context: ResolvedMission) -> PhaseHistory:
     raw = np.asarray(build.asset_phase.returnTraj(), dtype=float)
-    model = phase_models.nonlinear_relative_model(build.ph)
+    model = phase_models.nonlinear_relative_model(build.phase)
     if model is None:
         return PhaseHistory(build, raw, phase_compiler.trajectory_rvt(raw, build.layout))
     trajectory = nonlinear_relative_compiler.relative_trajectory_rvt(
-        raw, build.ph, context.third_body_tables
+        raw, build.phase, context.third_body_tables
     )
-    chief, deputy = nonlinear_relative_compiler.absolute_trajectories(raw, build.ph)
+    chief, deputy = nonlinear_relative_compiler.absolute_trajectories(raw, build.phase)
     directions = None
     # The solar table spans the whole mission, including unconstrained phases.
     solar = next(iter(context.solar_direction_tables.values()), None)
@@ -105,8 +105,8 @@ def _read_history(build: PhaseBuild, context: MissionContext) -> PhaseHistory:
     return PhaseHistory(build, raw, trajectory, chief, deputy, directions)
 
 
-def _model_info(context: MissionContext) -> dict[str, Any]:
-    first = context.phases[0]
+def _model_info(context: ResolvedMission) -> dict[str, Any]:
+    first = context.phases[0].phase
     dynamics = first.dynamics
     central_body = dynamics.central_body
     nonlinear = phase_models.nonlinear_relative_model(first)
@@ -144,7 +144,7 @@ def _model_info(context: MissionContext) -> dict[str, Any]:
 
 def _relative_histories(
     histories: list[PhaseHistory],
-    context: MissionContext,
+    context: ResolvedMission,
     trajectory: np.ndarray,
 ) -> dict[str, Any]:
     native = None
@@ -186,7 +186,7 @@ def _control_histories(histories: list[PhaseHistory]) -> dict[str, Any]:
         start = layout.time_column + 1
         controls = raw[:, start : start + layout.control_dim].copy()
         if layout.has_state_group("attitude"):
-            control = phase_models.thrust_control_for_phase(build.ph)
+            control = phase_models.thrust_control_for_phase(build.phase)
             rate_columns = list(layout.control_indices("attitude_rate"))
             controls[:, rate_columns] *= float(control.max_slew_rate_radps)
             angles = raw[:, list(layout.state_indices("attitude"))]
@@ -203,13 +203,13 @@ def _control_histories(histories: list[PhaseHistory]) -> dict[str, Any]:
         throttle = np.zeros(len(time))
         thrust = 0.0
         if build.is_powered:
-            control = phase_models.thrust_control_for_phase(build.ph)
-            declarations.append({"phase": build.ph.name, **control.to_dict()})
+            control = phase_models.thrust_control_for_phase(build.phase)
+            declarations.append({"phase": build.phase.name, **control.to_dict()})
             if control.representation == "vector":
                 throttle = np.linalg.norm(controls[:, :3], axis=1)
             else:
                 throttle = controls[:, 0]
-            thrust = float(phase_models.first_thruster(build.ph).thrust_N)
+            thrust = float(phase_models.first_thruster(build.phase).thrust_N)
         thrust_rows.append(np.column_stack([time, throttle, thrust * throttle]).tolist())
     return {
         "phase_thrust_trajectories": thrust_rows,
@@ -226,8 +226,8 @@ def _maneuvers(histories: list[PhaseHistory]) -> list[Maneuver]:
     trajs = [history.trajectory for history in histories]
     maneuvers: list[Maneuver] = []
     # start maneuver (mission start boundary)
-    if built and phase_models.has_impulsive_variable(built[0].ph, "Front"):
-        v_target0 = departure_velocity(built[0].ph)
+    if built and phase_models.has_impulsive_variable(built[0].phase, "Front"):
+        v_target0 = departure_velocity(built[0].phase)
         v_start = trajs[0][0, 3:6]
         dv0 = v_start - v_target0
         maneuvers.append(
@@ -236,14 +236,14 @@ def _maneuvers(histories: list[PhaseHistory]) -> list[Maneuver]:
 
     # link maneuvers: for each phase with previous and impulsive var at front and link not continuous
     for i, b in enumerate(built):
-        ph = b.ph
+        ph = b.phase
         link_kind = (ph.link.kind if ph.link is not None else "continuous").lower()
         if link_kind == "continuous" or not phase_models.has_impulsive_variable(ph, "Front"):
             continue
         previous = predecessor(b, built)
         if previous is None:
             continue
-        prev_traj = trajs[previous.index]
+        prev_traj = trajs[previous.resolved.index]
         this_traj = trajs[i]
         dv = this_traj[0, 3:6] - prev_traj[-1, 3:6]
         maneuvers.append(
@@ -256,8 +256,8 @@ def _maneuvers(histories: list[PhaseHistory]) -> list[Maneuver]:
         )
 
     # terminal maneuver
-    if built and phase_models.has_impulsive_variable(built[-1].ph, "Back"):
-        v_target = explicit_velocity_target(built[-1].ph, "Back")
+    if built and phase_models.has_impulsive_variable(built[-1].phase, "Back"):
+        v_target = explicit_velocity_target(built[-1].phase, "Back")
         if v_target is not None:
             v_end = trajs[-1][-1, 3:6]
             dv = v_target - v_end
@@ -274,19 +274,19 @@ def _maneuvers(histories: list[PhaseHistory]) -> list[Maneuver]:
 
 
 def _constraint_report(
-    histories: list[PhaseHistory], context: MissionContext
+    histories: list[PhaseHistory], context: ResolvedMission
 ) -> list[dict[str, Any]]:
     constraint_report = []
     for history in histories:
         build, phase_traj = history.build, history.trajectory
-        constraint_phase = build.compile_phase or build.ph
+        constraint_phase = build.constraint_override or build.phase
         solar_direction_at = None
         if history.solar_directions is not None:
             solar_direction_at = _unit_vector_interpolator(
                 phase_traj[:, 6], history.solar_directions
             )
-        elif build.index in context.solar_direction_tables:
-            solar_direction_at = context.solar_direction_tables[build.index].at
+        elif build.resolved.index in context.solar_direction_tables:
+            solar_direction_at = context.solar_direction_tables[build.resolved.index].at
         report_context = constraint_compiler.ConstraintReport(
             phase_name=constraint_phase.name,
             phase_trajectory=phase_traj,
@@ -311,12 +311,12 @@ def _phase_summaries(histories: list[PhaseHistory]) -> dict[str, Any]:
 
     for history in histories:
         build, phase_traj = history.build, history.trajectory
-        mode = build.powered_kind
+        mode = build.resolved.powered_kind
         if mode is None:
-            mode = "relative_coast" if phase_models.is_relative_phase(build.ph) else "coast"
+            mode = "relative_coast" if phase_models.is_relative_phase(build.phase) else "coast"
         phase_segments.append(
             {
-                "name": build.ph.name,
+                "name": build.phase.name,
                 "mode": mode,
                 "t_start_s": float(phase_traj[0, 6]),
                 "t_end_s": float(phase_traj[-1, 6]),
@@ -331,17 +331,17 @@ def _phase_summaries(histories: list[PhaseHistory]) -> dict[str, Any]:
         mass_final_kg = float(raw_traj[-1, mass_index])
         propellant_used_kg = max(0.0, mass_initial_kg - mass_final_kg)
         equivalent_dv_mps = 0.0
-        spacecraft = build.ph.spacecraft
+        spacecraft = build.phase.spacecraft
         if not isinstance(spacecraft, str) and spacecraft is not None and mass_final_kg > 0.0:
-            thruster = phase_models.first_thruster(build.ph)
+            thruster = phase_models.first_thruster(build.phase)
             equivalent_dv_mps = (
                 float(thruster.isp_s)
                 * 9.80665
                 * float(np.log(max(mass_initial_kg, mass_final_kg) / mass_final_kg))
             )
         summary = {
-            "phase": build.ph.name,
-            "kind": str(build.powered_kind),
+            "phase": build.phase.name,
+            "kind": str(build.resolved.powered_kind),
             "t_start_s": float(phase_traj[0, 6]),
             "t_end_s": float(phase_traj[-1, 6]),
             "mass_initial_kg": mass_initial_kg,
@@ -350,7 +350,7 @@ def _phase_summaries(histories: list[PhaseHistory]) -> dict[str, Any]:
             "equivalent_dv_mps": equivalent_dv_mps,
         }
         powered_phases.append(summary)
-        if build.is_chemical_burn:
+        if build.resolved.powered_kind == "chemical_burn":
             chemical_burns.append(dict(summary))
 
     return {

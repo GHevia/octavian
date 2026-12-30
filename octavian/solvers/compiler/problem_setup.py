@@ -27,14 +27,14 @@ from . import (
     phase_compiler,
     phase_models,
 )
-from .mission_context import MissionContext
-from .phase_compiler import PhaseBuild
+from .mission_context import ResolvedMission
+from .phase_compiler import CompiledPhase
 
 
 def configure_problem(
     ocp: Any,
-    built: Sequence[PhaseBuild],
-    context: MissionContext,
+    built: Sequence[CompiledPhase],
+    context: ResolvedMission,
     options: SolverOptions,
 ) -> None:
     """Set solver options and select the mesh strategy before adding constraints."""
@@ -42,10 +42,10 @@ def configure_problem(
     configure_optimizer(ocp.optimizer, options)
     set_ocp_threads(ocp, options.asset_threads)
     nonlinear_ephemeris_phase = any(
-        phase_models.nonlinear_relative_model(build.ph) is not None
+        phase_models.nonlinear_relative_model(build.phase) is not None
         and bool(
-            tables_for_phase(build.ph, third_body_tables)
-            or sun_table_for_phase(build.ph, third_body_tables)
+            tables_for_phase(build.phase, third_body_tables)
+            or sun_table_for_phase(build.phase, third_body_tables)
         )
         for build in built
     )
@@ -66,12 +66,12 @@ def configure_problem(
     ocp.PrintMeshInfo = False
 
 
-def _set_units(build: PhaseBuild, solver_scaling: SolverScaling) -> None:
+def _set_units(build: CompiledPhase, solver_scaling: SolverScaling) -> None:
     """Use absolute chief scales and relative scales for their respective states."""
     r_unit = solver_scaling.length_m
     v_unit = solver_scaling.velocity_mps
     t_unit = solver_scaling.time_s
-    nonlinear_model = phase_models.nonlinear_relative_model(build.ph)
+    nonlinear_model = phase_models.nonlinear_relative_model(build.phase)
     if nonlinear_model is not None:
         chief = nonlinear_model.chief_initial_state_eci
         absolute_position_unit_m = float(np.linalg.norm(chief.r_m))
@@ -111,7 +111,7 @@ def _set_units(build: PhaseBuild, solver_scaling: SolverScaling) -> None:
         build.asset_phase.setUnits(R=r_unit, V=v_unit, t=t_unit)
 
 
-def apply_phase_constraints(built: Sequence[PhaseBuild], context: MissionContext) -> None:
+def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMission) -> None:
     """Prepare interpolation tables once and apply each phase's declarations."""
     solar_direction_tables = context.solar_direction_tables
     third_body_tables = context.third_body_tables
@@ -136,7 +136,7 @@ def apply_phase_constraints(built: Sequence[PhaseBuild], context: MissionContext
     }
 
     for build in built:
-        phase = build.compile_phase or build.ph
+        phase = build.constraint_override or build.phase
         _apply_initial_conditions(build, built)
         _apply_time_bounds(build)
         nonlinear_model = phase_models.nonlinear_relative_model(phase)
@@ -154,15 +154,15 @@ def apply_phase_constraints(built: Sequence[PhaseBuild], context: MissionContext
             vector_functions=vf,
             layout=build.layout,
             declared_phase=phase,
-            phase_index=build.index,
+            phase_index=build.resolved.index,
             mu_m3ps2=context.mu_m3ps2,
             cr3bp_system=phase_models.cr3bp_model(phase),
             cr3bp_dimensional=phase_models.cr3bp_is_dimensional(phase),
             is_relative_phase=phase_models.is_relative_phase(phase),
             relative_expressions=relative_expressions,
             third_body_tables=third_body_tables,
-            solar_direction_table=asset_solar_direction_tables.get(build.index),
-            solar_position_table=asset_solar_position_tables.get(build.index),
+            solar_direction_table=asset_solar_direction_tables.get(build.resolved.index),
+            solar_position_table=asset_solar_position_tables.get(build.resolved.index),
         )
 
         constraint_compiler.apply_constraints(
@@ -170,12 +170,12 @@ def apply_phase_constraints(built: Sequence[PhaseBuild], context: MissionContext
         )
 
 
-def _apply_initial_conditions(build: PhaseBuild, built: Sequence[PhaseBuild]) -> None:
+def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhase]) -> None:
     """Fix time, chief, mass and attitude only at the start of the relevant chain."""
-    phase = build.compile_phase or build.ph
+    phase = build.constraint_override or build.phase
     asset_phase = build.asset_phase
     nonlinear_model = phase_models.nonlinear_relative_model(phase)
-    if build.index == 0:
+    if build.resolved.index == 0:
         fix_front_time(asset_phase, 0.0)
     if nonlinear_model is not None and phase.previous is None:
         nonlinear_relative_compiler.fix_initial_chief(asset_phase, nonlinear_model)
@@ -185,7 +185,7 @@ def _apply_initial_conditions(build: PhaseBuild, built: Sequence[PhaseBuild]) ->
         if isinstance(spacecraft, str) or spacecraft is None:
             raise ValueError(f"Mass-carrying phase {phase.name!r} requires a Spacecraft object.")
         has_mass_predecessor = any(
-            previous_build.ph is phase.previous and previous_build.layout.has_state_group("mass")
+            previous_build.phase is phase.previous and previous_build.layout.has_state_group("mass")
             for previous_build in built
         )
         if not has_mass_predecessor:
@@ -198,7 +198,7 @@ def _apply_initial_conditions(build: PhaseBuild, built: Sequence[PhaseBuild]) ->
         if dry_mass_kg > 0.0:
             asset_phase.addLUVarBound("Back", "M", dry_mass_kg, float(spacecraft.initial_mass_kg))
     has_attitude_predecessor = any(
-        previous_build.ph is phase.previous and previous_build.layout.has_state_group("attitude")
+        previous_build.phase is phase.previous and previous_build.layout.has_state_group("attitude")
         for previous_build in built
     )
     phase_compiler.apply_control_constraints(
@@ -209,19 +209,19 @@ def _apply_initial_conditions(build: PhaseBuild, built: Sequence[PhaseBuild]) ->
     )
 
 
-def _apply_time_bounds(build: PhaseBuild) -> None:
+def _apply_time_bounds(build: CompiledPhase) -> None:
     """Enforce both absolute end-time bounds and any explicit duration bounds."""
     asset_phase = build.asset_phase
-    bounds = build.t_bounds
+    bounds = build.resolved.bounds_s or (0.0, 1.0)
     tmin, tmax = map(float, bounds)
-    add_back_time_bound(asset_phase, build.state_dim, tmin, tmax)
-    declared_phase = build.ph
+    add_back_time_bound(asset_phase, build.layout.state_dim, tmin, tmax)
+    declared_phase = build.phase
     if declared_phase.tof_is_relative and declared_phase.tof_bounds_s is not None:
         duration_min_s, duration_max_s = map(
             float,
             declared_phase.tof_bounds_s,
         )
-        asset_phase.addLowerDeltaTimeBound(max(duration_min_s, 0.1))
+        asset_phase.addLowerDeltaTimeBound(max(duration_min_s, build.resolved.minimum_duration_s))
         asset_phase.addUpperDeltaTimeBound(duration_max_s)
     else:
-        asset_phase.addLowerDeltaTimeBound(0.1)
+        asset_phase.addLowerDeltaTimeBound(build.resolved.minimum_duration_s)

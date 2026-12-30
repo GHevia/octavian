@@ -16,8 +16,8 @@ from . import phase_compiler
 from .boundary_targets import guess_velocity_target
 from .inertial_guessing import front_impulse_velocity_targets
 from .initial_guesses import PhaseGuesses, fill_missing_guess
-from .mission_context import MissionContext
-from .phase_compiler import PhaseBuild
+from .mission_context import ResolvedMission, resolve_phase
+from .phase_compiler import CompiledPhase
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...mission import Mission
@@ -25,17 +25,17 @@ if TYPE_CHECKING:  # pragma: no cover
 
 def build_phases(
     mission: Mission,
-    context: MissionContext,
+    context: ResolvedMission,
     guesses: PhaseGuesses,
-) -> list[PhaseBuild]:
+) -> list[CompiledPhase]:
     """Use a single construction path for automatic and user-supplied histories."""
-    phases = context.phases
+    phases = context.mission.phases
     impulse_targets = front_impulse_velocity_targets(phases)
-    built: list[PhaseBuild] = []
-    for index, phase in enumerate(phases):
-        previous = None
-        if phase.previous is not None:
-            previous = next(build for build in built if build.ph is phase.previous)
+    built: list[CompiledPhase] = []
+    for resolved in context.phases:
+        index = resolved.index
+        phase = resolved.phase
+        previous = built[resolved.previous_index] if resolved.previous_index is not None else None
         if index not in guesses.rows:
             previous_end = _terminal_row(previous, guesses) if previous is not None else None
             fill_missing_guess(mission, context, guesses, index, previous_end, impulse_targets)
@@ -48,39 +48,28 @@ def build_phases(
             if index == 0 and len(phases) > 1:
                 segments = mission.mesh_nsegs_precoast
 
-        carries_mass = index in context.mass_state_indices
         seed_phase = None
-        if carries_mass and previous is not None:
+        if resolved.dynamics.carries_mass and previous is not None:
             seed_phase = _inherit_seed(phase, previous)
-        build = phase_compiler.compile_phase(
-            phase,
-            rows,
-            segments,
-            index=index,
-            bounds=context.abs_bounds[index] or (0.0, 1.0),
-            seed_phase=seed_phase,
-            carries_mass=carries_mass,
-            third_body_tables=context.third_body_tables,
-        )
-        built.append(build)
+        built.append(phase_compiler.compile_phase(resolved, rows, segments, seed_phase=seed_phase))
 
     shell = constraint_compiler.make_terminal_shell(phases[-1])
     if shell is not None:
-        built[-1].compile_phase, shell_phase = shell
+        built[-1].constraint_override, shell_phase = shell
         built.append(_terminal_shell(shell_phase, built[-1], guesses, context))
     return built
 
 
-def _terminal_row(build: PhaseBuild, guesses: PhaseGuesses) -> np.ndarray:
+def _terminal_row(build: CompiledPhase, guesses: PhaseGuesses) -> np.ndarray:
     """Expose the last point as [R, V, t] even when a seed includes mass and controls."""
-    rows = guesses.rows[build.index]
+    rows = guesses.rows[build.resolved.index]
     last = np.asarray(rows[-1], dtype=float)
     if len(last) == 7:
         return last
     return phase_compiler.trajectory_rvt(last[None, :], build.layout)[0]
 
 
-def _inherit_seed(phase: Phase, previous: PhaseBuild) -> Phase:
+def _inherit_seed(phase: Phase, previous: CompiledPhase) -> Phase:
     """Keep the previous mass and attitude on a temporary copy for guess shaping."""
     info = phase.info.copy()
     layout = previous.layout
@@ -94,14 +83,14 @@ def _inherit_seed(phase: Phase, previous: PhaseBuild) -> Phase:
 
 def _terminal_shell(
     shell: Phase,
-    previous: PhaseBuild,
+    previous: CompiledPhase,
     guesses: PhaseGuesses,
-    context: MissionContext,
-) -> PhaseBuild:
+    context: ResolvedMission,
+) -> CompiledPhase:
     """Seed the short post-impulse phase used for terminal element targets."""
     last = _terminal_row(previous, guesses)
     start = float(last[6])
-    velocity = guess_velocity_target(previous.ph, "Back")
+    velocity = guess_velocity_target(previous.phase, "Back")
     if velocity is None:
         velocity = as_vec3(last[3:6])
     rows = kepler_dense_guess(
@@ -112,14 +101,14 @@ def _terminal_shell(
         npts=3,
         mu_m3ps2=context.mu_m3ps2,
     )
-    build = phase_compiler.compile_phase(
+    resolved = resolve_phase(
         shell,
-        rows,
-        2,
-        index=previous.index + 1,
-        bounds=(start + 0.1, start + 1.0),
-        third_body_tables=context.third_body_tables,
+        index=previous.resolved.index + 1,
+        previous_index=previous.resolved.index,
+        bounds_s=(start + 0.1, start + 1.0),
+        carries_mass=False,
+        tables=context.third_body_tables,
     )
-    build.compile_phase = shell
+    build = phase_compiler.compile_phase(resolved, rows, 2)
     build.enable_adaptive_mesh = False
     return build

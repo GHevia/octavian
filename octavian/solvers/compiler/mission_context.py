@@ -10,8 +10,8 @@ import numpy as np
 
 from ...astro.units import endpoint_scaling
 from ...cislunar import CR3BPSystem
-from ...coordinates import SolverScaling
-from ...dynamics import ThirdBodyTable
+from ...coordinates import SolverScaling, StateLayout
+from ...dynamics import DynamicsContext, DynamicsModel, ThirdBodyTable
 from ...guesses import LowThrustQLawGuess
 from ...objectives import Objective, resolve_objectives
 from ...phase import Phase
@@ -19,20 +19,64 @@ from ...relative import SolarDirectionTable
 from ...time import normalize_time_bounds
 from .. import constraint_compiler
 from ..relative_environment import build_solar_direction_tables
-from ..third_bodies import build_third_body_tables
+from ..third_bodies import build_third_body_tables, sun_table_for_phase, tables_for_phase
 from . import phase_models
+from .phase_dynamics import model_for_phase
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...mission import Mission
 
 
 @dataclass(frozen=True, slots=True)
-class MissionContext:
+class ResolvedPhase:
+    """One validated phase with its model, state layout and input dependencies."""
+
+    phase: Phase
+    index: int
+    previous_index: int | None
+    bounds_s: tuple[float, float] | None
+    model: DynamicsModel
+    dynamics: DynamicsContext
+    layout: StateLayout
+    powered_kind: str | None
+    minimum_duration_s: float = 0.1
+
+
+def resolve_phase(
+    phase: Phase,
+    *,
+    index: int,
+    previous_index: int | None,
+    bounds_s: tuple[float, float] | None,
+    carries_mass: bool,
+    tables: dict[str, ThirdBodyTable],
+    minimum_duration_s: float = 0.1,
+) -> ResolvedPhase:
+    """Resolve model-specific decisions before seeding or constructing any ODE."""
+    model = model_for_phase(phase)
+    dynamics = DynamicsContext(
+        phase, carries_mass, tuple(tables_for_phase(phase, tables)), sun_table_for_phase(phase, tables)
+    )
+    model.validate(dynamics)
+    return ResolvedPhase(
+        phase=phase,
+        index=index,
+        previous_index=previous_index,
+        bounds_s=bounds_s,
+        model=model,
+        dynamics=dynamics,
+        layout=model.state_layout(dynamics),
+        powered_kind=phase_models.powered_phase_kind(phase),
+        minimum_duration_s=minimum_duration_s,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ResolvedMission:
     """Per-solve inputs shared by phase construction, objectives and reporting."""
 
-    phases: list[Phase]
-    abs_bounds: list[tuple[float, float] | None]
-    mass_state_indices: set[int]
+    mission: Mission
+    phases: tuple[ResolvedPhase, ...]
     is_relative: bool
     cr3bp_system: CR3BPSystem | None
     cr3bp_dimensional: bool
@@ -43,11 +87,17 @@ class MissionContext:
     solar_direction_tables: dict[int, SolarDirectionTable]
 
 
-def prepare_mission(mission: Mission) -> MissionContext:
+    @property
+    def abs_bounds(self) -> list[tuple[float, float] | None]:
+        return [phase.bounds_s for phase in self.phases]
+
+
+def resolve_mission(
+    mission: Mission, *, minimum_durations_s: tuple[float, ...] | None = None
+) -> ResolvedMission:
     """Check model compatibility before constructing any ASSET phases."""
-    phases = list(mission.phases)
-    if not phases:
-        raise ValueError("Mission has no phases")
+    mission = mission.with_defaults()
+    phases = mission.phases
 
     _validate_phases(phases)
     mass_state_indices = phase_models.mass_state_phase_indices(phases)
@@ -75,17 +125,28 @@ def prepare_mission(mission: Mission) -> MissionContext:
     if dynamics is None:
         raise ValueError(f"Phase {phases[0].name!r} is missing dynamics.")
     mu = cr3bp_system.total_mu_m3ps2 if cr3bp_system is not None else float(dynamics.mu_m3ps2)
-    return MissionContext(
-        phases=phases,
-        abs_bounds=abs_bounds,
-        mass_state_indices=mass_state_indices,
+    tables = build_third_body_tables(mission, phases, abs_bounds)
+    indices = {id(phase): index for index, phase in enumerate(phases)}
+    if minimum_durations_s is not None and len(minimum_durations_s) != len(phases):
+        raise ValueError("Supply one minimum duration per phase.")
+    resolved = []
+    for index, phase in enumerate(phases):
+        previous = indices[id(phase.previous)] if phase.previous is not None else None
+        resolved.append(resolve_phase(
+            phase, index=index, previous_index=previous, bounds_s=abs_bounds[index],
+            carries_mass=index in mass_state_indices, tables=tables,
+            minimum_duration_s=minimum_durations_s[index] if minimum_durations_s else 0.1,
+        ))
+    return ResolvedMission(
+        mission=mission,
+        phases=tuple(resolved),
         is_relative=is_relative,
         cr3bp_system=cr3bp_system,
         cr3bp_dimensional=cr3bp_dimensional,
         mu_m3ps2=mu,
         scaling=_mission_scaling(phases[0], phases[-1], abs_bounds[-1]),
         objectives=objectives,
-        third_body_tables=build_third_body_tables(mission, phases, abs_bounds),
+        third_body_tables=tables,
         solar_direction_tables=build_solar_direction_tables(mission, phases, abs_bounds),
     )
 

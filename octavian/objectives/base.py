@@ -11,14 +11,14 @@ from ..coordinates import SolverScaling
 
 if TYPE_CHECKING:
     from ..dynamics import ThirdBodyTable
-    from ..solvers.compiler.phase_compiler import PhaseBuild
+    from ..solvers.compiler.phase_compiler import CompiledPhase
 
 
 @dataclass(frozen=True, slots=True)
 class ObjectiveContext:
     """Compiled phases and units available only while applying a cost."""
 
-    phases: Sequence[PhaseBuild]
+    phases: Sequence[CompiledPhase]
     scaling: SolverScaling
     third_body_tables: dict[str, ThirdBodyTable]
 
