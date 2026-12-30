@@ -9,9 +9,10 @@ import numpy as np
 
 from ...astro.kepler import kepler_dense_guess
 from ...astro.types import as_vec3
+from ...dynamics import propulsion, selection
 from ...guesses import LowThrustQLawGuess, LowThrustSpiralGuess, TrajectoryGuess
 from ...phase import Phase
-from .. import constraints, phase_dynamics, phase_models
+from .. import constraints
 from ..resolution import ResolvedMission
 from . import inertial
 from .burn import burn_coast_burn_guesses, low_thrust_guess
@@ -75,7 +76,7 @@ def _automatic_guesses(
         )
         return PhaseGuesses(rows, info)
     if len(phases) == 1:
-        if phase_models.powered_phase_kind(phases[0]) == "low_thrust":
+        if propulsion.powered_phase_kind(phases[0]) == "low_thrust":
             seed, details = low_thrust_guess(
                 phases[0],
                 mu=context.mu_m3ps2,
@@ -166,8 +167,8 @@ def explicit_trajectory_guesses(
             if context is not None:
                 layout = context.phases[index].layout
             else:
-                layout = phase_dynamics.layout_for_phase(
-                    phase, carries_mass=index in phase_models.mass_state_phase_indices(phases)
+                layout = selection.layout_for_phase(
+                    phase, carries_mass=index in propulsion.mass_state_phase_indices(phases)
                 )
             if (
                 config.time_column != layout.time_column

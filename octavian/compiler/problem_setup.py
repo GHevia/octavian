@@ -10,9 +10,10 @@ import numpy as np
 from .._asset import add_back_time_bound, configure_optimizer, fix_front_time, set_ocp_threads, vf
 from ..constraints import ConstraintApplicationContext
 from ..coordinates import SolverScaling
+from ..dynamics import formulations
 from ..relative import RelativePropagationMode
 from ..solvers.options import SolverOptions
-from . import constraints, nonlinear_relative, phase_models
+from . import constraints, nonlinear_relative
 from .phase import CompiledPhase, apply_control_constraints
 from .resolution import ResolvedMission
 from .third_bodies import sun_table_for_phase, tables_for_phase
@@ -29,7 +30,7 @@ def configure_problem(
     configure_optimizer(ocp.optimizer, options)
     set_ocp_threads(ocp, options.asset_threads)
     nonlinear_ephemeris_phase = any(
-        phase_models.nonlinear_relative_model(build.phase) is not None
+        formulations.nonlinear_relative_model(build.phase) is not None
         and bool(
             tables_for_phase(build.phase, third_body_tables)
             or sun_table_for_phase(build.phase, third_body_tables)
@@ -58,7 +59,7 @@ def _set_units(build: CompiledPhase, solver_scaling: SolverScaling) -> None:
     r_unit = solver_scaling.length_m
     v_unit = solver_scaling.velocity_mps
     t_unit = solver_scaling.time_s
-    nonlinear_model = phase_models.nonlinear_relative_model(build.phase)
+    nonlinear_model = formulations.nonlinear_relative_model(build.phase)
     if nonlinear_model is not None:
         chief = nonlinear_model.chief_initial_state_eci
         absolute_position_unit_m = float(np.linalg.norm(chief.r_m))
@@ -126,7 +127,7 @@ def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMis
         phase = build.constraint_override or build.phase
         _apply_initial_conditions(build, built)
         _apply_time_bounds(build)
-        nonlinear_model = phase_models.nonlinear_relative_model(phase)
+        nonlinear_model = formulations.nonlinear_relative_model(phase)
         relative_expressions = (
             nonlinear_relative.relative_state_expressions(
                 phase,
@@ -144,9 +145,9 @@ def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMis
             boundaries=build.resolved.boundaries,
             phase_index=build.resolved.index,
             mu_m3ps2=context.mu_m3ps2,
-            cr3bp_system=phase_models.cr3bp_model(phase),
-            cr3bp_dimensional=phase_models.cr3bp_is_dimensional(phase),
-            is_relative_phase=phase_models.is_relative_phase(phase),
+            cr3bp_system=formulations.cr3bp_model(phase),
+            cr3bp_dimensional=formulations.cr3bp_is_dimensional(phase),
+            is_relative_phase=formulations.is_relative_phase(phase),
             relative_expressions=relative_expressions,
             third_body_tables=third_body_tables,
             solar_direction_table=asset_solar_direction_tables.get(build.resolved.index),
@@ -162,7 +163,7 @@ def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhas
     previous_index = build.resolved.previous_index
     previous = built[previous_index] if previous_index is not None else None
     asset_phase = build.asset_phase
-    nonlinear_model = phase_models.nonlinear_relative_model(phase)
+    nonlinear_model = formulations.nonlinear_relative_model(phase)
     if build.resolved.index == 0:
         front = constraints.get_state_constraint(phase, "Front")
         groups = front.groups if front is not None else ()

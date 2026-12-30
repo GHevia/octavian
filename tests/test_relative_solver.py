@@ -19,7 +19,7 @@ from octavian import (
     variables,
 )
 from octavian.astro import classical_to_cartesian
-from octavian.compiler import phase_dynamics
+from octavian.dynamics import selection
 from octavian.relative import (
     RelativeOrbitalElements,
     cwh_rendezvous_velocity,
@@ -430,7 +430,7 @@ def test_native_ric_mode_rejects_perturbations_with_coupled_eci_guidance() -> No
     )
 
     with pytest.raises(ValueError, match="propagation_mode='coupled_eci'"):
-        phase_dynamics.ode_for_phase(phase)
+        selection.ode_for_phase(phase)
 
 
 def test_nonlinear_spice_solar_phase_angle_compiles_solves_and_reports() -> None:

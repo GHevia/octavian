@@ -20,9 +20,9 @@ from octavian import (
 )
 from octavian._asset import ast, vf
 from octavian.bodies import EARTH
-from octavian.compiler.phase_dynamics import ode_for_phase
 from octavian.config.environment import build_perturbations
 from octavian.dynamics import PerturbedECI, j2_acceleration_components
+from octavian.dynamics.selection import ode_for_phase
 
 MU = EARTH.mu_m3ps2
 RADIUS = EARTH.mean_radius_m

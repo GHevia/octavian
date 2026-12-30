@@ -1,13 +1,11 @@
-"""Interpret phase declarations and select the native state and control layout."""
+"""Resolve propulsion and validate continuity through a powered phase chain."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from ..cislunar import CR3BPSystem
 from ..control import ThrustControl
 from ..phase import Phase
-from ..relative import ClohessyWiltshire, NonlinearRelative
 
 
 def is_chemical_burn(phase: Phase) -> bool:
@@ -41,38 +39,6 @@ def is_coast_like(phase: Phase) -> bool:
     """Return whether a phase uses coast-like translational dynamics."""
     normalized_mode = (phase.mode or "").strip().lower().replace("-", "_")
     return normalized_mode in ("coast", "transfer", "rendezvous", "relative_coast", "cwh")
-
-
-def cwh_model(phase: Phase) -> ClohessyWiltshire | None:
-    """Return the phase's CWH model, when configured."""
-    dynamics = phase.dynamics
-    model = dynamics.model if dynamics is not None else None
-    return model if isinstance(model, ClohessyWiltshire) else None
-
-
-def nonlinear_relative_model(phase: Phase) -> NonlinearRelative | None:
-    """Return the phase's full nonlinear relative model, when configured."""
-    dynamics = phase.dynamics
-    model = dynamics.model if dynamics is not None else None
-    return model if isinstance(model, NonlinearRelative) else None
-
-
-def is_relative_phase(phase: Phase) -> bool:
-    """Return whether a phase uses either full relative dynamics or CWH."""
-    return cwh_model(phase) is not None or nonlinear_relative_model(phase) is not None
-
-
-def cr3bp_model(phase: Phase) -> CR3BPSystem | None:
-    """Return a phase's CR3BP system, when configured."""
-    dynamics = phase.dynamics
-    model = dynamics.model if dynamics is not None else None
-    return model if isinstance(model, CR3BPSystem) else None
-
-
-def cr3bp_is_dimensional(phase: Phase) -> bool:
-    """Return whether a CR3BP phase uses SI rather than canonical variables."""
-    dynamics = phase.dynamics
-    return bool(dynamics.cr3bp_dimensional) if dynamics is not None else True
 
 
 def mass_state_phase_indices(phases: Sequence[Phase]) -> set[int]:
@@ -147,11 +113,3 @@ def first_thruster(phase: Phase):
     if len(spacecraft.thrusters) == 1:
         return spacecraft.thrusters[0]
     raise KeyError(f"No thruster named {thruster_name!r} on spacecraft {spacecraft.name!r}")
-
-
-def phase_dimensions(phase: Phase) -> tuple[int, int, bool]:
-    """Return user-visible state and control dimensions for a phase."""
-    from .phase_dynamics import layout_for_phase
-
-    layout = layout_for_phase(phase)
-    return layout.state_dim, layout.control_dim, is_powered_phase(phase)

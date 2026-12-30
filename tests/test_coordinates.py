@@ -8,7 +8,6 @@ import pytest
 from octavian import Dynamics, Phase, Solution, Spacecraft, StateLayout, Thruster
 from octavian.astro import default_scaling, default_units
 from octavian.compiler.phase import CompiledPhase, trajectory_rvt
-from octavian.compiler.phase_dynamics import layout_for_phase
 from octavian.compiler.resolution import resolve_phase
 from octavian.coordinates import (
     CARTESIAN,
@@ -20,6 +19,7 @@ from octavian.coordinates import (
     SolverScaling,
     inertial,
 )
+from octavian.dynamics.selection import layout_for_phase
 from octavian.solvers.preconfigured import RendezvousResult
 from octavian.specs import BoundaryState
 

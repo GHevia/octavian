@@ -18,9 +18,9 @@ from octavian import (
     state,
 )
 from octavian.compiler.guesses.rows import prepare_phase_guess
-from octavian.compiler.phase_dynamics import layout_for_phase
-from octavian.compiler.phase_models import validate_powered_phase_chain
 from octavian.control import euler_thrust_direction
+from octavian.dynamics.propulsion import validate_powered_phase_chain
+from octavian.dynamics.selection import layout_for_phase
 from octavian.solvers import SolverOptions
 
 

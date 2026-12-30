@@ -15,7 +15,9 @@ from ..forces import (
     ExponentialAtmosphere,
 )
 from ..gravity import SphericalHarmonics
-from .forces import ThirdBodyTable, _gravity_acceleration, _translational_acceleration
+from .forces import ThirdBodyTable
+from .forces.gravity import _gravity_acceleration
+from .forces.translation import _translational_acceleration
 
 
 def _require_asset() -> None:

@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from ..coordinates import StateLayout
-from . import phase_models
+from ..dynamics import formulations
 from .phase import CompiledPhase
 
 
@@ -28,7 +28,7 @@ def apply_links(ocp: Any, built: Sequence[CompiledPhase]) -> None:
             previous.layout,
             current.layout,
             continuous=continuous,
-            relative=phase_models.is_relative_phase(current.phase),
+            relative=formulations.is_relative_phase(current.phase),
         )
         ocp.addForwardLinkEqualCon(previous.asset_phase, current.asset_phase, groups)
 

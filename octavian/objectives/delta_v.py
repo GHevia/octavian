@@ -60,9 +60,10 @@ def _velocity_cost(
     context: ObjectiveContext,
 ) -> None:
     """Penalize the velocity jump in Cartesian or chief-relative coordinates."""
-    from ..compiler import nonlinear_relative, phase_models
+    from ..compiler import nonlinear_relative
+    from ..dynamics import formulations
 
-    model = phase_models.nonlinear_relative_model(build.phase)
+    model = formulations.nonlinear_relative_model(build.phase)
     velocity_unit = context.scaling.velocity_mps
     if model is not None and model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
         expressions = nonlinear_relative.relative_state_expressions(

@@ -12,6 +12,13 @@ from ...coordinates import (
     CARTESIAN_MASS_THRUST,
     StateLayout,
 )
+from ...dynamics.formulations import nonlinear_relative_model
+from ...dynamics.propulsion import (
+    first_thruster,
+    powered_phase_kind,
+    thrust_control_for_phase,
+)
+from ...dynamics.selection import layout_for_phase
 from ...phase import Phase
 from ...relative import (
     NonlinearRelative,
@@ -22,13 +29,6 @@ from ...relative import (
 from ...relative.solar import circular_chief_state
 from ...relative.transforms import relative_to_inertial_state, ric_basis
 from ...specs import BoundaryState
-from ..phase_dynamics import layout_for_phase
-from ..phase_models import (
-    first_thruster,
-    nonlinear_relative_model,
-    powered_phase_kind,
-    thrust_control_for_phase,
-)
 from ..resolution import ResolvedPhase
 
 

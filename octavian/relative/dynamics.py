@@ -7,11 +7,9 @@ from collections.abc import Sequence
 from .._asset import oc, require_asset, vf
 from .._control_dynamics import thrust_vector_and_rate
 from ..control import ThrustControl
-from ..dynamics.forces import (
-    ThirdBodyTable,
-    _gravity_acceleration,
-    _translational_acceleration,
-)
+from ..dynamics.forces import ThirdBodyTable
+from ..dynamics.forces.gravity import _gravity_acceleration
+from ..dynamics.forces.translation import _translational_acceleration
 from ..forces import (
     SOLAR_PRESSURE_AT_1_AU_NPM2,
     Cannonball,

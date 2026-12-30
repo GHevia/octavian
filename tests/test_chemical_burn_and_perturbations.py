@@ -4,10 +4,11 @@ import numpy as np
 import pytest
 
 from octavian import Mission, Phase, Spacecraft, Thruster, constraints, objectives, state
-from octavian.compiler import phase_models, third_bodies
+from octavian.compiler import third_bodies
 from octavian.compiler.guesses import rows as guess_rows
-from octavian.compiler.phase_dynamics import layout_for_phase
 from octavian.data.ephemeris import epoch_to_et, sample_sun_moon_positions_eci_tod
+from octavian.dynamics import environment, propulsion, selection
+from octavian.dynamics.selection import layout_for_phase
 from octavian.models import Dynamics, Perturbations
 from octavian.time import normalize_time_bounds
 
@@ -63,18 +64,18 @@ def test_chemical_burn_resolves_a_powered_layout() -> None:
     mission = Mission(phases=[_burn_phase()])
 
     assert layout_for_phase(mission.phases[0]).has_state_group("mass")
-    assert phase_models.is_chemical_burn(mission.phases[0]) is True
-    assert phase_models.phase_dimensions(mission.phases[0]) == (7, 3, True)
+    assert propulsion.is_chemical_burn(mission.phases[0]) is True
+    assert selection.phase_dimensions(mission.phases[0]) == (7, 3, True)
 
 
 def test_powered_phase_chain_supports_standalone_and_burn_coast_burn_shapes() -> None:
     standalone = [_burn_phase()]
-    phase_models.validate_powered_phase_chain(standalone)
-    assert phase_models.mass_state_phase_indices(standalone) == {0}
+    propulsion.validate_powered_phase_chain(standalone)
+    assert propulsion.mass_state_phase_indices(standalone) == {0}
 
     phases = _burn_coast_burn_phases()
-    phase_models.validate_powered_phase_chain(phases)
-    assert phase_models.mass_state_phase_indices(phases) == {0, 1, 2}
+    propulsion.validate_powered_phase_chain(phases)
+    assert propulsion.mass_state_phase_indices(phases) == {0, 1, 2}
 
 
 def test_j2_perturbation_reaches_resolved_dynamics() -> None:
@@ -247,7 +248,7 @@ def test_drag_flag_is_accepted_before_spacecraft_force_validation() -> None:
     phase = _burn_phase()
     phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(drag=True))
 
-    assert third_bodies.phase_perturbations(phase).drag is True
+    assert environment.phase_perturbations(phase).drag is True
 
 
 def test_zero_weight_objective_remains_zero() -> None:
@@ -276,7 +277,7 @@ def test_burn_coast_burn_fixture_supports_j2() -> None:
     assert [phase.mode for phase in phases] == ["chemical_burn", "coast", "chemical_burn"]
     assert all(phase.dynamics.active_perturbations().j2 for phase in phases)
     assert mission.objectives[0].weight == pytest.approx(0.0)
-    phase_models.validate_powered_phase_chain(phases)
+    propulsion.validate_powered_phase_chain(phases)
 
 
 def test_burn_coast_burn_fixture_accepts_a_reference_coast_window() -> None:
@@ -290,4 +291,4 @@ def test_burn_coast_burn_fixture_accepts_a_reference_coast_window() -> None:
         "coast",
         "chemical_burn",
     ]
-    phase_models.validate_powered_phase_chain(chemical_mission.phases)
+    propulsion.validate_powered_phase_chain(chemical_mission.phases)

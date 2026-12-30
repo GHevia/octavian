@@ -19,14 +19,14 @@ from octavian.compiler.guesses.powered import (
     constant_throttle_burn_time_s,
 )
 from octavian.compiler.guesses.rows import prepare_phase_guess
-from octavian.compiler.phase_dynamics import layout_for_phase
-from octavian.compiler.phase_models import (
+from octavian.dynamics import ChemicalBurnECI, FiniteThrustECI
+from octavian.dynamics.propulsion import (
     is_powered_phase,
     mass_state_phase_indices,
     powered_phase_kind,
     validate_powered_phase_chain,
 )
-from octavian.dynamics import ChemicalBurnECI, FiniteThrustECI
+from octavian.dynamics.selection import layout_for_phase
 
 
 def _spacecraft(name: str = "vehicle") -> Spacecraft:

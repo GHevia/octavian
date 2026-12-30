@@ -17,6 +17,10 @@ from ..coordinates import (
     DAMICO_RELATIVE_ELEMENTS,
     StateLayout,
 )
+from ..dynamics.propulsion import (
+    is_powered_phase,
+    thrust_control_for_phase,
+)
 from ..guesses import TrajectoryGuess
 from ..phase import Phase
 from . import constraints
@@ -24,10 +28,6 @@ from .boundaries import guess_velocity_target
 from .guesses.inertial import front_impulse_velocity_targets
 from .guesses.initial_guesses import PhaseGuesses, fill_missing_guess
 from .guesses.rows import prepare_phase_guess
-from .phase_models import (
-    is_powered_phase,
-    thrust_control_for_phase,
-)
 from .resolution import ResolvedMission, ResolvedPhase, resolve_phase
 
 

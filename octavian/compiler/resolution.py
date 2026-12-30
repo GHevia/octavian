@@ -11,15 +11,21 @@ import numpy as np
 from ..astro.units import endpoint_scaling
 from ..cislunar import CR3BPSystem
 from ..coordinates import SolverScaling, StateLayout
-from ..dynamics import DynamicsContext, DynamicsModel, ThirdBodyTable
+from ..dynamics import (
+    DynamicsContext,
+    DynamicsModel,
+    ThirdBodyTable,
+    formulations,
+    propulsion,
+)
+from ..dynamics.selection import model_for_phase
 from ..guesses import LowThrustQLawGuess
 from ..objectives import Objective, resolve_objectives
 from ..phase import Phase
 from ..relative import SolarDirectionTable
 from ..time import normalize_time_bounds
-from . import constraints, phase_models
+from . import constraints
 from .boundaries import PhaseBoundaries, expand_legacy_transfer, resolve_boundaries
-from .phase_dynamics import model_for_phase
 from .relative_environment import build_solar_direction_tables
 from .third_bodies import build_third_body_tables, sun_table_for_phase, tables_for_phase
 
@@ -70,7 +76,7 @@ def resolve_phase(
         boundaries=resolve_boundaries(phase, index),
         dynamics=dynamics,
         layout=model.state_layout(dynamics),
-        powered_kind=phase_models.powered_phase_kind(phase),
+        powered_kind=propulsion.powered_phase_kind(phase),
         minimum_duration_s=phase.minimum_duration_s,
     )
 
@@ -102,11 +108,11 @@ def resolve_mission(mission: Mission) -> ResolvedMission:
 
     expand_legacy_transfer(phases)
     _validate_phases(phases)
-    mass_state_indices = phase_models.mass_state_phase_indices(phases)
-    is_relative = any(phase_models.is_relative_phase(phase) for phase in phases)
+    mass_state_indices = propulsion.mass_state_phase_indices(phases)
+    is_relative = any(formulations.is_relative_phase(phase) for phase in phases)
     cr3bp_system = None
     cr3bp_dimensional = True
-    if any(phase_models.cr3bp_model(phase) is not None for phase in phases):
+    if any(formulations.cr3bp_model(phase) is not None for phase in phases):
         cr3bp_system, cr3bp_dimensional = _validate_cr3bp_phase_chain(phases)
     if is_relative:
         _validate_relative_phase_chain(phases)
@@ -165,17 +171,17 @@ def _validate_phases(phases: list[Phase]) -> None:
             "Add an explicit frame transformation before linking phases in different frames."
         )
 
-    phase_models.validate_powered_phase_chain(phases)
+    propulsion.validate_powered_phase_chain(phases)
     for phase in phases:
         if isinstance(phase.initial_guess, LowThrustQLawGuess) and (
             len(phases) != 1
-            or phase_models.is_relative_phase(phase)
-            or phase_models.cr3bp_model(phase) is not None
-            or phase_models.powered_phase_kind(phase) != "low_thrust"
+            or formulations.is_relative_phase(phase)
+            or formulations.cr3bp_model(phase) is not None
+            or propulsion.powered_phase_kind(phase) != "low_thrust"
         ):
             raise ValueError("Q-law seeding requires a single inertial low_thrust phase.")
 
-        if not phase_models.is_coast_like(phase) and not phase_models.is_powered_phase(phase):
+        if not propulsion.is_coast_like(phase) and not propulsion.is_powered_phase(phase):
             raise NotImplementedError(
                 "Composable solver supports inertial/relative coast-like and finite-thrust phases. "
                 f"Got mode={phase.mode!r}"
@@ -216,24 +222,24 @@ def _mission_scaling(
 
 def _relative_formulation(phase: Phase) -> str | None:
     """Return the phase's normalized relative propagation formulation."""
-    if phase_models.cwh_model(phase) is not None:
+    if formulations.cwh_model(phase) is not None:
         return "cwh"
-    model = phase_models.nonlinear_relative_model(phase)
+    model = formulations.nonlinear_relative_model(phase)
     return model.propagation_mode.value if model is not None else None
 
 
 def _validate_relative_phase_chain(phases: Sequence[Phase]) -> None:
     """Validate representation and chief-reference continuity across phases."""
-    formulations = [_relative_formulation(phase) for phase in phases]
-    if any(formulation is None for formulation in formulations):
+    phase_modes = [_relative_formulation(phase) for phase in phases]
+    if any(formulation is None for formulation in phase_modes):
         raise ValueError(
             "A composable mission cannot link relative and inertial phases "
             "without an explicit frame transform."
         )
-    if len(set(formulations)) != 1:
+    if len(set(phase_modes)) != 1:
         raise ValueError(
             "All linked relative phases must use the same propagation mode; "
-            f"received {formulations}."
+            f"received {phase_modes}."
         )
     for index, phase in enumerate(phases[1:], start=1):
         if phase.previous is not phases[index - 1]:
@@ -242,11 +248,11 @@ def _validate_relative_phase_chain(phases: Sequence[Phase]) -> None:
                 f"phase {phase.name!r} does not reference {phases[index - 1].name!r}."
             )
 
-    nonlinear_models = [phase_models.nonlinear_relative_model(phase) for phase in phases]
+    nonlinear_models = [formulations.nonlinear_relative_model(phase) for phase in phases]
     if all(model is None for model in nonlinear_models):
         mean_motions = []
         for phase in phases:
-            model = phase_models.cwh_model(phase)
+            model = formulations.cwh_model(phase)
             if model is not None:
                 mean_motions.append(float(model.mean_motion_radps))
         if not np.allclose(mean_motions, mean_motions[0], rtol=1.0e-12, atol=0.0):
@@ -278,7 +284,7 @@ def _validate_cr3bp_phase_chain(
     phases: Sequence[Phase],
 ) -> tuple[CR3BPSystem, bool]:
     """Validate that every phase uses one CR3BP system and unit convention."""
-    models = [phase_models.cr3bp_model(phase) for phase in phases]
+    models = [formulations.cr3bp_model(phase) for phase in phases]
     if any(model is None for model in models):
         raise ValueError(
             "A composable mission cannot link CR3BP and non-CR3BP phases "
@@ -289,7 +295,7 @@ def _validate_cr3bp_phase_chain(
         raise RuntimeError("CR3BP chain validation received no CR3BP model")
     if any(model != system for model in models[1:]):
         raise ValueError("Linked CR3BP phases must use one primary-secondary system")
-    dimensional_modes = [phase_models.cr3bp_is_dimensional(phase) for phase in phases]
+    dimensional_modes = [formulations.cr3bp_is_dimensional(phase) for phase in phases]
     if len(set(dimensional_modes)) != 1:
         raise ValueError(
             "Linked CR3BP phases must all use SI variables or all use canonical variables"

@@ -15,13 +15,13 @@ from octavian import (
     state,
 )
 from octavian._asset import vf
-from octavian.compiler.phase_dynamics import ode_for_phase
 from octavian.compiler.third_bodies import phase_ephemeris_body_names, phase_third_body_names
 from octavian.dynamics import (
     SUN_MU_M3PS2,
     PerturbedECI,
     ThirdBodyTable,
 )
+from octavian.dynamics.selection import ode_for_phase
 from octavian.forces import (
     ASTRONOMICAL_UNIT_M,
     SOLAR_PRESSURE_AT_1_AU_NPM2,

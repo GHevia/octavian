@@ -6,10 +6,11 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from ...dynamics import formulations
 from ...phase import Phase
 from ...relative import CWHRendezvousSeed, cwh_dense_guess, select_cwh_rendezvous_seed
 from ...specs import BoundaryState
-from .. import constraints, phase_models, relative_geometry
+from .. import constraints, relative_geometry
 
 
 def _build_guess_single_phase_cwh(
@@ -30,7 +31,7 @@ def _build_guess_single_phase_cwh(
     Optional state overrides carry the preceding phase's terminal guess into
     the next phase without mutating the user declarations.
     """
-    model = phase_models.cwh_model(phase) or phase_models.nonlinear_relative_model(phase)
+    model = formulations.cwh_model(phase) or formulations.nonlinear_relative_model(phase)
     if model is None:
         raise TypeError("Relative guess construction requires relative dynamics")
     initial_state = (
@@ -98,7 +99,7 @@ def _build_guess_single_phase_cwh(
     return guess, {
         "guess_kind": (
             "cwh_position_targeted"
-            if phase_models.cwh_model(phase) is not None
+            if formulations.cwh_model(phase) is not None
             else "cwh_seed_for_nonlinear_relative"
         ),
         "seed_tof_s": seed.tof_s,
@@ -133,7 +134,7 @@ def build_relative_guesses(
     previous_time_s = 0.0
 
     for index, phase in enumerate(phases):
-        model = phase_models.cwh_model(phase) or phase_models.nonlinear_relative_model(phase)
+        model = formulations.cwh_model(phase) or formulations.nonlinear_relative_model(phase)
         if model is None:
             raise TypeError("Every phase in a relative chain requires relative dynamics")
         front_constraint = constraints.boundary_state(phase, "Front")

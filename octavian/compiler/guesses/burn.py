@@ -9,10 +9,11 @@ import numpy as np
 from ...astro.kepler import kepler_dense_guess
 from ...astro.lambert import select_best_lambert_seed
 from ...astro.types import as_vec3
+from ...dynamics import propulsion
 from ...guesses import LowThrustQLawGuess, LowThrustSpiralGuess
 from ...phase import Phase
 from ...relative.transforms import ric_basis
-from .. import constraints, phase_models
+from .. import constraints
 from ..boundaries import terminal_target
 from . import powered, qlaw
 
@@ -45,11 +46,11 @@ def low_thrust_guess(
     spacecraft = phase.spacecraft
     if isinstance(spacecraft, str) or spacecraft is None:
         raise ValueError("Low-thrust spiral seeding requires a Spacecraft object.")
-    thruster = phase_models.first_thruster(phase)
+    thruster = propulsion.first_thruster(phase)
     if isinstance(config, LowThrustQLawGuess):
         if phase.final_state is None:
             raise ValueError("Q-law requires final_state defining the full target orbit.")
-        control = phase_models.thrust_control_for_phase(phase)
+        control = propulsion.thrust_control_for_phase(phase)
         if control.representation != "vector":
             raise ValueError("Q-law seeding currently requires vector thrust control.")
         rows, info = qlaw.build_low_thrust_qlaw_seed(
@@ -141,9 +142,9 @@ def burn_coast_burn_guesses(
 
     burn0, coast, burn1 = phases
     if not (
-        phase_models.is_powered_phase(burn0)
-        and phase_models.is_coast_like(coast)
-        and phase_models.is_powered_phase(burn1)
+        propulsion.is_powered_phase(burn0)
+        and propulsion.is_coast_like(coast)
+        and propulsion.is_powered_phase(burn1)
     ):
         return {}, {}
 

@@ -17,11 +17,13 @@ import numpy as np
 from .._asset import vf
 from ..astro.types import as_vec3
 from ..coordinates import StateLayout
+from ..dynamics.environment import phase_perturbations
 from ..dynamics.forces import (
     ThirdBodyTable,
-    _translational_acceleration,
     translational_acceleration_components,
 )
+from ..dynamics.forces.translation import _translational_acceleration
+from ..dynamics.formulations import nonlinear_relative_model
 from ..forces import EARTH_EXPONENTIAL_ATMOSPHERE
 from ..phase import Phase
 from ..relative import (
@@ -33,8 +35,7 @@ from ..relative import (
 )
 from ..relative.transforms import inertial_to_relative_state, relative_to_inertial_state, ric_basis
 from ..specs import BoundaryState
-from .phase_models import nonlinear_relative_model
-from .third_bodies import phase_perturbations, sun_table_for_phase, tables_for_phase
+from .third_bodies import sun_table_for_phase, tables_for_phase
 
 
 @dataclass(frozen=True, slots=True)
