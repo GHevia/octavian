@@ -20,7 +20,7 @@ from ..coordinates import (
 from ..guesses import TrajectoryGuess
 from ..phase import Phase
 from . import constraints
-from .boundary_targets import guess_velocity_target
+from .boundaries import guess_velocity_target
 from .guesses.inertial import front_impulse_velocity_targets
 from .guesses.initial_guesses import PhaseGuesses, fill_missing_guess
 from .guesses.rows import prepare_phase_guess
@@ -117,7 +117,7 @@ def build_phases(
     """Use a single construction path for automatic and user-supplied histories."""
     mission = context.mission
     phases = mission.phases
-    impulse_targets = front_impulse_velocity_targets(phases)
+    impulse_targets = front_impulse_velocity_targets(context.phases)
     built: list[CompiledPhase] = []
     for resolved in context.phases:
         index = resolved.index

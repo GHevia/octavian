@@ -141,6 +141,7 @@ def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMis
             vector_functions=vf,
             layout=build.layout,
             declared_phase=phase,
+            boundaries=build.resolved.boundaries,
             phase_index=build.resolved.index,
             mu_m3ps2=context.mu_m3ps2,
             cr3bp_system=phase_models.cr3bp_model(phase),

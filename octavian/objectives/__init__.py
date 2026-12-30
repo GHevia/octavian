@@ -36,7 +36,11 @@ def resolve_objectives(objectives: Sequence[Objective], w_time: float) -> tuple[
             if factory is None:
                 raise ValueError(f"Unsupported objective {objective.kind!r}")
             objective = factory(objective.weight)
-        costs.setdefault(objective.kind, objective)
+        if objective.kind in costs:
+            raise ValueError(
+                f"Duplicate objective {objective.kind!r}. Specify one weight per objective kind."
+            )
+        costs[objective.kind] = objective
     if not costs:
         costs["delta_v"] = minimize_total_delta_v()
     if w_time and "time" not in costs:

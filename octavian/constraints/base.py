@@ -14,6 +14,7 @@ from ..events import normalize_boundary
 
 if TYPE_CHECKING:
     from ..cislunar import CR3BPSystem
+    from ..compiler.boundaries import PhaseBoundaries
     from ..coordinates import StateLayout
     from ..dynamics import ThirdBodyTable
     from ..phase import Phase
@@ -29,6 +30,7 @@ class ConstraintApplicationContext:
     layout: StateLayout
     vector_functions: Any = vf
     declared_phase: Phase | None = None
+    boundaries: PhaseBoundaries | None = None
     phase_index: int = 0
     mu_m3ps2: float = 0.0
     cr3bp_system: CR3BPSystem | None = None

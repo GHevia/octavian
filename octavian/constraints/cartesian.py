@@ -102,17 +102,8 @@ class State(Constraint):
             )
 
         groups = tuple(str(group) for group in self.groups)
-        declared_phase = context.declared_phase
-        linked_front_impulse = (
-            self.where == "Front"
-            and declared_phase is not None
-            and declared_phase.previous is not None
-            and declared_phase.link is not None
-            and not declared_phase.link.is_continuous()
-        )
-        has_impulse = declared_phase is not None and declared_phase.has_impulse(self.where)
-        if has_impulse and "V" in groups and not linked_front_impulse:
-            groups = tuple(group for group in groups if group != "V")
+        if context.boundaries is not None:
+            groups = context.boundaries.fixed_groups(self.where, groups)
 
         expressions = context.relative_expressions
         if expressions is not None:

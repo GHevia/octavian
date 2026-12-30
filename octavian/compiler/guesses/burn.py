@@ -13,7 +13,7 @@ from ...guesses import LowThrustQLawGuess, LowThrustSpiralGuess
 from ...phase import Phase
 from ...relative.transforms import ric_basis
 from .. import constraints, phase_models
-from ..boundary_targets import terminal_target
+from ..boundaries import terminal_target
 from . import powered, qlaw
 
 

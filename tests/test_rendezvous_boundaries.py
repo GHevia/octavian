@@ -56,3 +56,26 @@ def test_conflicting_target_is_rejected_before_optimization():
     mission.phases[0].constraints.append(conflict)
     with pytest.raises(ValueError, match="Conflicting R targets at Back"):
         mission.solve()
+
+
+def test_impulse_resolution_distinguishes_endpoint_and_link_velocity():
+    from octavian.compiler import resolve_mission
+
+    start = state([7e6, 0, 0], [0, 7500, 0])
+    end = state([0, 7e6, 0], [-7500, 0, 0])
+    coast, transfer = resolve_mission(two_burn_rendezvous(start, end, precoast=True)).phases
+    assert not coast.boundaries.front.has_impulse
+    assert transfer.boundaries.front.is_link_impulse
+    assert transfer.boundaries.fixed_groups("Front", ("R", "V")) == ("R", "V")
+    assert transfer.boundaries.fixed_groups("Back", ("R", "V")) == ("R",)
+    np.testing.assert_array_equal(transfer.boundaries.back.reference_velocity_mps, end.v_mps)
+
+
+def test_explicit_arrival_velocity_conflict_cannot_change_the_objective():
+    start = state([7e6, 0, 0], [0, 7500, 0])
+    end = state([0, 7e6, 0], [-7500, 0, 0])
+    other = state(end.r_m, [-6000, 0, 0])
+    mission = two_burn_rendezvous(start, end)
+    mission.phases[-1].constraints.append(constraints.state(other, where="Back"))
+    with pytest.raises(ValueError, match="Conflicting V targets"):
+        mission.solve()

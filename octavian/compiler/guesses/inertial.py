@@ -12,7 +12,8 @@ from ...astro.types import as_vec3
 from ...phase import Phase
 from ...specs import BoundaryState
 from .. import constraints
-from ..boundary_targets import guess_velocity_target, terminal_target
+from ..boundaries import guess_velocity_target, terminal_target
+from ..resolution import ResolvedPhase
 from .precoast import PrecoastGuess, build_precoast_guess
 
 
@@ -392,36 +393,18 @@ def lambert_phase_guess(
     }
 
 
-def front_impulse_velocity_targets(phases: Sequence[Phase]) -> dict[int, np.ndarray]:
-    """Seed only the first front-link impulse; later front links default to zero impulse.
-
-    This keeps multi-link guesses close to the two-burn structure:
-    - first front impulsive link: nonzero seed (midpoint in velocity space)
-    - additional front impulsive links: zero seed (inherit incoming velocity)
-    """
+def front_impulse_velocity_targets(phases: Sequence[ResolvedPhase]) -> dict[int, np.ndarray]:
+    """Seed the first impulsive link halfway between the endpoint velocities."""
     if not phases:
         return {}
-
-    v_start = guess_velocity_target(phases[0], "Front")
-    v_end = guess_velocity_target(phases[-1], "Back")
-    if v_start is None or v_end is None:
+    start = guess_velocity_target(phases[0].phase, "Front")
+    end = guess_velocity_target(phases[-1].phase, "Back")
+    if start is None or end is None:
         return {}
-
-    front_impulse_idxs: list[int] = []
-    for idx, ph in enumerate(phases):
-        if idx == 0 or ph.previous is None:
-            continue
-        link_kind = (ph.link.kind if ph.link is not None else "continuous").lower()
-        if link_kind != "continuous" and ph.has_impulse("Front"):
-            front_impulse_idxs.append(idx)
-
-    if not front_impulse_idxs:
-        return {}
-
-    out: dict[int, np.ndarray] = {}
-    first_idx = int(front_impulse_idxs[0])
-    out[first_idx] = 0.5 * as_vec3(v_start) + 0.5 * as_vec3(v_end)
-    return out
+    for phase in phases:
+        if phase.boundaries.front.is_link_impulse:
+            return {phase.index: 0.5 * start + 0.5 * end}
+    return {}
 
 
 def fallback_end_time(

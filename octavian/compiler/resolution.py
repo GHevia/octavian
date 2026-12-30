@@ -18,6 +18,7 @@ from ..phase import Phase
 from ..relative import SolarDirectionTable
 from ..time import normalize_time_bounds
 from . import constraints, phase_models
+from .boundaries import PhaseBoundaries, expand_legacy_transfer, resolve_boundaries
 from .phase_dynamics import model_for_phase
 from .relative_environment import build_solar_direction_tables
 from .third_bodies import build_third_body_tables, sun_table_for_phase, tables_for_phase
@@ -35,6 +36,7 @@ class ResolvedPhase:
     previous_index: int | None
     bounds_s: tuple[float, float] | None
     model: DynamicsModel
+    boundaries: PhaseBoundaries
     dynamics: DynamicsContext
     layout: StateLayout
     powered_kind: str | None
@@ -65,6 +67,7 @@ def resolve_phase(
         previous_index=previous_index,
         bounds_s=bounds_s,
         model=model,
+        boundaries=resolve_boundaries(phase, index),
         dynamics=dynamics,
         layout=model.state_layout(dynamics),
         powered_kind=phase_models.powered_phase_kind(phase),
@@ -97,6 +100,7 @@ def resolve_mission(mission: Mission) -> ResolvedMission:
     mission = mission.with_defaults()
     phases = mission.phases
 
+    expand_legacy_transfer(phases)
     _validate_phases(phases)
     mass_state_indices = phase_models.mass_state_phase_indices(phases)
     is_relative = any(phase_models.is_relative_phase(phase) for phase in phases)

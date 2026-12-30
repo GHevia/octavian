@@ -23,24 +23,21 @@ class MinimizeDeltaV(Objective):
     kind: str = field(default="delta_v", init=False)
 
     def apply(self, problem: Any, context: ObjectiveContext) -> None:
-        from ..compiler.boundary_targets import departure_velocity, explicit_velocity_target
         from ..compiler.linking import predecessor
 
         for current in context.phases:
-            link = current.phase.link
-            if link is None or link.is_continuous() or not current.phase.has_impulse("Front"):
-                continue
-            previous = predecessor(current, context.phases)
-            if previous is not None:
-                _link_cost(problem, previous, current, self.weight, context)
+            if current.resolved.boundaries.front.is_link_impulse:
+                previous = predecessor(current, context.phases)
+                if previous is not None:
+                    _link_cost(problem, previous, current, self.weight, context)
 
         first, last = context.phases[0], context.phases[-1]
-        if first.phase.has_impulse("Front"):
-            _velocity_cost(first, "Front", departure_velocity(first.phase), self.weight, context)
-        if last.phase.has_impulse("Back"):
-            target = explicit_velocity_target(last.phase, "Back")
-            if target is not None:
-                _velocity_cost(last, "Back", target, self.weight, context)
+        departure = first.resolved.boundaries.front.reference_velocity_mps
+        if departure is not None:
+            _velocity_cost(first, "Front", departure, self.weight, context)
+        arrival = last.resolved.boundaries.back.reference_velocity_mps
+        if arrival is not None:
+            _velocity_cost(last, "Back", arrival, self.weight, context)
 
 
 def minimize_total_delta_v(weight: float = 1.0) -> MinimizeDeltaV:

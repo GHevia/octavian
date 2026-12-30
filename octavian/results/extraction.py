@@ -10,7 +10,6 @@ import numpy as np
 
 from .._asset import AssetSolveReport
 from ..compiler import nonlinear_relative, phase_models
-from ..compiler.boundary_targets import departure_velocity, explicit_velocity_target
 from ..compiler.linking import predecessor
 from ..compiler.mission import CompiledMission
 from ..compiler.phase import CompiledPhase, trajectory_rvt
@@ -225,51 +224,42 @@ def _maneuvers(histories: list[PhaseHistory]) -> list[Maneuver]:
     built = [history.build for history in histories]
     trajs = [history.trajectory for history in histories]
     maneuvers: list[Maneuver] = []
-    # start maneuver (mission start boundary)
-    if built and built[0].phase.has_impulse("Front"):
-        v_target0 = departure_velocity(built[0].phase)
-        v_start = trajs[0][0, 3:6]
-        dv0 = v_start - v_target0
-        maneuvers.append(
-            Maneuver(r_m=trajs[0][0, 0:3], t_s=float(trajs[0][0, 6]), dv_mps=dv0, name="Δv (start)")
-        )
-
-    # link maneuvers: for each phase with previous and impulsive var at front and link not continuous
-    for i, b in enumerate(built):
-        ph = b.phase
-        link_kind = (ph.link.kind if ph.link is not None else "continuous").lower()
-        if link_kind == "continuous" or not ph.has_impulse("Front"):
-            continue
-        previous = predecessor(b, built)
-        if previous is None:
-            continue
-        prev_traj = trajs[previous.resolved.index]
-        this_traj = trajs[i]
-        dv = this_traj[0, 3:6] - prev_traj[-1, 3:6]
+    if not built:
+        return maneuvers
+    departure = built[0].resolved.boundaries.front.reference_velocity_mps
+    if departure is not None:
+        first = trajs[0][0]
         maneuvers.append(
             Maneuver(
-                r_m=prev_traj[-1, 0:3],
-                t_s=float(prev_traj[-1, 6]),
-                dv_mps=dv,
-                name=f"Δv ({ph.name} front/link)",
+                r_m=first[:3], t_s=float(first[6]), dv_mps=first[3:6] - departure, name="Δv (start)"
             )
         )
 
-    # terminal maneuver
-    if built and built[-1].phase.has_impulse("Back"):
-        v_target = explicit_velocity_target(built[-1].phase, "Back")
-        if v_target is not None:
-            v_end = trajs[-1][-1, 3:6]
-            dv = v_target - v_end
-            maneuvers.append(
-                Maneuver(
-                    r_m=trajs[-1][-1, 0:3],
-                    t_s=float(trajs[-1][-1, 6]),
-                    dv_mps=dv,
-                    name="Δv (terminal)",
-                )
+    for i, current in enumerate(built):
+        if not current.resolved.boundaries.front.is_link_impulse:
+            continue
+        previous = predecessor(current, built)
+        if previous is None:
+            continue
+        incoming = trajs[previous.resolved.index][-1]
+        outgoing = trajs[i][0]
+        maneuvers.append(
+            Maneuver(
+                r_m=incoming[:3],
+                t_s=float(incoming[6]),
+                dv_mps=outgoing[3:6] - incoming[3:6],
+                name=f"Δv ({current.phase.name} front/link)",
             )
+        )
 
+    arrival = built[-1].resolved.boundaries.back.reference_velocity_mps
+    if arrival is not None:
+        last = trajs[-1][-1]
+        maneuvers.append(
+            Maneuver(
+                r_m=last[:3], t_s=float(last[6]), dv_mps=arrival - last[3:6], name="Δv (terminal)"
+            )
+        )
     return maneuvers
 
 

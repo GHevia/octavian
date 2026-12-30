@@ -23,9 +23,7 @@ def test_unknown_objective_fails_before_any_attempt():
 
 
 def test_legacy_kind_and_explicit_zero_keep_their_meaning():
-    costs = objectives.resolve_objectives(
-        [Objective("time", 0), objectives.minimize_total_time(2)], 5
-    )
+    costs = objectives.resolve_objectives([Objective("time", 0)], 5)
     assert costs == (objectives.minimize_total_time(0),)
 
 
@@ -45,3 +43,10 @@ def test_custom_objective_gets_the_compiled_phases_without_registration():
     assert solution.ok
     assert calls == [6]
     assert solution.result.tf_s() == pytest.approx(mission.phases[0].tof_bounds_s[0], abs=1)
+
+
+def test_duplicate_weights_cannot_silently_discard_a_requested_cost():
+    mission = transfer()
+    mission.objectives = [Objective("time", 0), objectives.minimize_total_time(2)]
+    with pytest.raises(ValueError, match="Duplicate objective 'time'"):
+        mission.solve()

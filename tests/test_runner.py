@@ -203,3 +203,21 @@ def test_summary_separates_impulses_from_powered_phase_totals():
 
     result.maneuvers.clear()
     assert "impulsive dv:" not in result.summary()
+
+
+def test_retry_reuses_resolved_phases_and_keeps_legacy_shorthand(monkeypatch):
+    mission = _single_phase_mission()
+    attempts = []
+
+    def attempt(resolved, options, *, tf_guess_s=None):
+        attempts.append((resolved.phases[0], tf_guess_s))
+        return _result(converged=len(attempts) > 1)
+
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", attempt)
+    solution = mission.solve(solve_config=SolveConfig(max_attempts=2))
+    assert solution.ok
+    assert attempts[0][0] is attempts[1][0]
+    assert attempts[1][1] == 900.0
+    assert attempts[0][0].boundaries.front.has_impulse
+    assert attempts[0][0].boundaries.back.has_impulse
+    assert mission.phases[0].constraints == []

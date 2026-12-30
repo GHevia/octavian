@@ -8,7 +8,7 @@ import pytest
 from octavian import Phase, constraints
 from octavian.astro import cartesian_to_classic, classic_to_cartesian, classical_to_cartesian
 from octavian.compiler import constraints as constraint_compiler
-from octavian.compiler.boundary_targets import explicit_velocity_target
+from octavian.compiler.boundaries import explicit_velocity_target
 from octavian.coordinates import CARTESIAN
 from octavian.quick import state
 from octavian.variables import ImpulsiveDeltaV
