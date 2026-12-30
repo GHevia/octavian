@@ -6,9 +6,9 @@ import pytest
 from octavian import Mission, Phase, Spacecraft, Thruster, constraints, objectives, state
 from octavian.compiler import phase_models, third_bodies
 from octavian.compiler.guesses import rows as guess_rows
+from octavian.compiler.phase_dynamics import layout_for_phase
 from octavian.data.ephemeris import epoch_to_et, sample_sun_moon_positions_eci_tod
 from octavian.models import Dynamics, Perturbations
-from octavian.solvers.rendezvous_adapter import can_use_transfer_spec
 from octavian.time import normalize_time_bounds
 
 MU = 3.986004418e14
@@ -59,10 +59,10 @@ def _burn_coast_burn_phases() -> list[Phase]:
     return [burn0, coast, burn1]
 
 
-def test_chemical_burn_mode_uses_composable_backend() -> None:
+def test_chemical_burn_resolves_a_powered_layout() -> None:
     mission = Mission(phases=[_burn_phase()])
 
-    assert not can_use_transfer_spec(mission)
+    assert layout_for_phase(mission.phases[0]).has_state_group("mass")
     assert phase_models.is_chemical_burn(mission.phases[0]) is True
     assert phase_models.phase_dimensions(mission.phases[0]) == (7, 3, True)
 
@@ -77,13 +77,15 @@ def test_powered_phase_chain_supports_standalone_and_burn_coast_burn_shapes() ->
     assert phase_models.mass_state_phase_indices(phases) == {0, 1, 2}
 
 
-def test_j2_perturbation_uses_composable_backend() -> None:
+def test_j2_perturbation_reaches_resolved_dynamics() -> None:
     phase = _burn_phase()
     phase.mode = "coast"
     phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
 
     assert phase.dynamics.active_perturbations().j2 is True
-    assert not can_use_transfer_spec(Mission(phases=[phase]))
+    from octavian.compiler import resolve_mission
+
+    assert resolve_mission(Mission(phases=[phase])).phases[0].dynamics.perturbed
 
 
 def test_sun_moon_perturbation_flags_are_normalized() -> None:

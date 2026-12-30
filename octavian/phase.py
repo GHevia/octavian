@@ -136,7 +136,7 @@ class Phase:
         if self.spacecraft is None:
             raise ValueError(f"Phase {self.name!r} is missing spacecraft.")
         if not np.isfinite(self.minimum_duration_s) or self.minimum_duration_s <= 0:
-            raise ValueError(f"Phase {self.name!r} requires a positive minimum duration.")
+            raise ValueError(f"Phase {self.name!r} minimum_duration_s must be finite and positive.")
         if self.tof_bounds_s is not None:
             t_min_s, t_max_s = map(float, self.tof_bounds_s)
             if not (t_max_s > t_min_s >= 0.0):

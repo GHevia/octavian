@@ -9,8 +9,8 @@ from .models import RetryPolicy, RunPlan, SolveConfig
 from .objectives import Objective, minimize_total_delta_v, resolve_objectives
 from .phase import Phase
 from .results import Solution
-from .runner import MissionRunner
 from .solvers import SolverOptions
+from .solvers.runner import MissionRunner
 from .spacecraft import Spacecraft
 
 

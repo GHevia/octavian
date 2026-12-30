@@ -13,7 +13,7 @@ from ...phase import Phase
 from ...specs import BoundaryState
 from .. import constraints
 from ..boundary_targets import guess_velocity_target, terminal_target
-from .precoast import build_precoast_guess
+from .precoast import PrecoastGuess, build_precoast_guess
 
 
 def precoast_transfer_guess(
@@ -29,7 +29,7 @@ def precoast_transfer_guess(
     limit_precoast_to_one_period: bool,
     lambert_grid_size: int,
     nrevs_to_try: Sequence[int],
-) -> tuple[list[np.ndarray], list[np.ndarray]]:
+) -> PrecoastGuess:
     """Build a Lambert-seeded guess for a precoast plus transfer pair.
 
     This helper sweeps candidate precoast end times, propagates the initial
@@ -51,14 +51,14 @@ def precoast_transfer_guess(
     if vf_target is None:
         vf_target = as_vec3(x0.v_mps)
 
-    guess = build_precoast_guess(
+    return build_precoast_guess(
         x0,
         BoundaryState(rf, vf_target),
         mu_m3ps2=mu,
         coast_bounds_s=t1_bounds,
         final_bounds_s=tf_bounds,
-        min_coast_s=0.1,
-        min_transfer_s=0.1,
+        min_coast_s=p0.minimum_duration_s,
+        min_transfer_s=p1.minimum_duration_s,
         coast_segments=nsegs0,
         transfer_segments=nsegs1,
         precoast_grid_size=precoast_grid_size,
@@ -67,7 +67,6 @@ def precoast_transfer_guess(
         limit_precoast_to_one_period=limit_precoast_to_one_period,
         transfer_duration_s=p1.tof_bounds_s if p1.tof_is_relative else None,
     )
-    return guess.coast, guess.transfer
 
 
 def terminal_position_guess(
@@ -78,6 +77,7 @@ def terminal_position_guess(
     nsegs: int,
     lambert_grid_size: int,
     nrevs_to_try: Sequence[int],
+    tf_guess_s: float | None = None,
 ) -> tuple[list[np.ndarray], dict[str, float | int | bool]]:
     """Build a Lambert-seeded guess for a single transfer phase.
 
@@ -111,7 +111,8 @@ def terminal_position_guess(
         nrevs=tuple(int(n) for n in nrevs_to_try),
     )
 
-    tf_guess = min(max(float(seed.tof_s), tfmin), tfmax)
+    requested_time = seed.tof_s if tf_guess_s is None else tf_guess_s
+    tf_guess = min(max(float(requested_time), tfmin), tfmax)
     ig = kepler_dense_guess(
         r0_m=as_vec3(x0.r_m),
         v0_mps=as_vec3(seed.v1_mps),

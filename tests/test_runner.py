@@ -49,11 +49,11 @@ def _result(converged: bool = True) -> RendezvousResult:
 def test_runner_scales_rendezvous_stage_mesh(monkeypatch: pytest.MonkeyPatch) -> None:
     seen_nsegs: list[int] = []
 
-    def fake_solve(spec, *, options=None):  # type: ignore[no-untyped-def]
-        seen_nsegs.append(spec.nsegs)
+    def fake_solve(resolved, options, *, tf_guess_s=None):  # type: ignore[no-untyped-def]
+        seen_nsegs.append(resolved.mission.mesh_nsegs_transfer)
         return _result()
 
-    monkeypatch.setattr("octavian.runner.solve_preconfigured", fake_solve)
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", fake_solve)
     runner = MissionRunner(
         solve_options=SolverOptions(),
         solve_config=SolveConfig(max_attempts=1),
@@ -100,13 +100,13 @@ def test_reported_constraint_failure_overrides_optimizer_convergence() -> None:
 def test_runner_retries_failed_rendezvous_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
     seen_grid_sizes: list[int] = []
 
-    def fake_solve(spec, *, options=None):  # type: ignore[no-untyped-def]
-        seen_grid_sizes.append(spec.lambert_grid_size)
+    def fake_solve(resolved, options, *, tf_guess_s=None):  # type: ignore[no-untyped-def]
+        seen_grid_sizes.append(resolved.mission.lambert_grid_size)
         if len(seen_grid_sizes) == 1:
             raise RuntimeError("seed failed")
         return _result()
 
-    monkeypatch.setattr("octavian.runner.solve_preconfigured", fake_solve)
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", fake_solve)
     runner = MissionRunner(
         solve_options=SolverOptions(),
         solve_config=SolveConfig(max_attempts=2),
@@ -124,11 +124,11 @@ def test_runner_dispatches_composable_missions(monkeypatch: pytest.MonkeyPatch) 
     mission.phases[0].variables.append(ImpulsiveDeltaV(where="Front"))
     called = []
 
-    def fake_composable(mission_arg, *, options=None):  # type: ignore[no-untyped-def]
-        called.append(mission_arg)
+    def fake_composable(resolved, options, *, tf_guess_s=None):  # type: ignore[no-untyped-def]
+        called.append(resolved.mission)
         return _result()
 
-    monkeypatch.setattr("octavian.runner.solve_composable_mission", fake_composable)
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", fake_composable)
 
     solution = mission.solve(solve_config=SolveConfig(max_attempts=1))
 
@@ -141,8 +141,8 @@ def test_runner_marks_returned_nonconverged_attempt_as_failed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "octavian.runner.solve_preconfigured",
-        lambda spec, *, options=None: _result(converged=False),
+        "octavian.solvers.runner.solve_resolved_mission",
+        lambda resolved, options, *, tf_guess_s=None: _result(converged=False),
     )
 
     solution = MissionRunner(
@@ -159,12 +159,12 @@ def test_runner_marks_returned_nonconverged_attempt_as_failed(
 def test_retry_policy_limits_attempt_count(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = 0
 
-    def fake_solve(spec, *, options=None):  # type: ignore[no-untyped-def]
+    def fake_solve(resolved, options, *, tf_guess_s=None):  # type: ignore[no-untyped-def]
         nonlocal calls
         calls += 1
         raise RuntimeError("still failing")
 
-    monkeypatch.setattr("octavian.runner.solve_preconfigured", fake_solve)
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", fake_solve)
     runner = MissionRunner(
         solve_options=SolverOptions(),
         solve_config=SolveConfig(max_attempts=5, raise_on_fail=False),

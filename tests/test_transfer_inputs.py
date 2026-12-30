@@ -1,4 +1,4 @@
-"""Check which missions can use a transfer spec for Lambert seeding."""
+"""Verify that builders and legacy inputs reach the same mission compiler."""
 
 import numpy as np
 import pytest
@@ -14,7 +14,8 @@ from octavian import (
     state,
     two_burn_rendezvous,
 )
-from octavian.solvers.rendezvous_adapter import can_use_transfer_spec, expand_rendezvous, to_spec
+from octavian.compiler import resolve_mission
+from octavian.specs import TwoImpulseFreeTimeSpec, TwoImpulsePreCoastSpec
 
 
 def _mission(*, precoast=False):
@@ -39,14 +40,15 @@ def _mission(*, precoast=False):
 )
 def test_perturbations_cannot_disappear_in_a_two_body_spec(dynamics):
     mission = _mission()
+    mission.initial_epoch = "2026-01-01T00:00:00Z"
     mission.phases[0].dynamics = dynamics
-    assert not can_use_transfer_spec(mission)
+    assert resolve_mission(mission).phases[0].dynamics.perturbed
 
 
 def test_explicit_empty_perturbations_override_flags():
     mission = _mission()
     mission.phases[0].dynamics = Dynamics(moon=True, perturbations=Perturbations())
-    assert can_use_transfer_spec(mission)
+    assert not resolve_mission(mission).phases[0].dynamics.perturbed
 
 
 def test_explicit_guess_requires_compilation():
@@ -54,15 +56,15 @@ def test_explicit_guess_requires_compilation():
     mission.phases[0].initial_guess = guesses.trajectory(
         [[7e6, 0, 0, 0, 7500, 0, 0], [0, 7e6, 0, -7500, 0, 0, 1400]]
     )
-    assert not can_use_transfer_spec(mission)
+    assert resolve_mission(mission).phases[0].phase.initial_guess is mission.phases[0].initial_guess
 
 
 def test_explicit_zero_weights_override_defaults():
     mission = _mission()
     mission.w_time = 3.0
     mission.objectives = [objectives.minimize_total_delta_v(0), objectives.minimize_total_time(0)]
-    spec = to_spec(mission)
-    assert spec.dv_weight == spec.w_time == 0.0
+    costs = resolve_mission(mission).objectives
+    assert [cost.weight for cost in costs] == [0.0, 0.0]
 
 
 @pytest.mark.parametrize("precoast", [False, True])
@@ -72,8 +74,8 @@ def test_path_constraint_keeps_rendezvous_endpoints_and_impulses(precoast):
     path_constraint = constraints.min_radius(6.5e6)
     mission.phases[-1].constraints.append(path_constraint)
     mission.validate()
-    assert not can_use_transfer_spec(mission)
-    compiled = expand_rendezvous(mission)
+    before = [list(phase.constraints) for phase in mission.phases]
+    compiled = resolve_mission(mission).mission
     if precoast:
         assert compiled.phases[1].previous is compiled.phases[0]
     solution = mission.solve()
@@ -82,8 +84,9 @@ def test_path_constraint_keeps_rendezvous_endpoints_and_impulses(precoast):
     assert len(solution.result.maneuvers) == 2
     np.testing.assert_allclose(solution.result.traj[0, :3], [7e6, 0, 0], atol=1)
     np.testing.assert_allclose(solution.result.traj[-1, :3], [0, 7e6, 0], atol=1)
-    assert mission.phases[-1].constraints == [path_constraint]
-    assert all(not phase.variables for phase in mission.phases)
+    assert [phase.constraints for phase in mission.phases] == before
+    assert mission.phases[-1].constraints.count(path_constraint) == 1
+    assert len(mission.phases[-1].variables) == 2
 
 
 def test_infeasible_minimum_radius_cannot_report_success():
@@ -106,25 +109,26 @@ def test_transfer_spec_preserves_departure_group_and_costs(precoast):
         objectives.minimize_total_delta_v(2),
         objectives.minimize_total_time(0.3),
     ]
-    adapted = _transfer_mission(to_spec(original.with_defaults()))
+    spec_type = TwoImpulsePreCoastSpec if precoast else TwoImpulseFreeTimeSpec
+    spec = spec_type(
+        original.phases[0].initial_state, original.phases[-1].final_state, dv_weight=2, w_time=0.3
+    )
+    adapted = _transfer_mission(spec)
     start = adapted.phases[0].constraints[0]
     assert start.where == "Front"
     assert start.groups == ("R", "V", "t")
     assert adapted.objectives == original.objectives
-    assert all(not phase.constraints for phase in original.phases)
+    assert adapted.phases[-1].has_impulse("Back")
 
 
 def test_precoast_duration_and_distinct_dynamics_survive_seed_selection():
     mission = _mission(precoast=True).with_defaults()
-    assert can_use_transfer_spec(mission)
     transfer = mission.phases[1]
     transfer.tof_is_relative = True
-    assert not can_use_transfer_spec(mission)
-    assert expand_rendezvous(mission).phases[1].tof_is_relative
+    assert resolve_mission(mission).mission.phases[1].tof_is_relative
 
     transfer.tof_is_relative = False
     transfer.dynamics = Dynamics(mu_m3ps2=3.9e14)
-    assert not can_use_transfer_spec(mission)
-    expanded = expand_rendezvous(mission)
+    expanded = resolve_mission(mission).mission
     assert expanded.phases[0].dynamics is mission.phases[0].dynamics
     assert expanded.phases[1].dynamics is transfer.dynamics

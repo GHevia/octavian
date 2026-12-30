@@ -49,7 +49,6 @@ def resolve_phase(
     bounds_s: tuple[float, float] | None,
     carries_mass: bool,
     tables: dict[str, ThirdBodyTable],
-    minimum_duration_s: float = 0.1,
 ) -> ResolvedPhase:
     """Resolve model-specific decisions before seeding or constructing any ODE."""
     model = model_for_phase(phase)
@@ -69,7 +68,7 @@ def resolve_phase(
         dynamics=dynamics,
         layout=model.state_layout(dynamics),
         powered_kind=phase_models.powered_phase_kind(phase),
-        minimum_duration_s=minimum_duration_s,
+        minimum_duration_s=phase.minimum_duration_s,
     )
 
 
@@ -93,9 +92,7 @@ class ResolvedMission:
         return [phase.bounds_s for phase in self.phases]
 
 
-def resolve_mission(
-    mission: Mission, *, minimum_durations_s: tuple[float, ...] | None = None
-) -> ResolvedMission:
+def resolve_mission(mission: Mission) -> ResolvedMission:
     """Check model compatibility before constructing any ASSET phases."""
     mission = mission.with_defaults()
     phases = mission.phases
@@ -128,8 +125,6 @@ def resolve_mission(
     mu = cr3bp_system.total_mu_m3ps2 if cr3bp_system is not None else float(dynamics.mu_m3ps2)
     tables = build_third_body_tables(mission, phases, abs_bounds)
     indices = {id(phase): index for index, phase in enumerate(phases)}
-    if minimum_durations_s is not None and len(minimum_durations_s) != len(phases):
-        raise ValueError("Supply one minimum duration per phase.")
     resolved = []
     for index, phase in enumerate(phases):
         previous = indices[id(phase.previous)] if phase.previous is not None else None
@@ -141,9 +136,6 @@ def resolve_mission(
                 bounds_s=abs_bounds[index],
                 carries_mass=index in mass_state_indices,
                 tables=tables,
-                minimum_duration_s=minimum_durations_s[index]
-                if minimum_durations_s
-                else phase.minimum_duration_s,
             )
         )
     return ResolvedMission(

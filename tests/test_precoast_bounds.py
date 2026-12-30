@@ -137,9 +137,10 @@ def test_composable_precoast_respects_both_duration_and_final_bounds():
     initial, target = _boundary_states(9_000e3)
     mission = two_burn_rendezvous(initial, target, precoast=True)
     coast, transfer = mission.phases
+    coast.minimum_duration_s = 0.1
     transfer.tof_is_relative = True
     transfer.tof_bounds_s = (3_000.0, 3_100.0)
-    coast_rows, transfer_rows = precoast_transfer_guess(
+    guess = precoast_transfer_guess(
         coast,
         transfer,
         mu=MU,
@@ -152,6 +153,7 @@ def test_composable_precoast_respects_both_duration_and_final_bounds():
         lambert_grid_size=10,
         nrevs_to_try=(0,),
     )
+    coast_rows, transfer_rows = guess.coast, guess.transfer
     departure = coast_rows[-1][6]
     arrival = transfer_rows[-1][6]
     assert departure >= 0.1

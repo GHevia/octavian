@@ -30,7 +30,7 @@ class PhaseGuesses:
     info: GuessInfo = field(default_factory=dict)
 
 
-def initial_guesses(context: ResolvedMission) -> PhaseGuesses:
+def initial_guesses(context: ResolvedMission, *, tf_guess_s: float | None = None) -> PhaseGuesses:
     """Prefer explicit histories. A complete set skips all numerical seed searches."""
     explicit_rows, explicit_info = explicit_trajectory_guesses(
         context.mission.phases, context=context
@@ -38,13 +38,15 @@ def initial_guesses(context: ResolvedMission) -> PhaseGuesses:
     if len(explicit_rows) == len(context.mission.phases):
         return PhaseGuesses(explicit_rows, explicit_info)
 
-    guesses = _automatic_guesses(context)
+    guesses = _automatic_guesses(context, tf_guess_s=tf_guess_s)
     guesses.rows.update(explicit_rows)
     guesses.info.update(explicit_info)
     return guesses
 
 
-def _automatic_guesses(context: ResolvedMission) -> PhaseGuesses:
+def _automatic_guesses(
+    context: ResolvedMission, *, tf_guess_s: float | None = None
+) -> PhaseGuesses:
     """Choose a specialized seed when the model and phase sequence allow it."""
     mission = context.mission
     phases = mission.phases
@@ -88,6 +90,7 @@ def _automatic_guesses(context: ResolvedMission) -> PhaseGuesses:
                 nsegs=transfer_segments,
                 lambert_grid_size=mission.lambert_grid_size,
                 nrevs_to_try=mission.nrevs_to_try,
+                tf_guess_s=tf_guess_s,
             )
         return PhaseGuesses({0: seed}, {0: details})
     if len(phases) == 3 and any(p.dynamics.carries_mass for p in context.phases):
@@ -106,9 +109,9 @@ def _automatic_guesses(context: ResolvedMission) -> PhaseGuesses:
         and phases[0].mode.lower() == "coast"
         and phases[1].previous is not None
         and phases[1].link is not None
-        and phases[1].link.is_impulsive()
+        and (phases[1].link.is_impulsive() or phases[1].mode == "rendezvous")
     ):
-        coast, transfer = inertial.precoast_transfer_guess(
+        guess = inertial.precoast_transfer_guess(
             phases[0],
             phases[1],
             mu=context.mu_m3ps2,
@@ -121,7 +124,19 @@ def _automatic_guesses(context: ResolvedMission) -> PhaseGuesses:
             lambert_grid_size=mission.lambert_grid_size,
             nrevs_to_try=mission.nrevs_to_try,
         )
-        return PhaseGuesses({0: coast, 1: transfer})
+        info: GuessInfo = {}
+        if guess.lambert is not None:
+            seed = guess.lambert
+            info[0] = {
+                "seed_precoast_s": guess.departure_s,
+                "seed_dt_s": seed.tof_s,
+                "precoast_seed_score_mps": seed.total_dv_mps,
+                "seed_longway": seed.longway,
+                "seed_nrev": seed.nrev,
+                "seed_rightbranch": seed.rightbranch,
+                "seed_total_dv_mps": seed.total_dv_mps,
+            }
+        return PhaseGuesses({0: guess.coast, 1: guess.transfer}, info)
     # The general case depends on the preceding phase's terminal state.
     return PhaseGuesses()
 

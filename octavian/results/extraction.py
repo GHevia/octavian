@@ -11,8 +11,8 @@ import numpy as np
 from .._asset import AssetSolveReport
 from ..compiler import nonlinear_relative, phase_models
 from ..compiler.boundary_targets import departure_velocity, explicit_velocity_target
-from ..compiler.guesses.initial_guesses import GuessInfo
 from ..compiler.linking import predecessor
+from ..compiler.mission import CompiledMission
 from ..compiler.phase import CompiledPhase, trajectory_rvt
 from ..compiler.resolution import ResolvedMission
 from ..constraints import ConstraintReportContext
@@ -34,16 +34,11 @@ class PhaseHistory:
     solar_directions: np.ndarray | None = None
 
 
-def extract_result(
-    built: Sequence[CompiledPhase],
-    context: ResolvedMission,
-    report: AssetSolveReport,
-    *,
-    guess_info: GuessInfo,
-    transcription_mode: str,
-    last_objective: float,
-) -> RendezvousResult:
+def extract_result(compiled: CompiledMission, report: AssetSolveReport) -> RendezvousResult:
     """Collect solved rows once. Keep feasibility and optimality distinct."""
+    built = compiled.phases
+    context = compiled.resolved
+    guess_info = compiled.guess_info
     histories = [_read_history(build, context) for build in built]
     trajectory = _stitch_phase_trajectories([history.trajectory for history in histories])
     if trajectory is None:
@@ -52,7 +47,7 @@ def extract_result(
     satisfied = _constraints_satisfied(constraints)
     info = {
         "backend": "asset_composable",
-        "transcription_mode": transcription_mode,
+        "transcription_mode": compiled.transcription_mode,
         "optimizer_converged": report.optimality_converged,
         "solve_report": report.to_dict(),
         "optimization_phases": list(report.optimization_phases),
@@ -74,15 +69,21 @@ def extract_result(
     info.update(_phase_summaries(histories))
     # Keep the original single-phase seed keys for callers of the older API.
     info.update(guess_info.get(0, {}))
-    return RendezvousResult(
+    result = RendezvousResult(
         converged=report.feasible and satisfied,
         asset_phases=tuple(build.asset_phase for build in built),
         asset_odes=tuple(build.ode for build in built),
         traj=trajectory,
         maneuvers=_maneuvers(histories),
-        last_obj=last_objective,
+        last_obj=float(getattr(compiled.problem.optimizer, "LastObjVal", np.nan)),
         info=info,
     )
+
+    if "seed_precoast_s" in info:
+        info["t1_sol_s"] = info["phase_segments"][0]["t_end_s"]
+    if "seed_total_dv_mps" in info:
+        info["tf_sol_s"] = result.tf_s()
+    return result
 
 
 def _read_history(build: CompiledPhase, context: ResolvedMission) -> PhaseHistory:

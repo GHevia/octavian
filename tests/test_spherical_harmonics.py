@@ -20,9 +20,9 @@ from octavian import (
 )
 from octavian._asset import ast, vf
 from octavian.bodies import EARTH
+from octavian.compiler.phase_dynamics import ode_for_phase
 from octavian.config.environment import build_perturbations
 from octavian.dynamics import PerturbedECI, j2_acceleration_components
-from octavian.solvers.rendezvous_adapter import can_use_transfer_spec
 
 MU = EARTH.mu_m3ps2
 RADIUS = EARTH.mean_radius_m
@@ -216,7 +216,7 @@ def test_asset_integration_matches_numerical_propagation(backend):
         initial_state=initial,
         tof_bounds_s=(300, 300),
     )
-    assert not can_use_transfer_spec(Mission(phases=[phase]))
+    assert isinstance(ode_for_phase(phase), PerturbedECI)
 
 
 @pytest.mark.parametrize("degree", [50, 100])
@@ -296,7 +296,6 @@ def test_phase_compilation_applies_harmonics_to_all_cartesian_eoms(
     backend, relative, powered, carries_mass
 ):
     from octavian import Thruster
-    from octavian.compiler.phase_dynamics import ode_for_phase
 
     if ast is None:
         pytest.skip("ASSET unavailable")
