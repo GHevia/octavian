@@ -16,7 +16,6 @@ from ...phase import Phase
 from ...specs import BoundaryState
 from .. import constraint_compiler
 from ..precoast import build_precoast_guess
-from . import phase_models
 from .boundary_targets import guess_velocity_target, terminal_target
 
 
@@ -419,7 +418,7 @@ def front_impulse_velocity_targets(phases: Sequence[Phase]) -> dict[int, np.ndar
         if idx == 0 or ph.previous is None:
             continue
         link_kind = (ph.link.kind if ph.link is not None else "continuous").lower()
-        if link_kind != "continuous" and phase_models.has_impulsive_variable(ph, "Front"):
+        if link_kind != "continuous" and ph.has_impulse("Front"):
             front_impulse_idxs.append(idx)
 
     if not front_impulse_idxs:

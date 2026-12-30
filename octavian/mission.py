@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from .models import RetryPolicy, RunPlan, SolveConfig
-from .objectives import Objective, minimize_total_delta_v
+from .objectives import Objective, minimize_total_delta_v, resolve_objectives
 from .phase import Phase
 from .runner import MissionRunner
 from .solution import Solution
@@ -56,6 +56,7 @@ class Mission:
             ValueError: If the mission has no phases or a phase is invalid.
         """
         self.with_defaults()
+        resolve_objectives(self.objectives, self.w_time)
 
     def with_defaults(self) -> Mission:
         """Resolve inheritance on copies in mission order, leaving the script untouched."""
@@ -76,7 +77,6 @@ class Mission:
                 if phase.spacecraft not in self.spacecraft:
                     raise ValueError(f"Unknown spacecraft {phase.spacecraft!r} on phase {phase.name!r}.")
                 phase.spacecraft = self.spacecraft[phase.spacecraft]
-            phase._validate_fields()
             by_identity[id(declared)] = phase
             resolved.append(phase)
         return replace(self, phases=resolved, objectives=list(self.objectives))

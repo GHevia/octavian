@@ -283,10 +283,4 @@ def jacobi_constraint_report_row(
 
 def _has_terminal_post_burn_orbital_target(phase: Phase) -> bool:
     """Return whether a terminal shell is needed after a back impulse."""
-    has_back_impulse = any(
-        isinstance(variable, ImpulsiveDeltaV) and variable.where == "Back"
-        for variable in phase.variables
-    )
-    return (has_back_impulse or phase.has_impulse("Back")) and bool(
-        orbital_element_constraints(phase, "Back")
-    )
+    return phase.has_impulse("Back") and bool(orbital_element_constraints(phase, "Back"))

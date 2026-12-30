@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from ..._asset import AssetSolveReport
+from ...dynamics import DynamicsModel
 from ...relative import RelativePropagationMode
 from ...result import RendezvousResult
 from ...types import Maneuver
@@ -114,7 +115,9 @@ def _model_info(context: ResolvedMission) -> dict[str, Any]:
     relative_mode = None
     system = None
     cr3bp_system = context.cr3bp_system
-    if cr3bp_system is not None:
+    if isinstance(dynamics.model, DynamicsModel):
+        model = type(dynamics.model).__name__
+    elif cr3bp_system is not None:
         model = "cr3bp"
         system = {
             "name": cr3bp_system.name,
@@ -226,7 +229,7 @@ def _maneuvers(histories: list[PhaseHistory]) -> list[Maneuver]:
     trajs = [history.trajectory for history in histories]
     maneuvers: list[Maneuver] = []
     # start maneuver (mission start boundary)
-    if built and phase_models.has_impulsive_variable(built[0].phase, "Front"):
+    if built and built[0].phase.has_impulse("Front"):
         v_target0 = departure_velocity(built[0].phase)
         v_start = trajs[0][0, 3:6]
         dv0 = v_start - v_target0
@@ -238,7 +241,7 @@ def _maneuvers(histories: list[PhaseHistory]) -> list[Maneuver]:
     for i, b in enumerate(built):
         ph = b.phase
         link_kind = (ph.link.kind if ph.link is not None else "continuous").lower()
-        if link_kind == "continuous" or not phase_models.has_impulsive_variable(ph, "Front"):
+        if link_kind == "continuous" or not ph.has_impulse("Front"):
             continue
         previous = predecessor(b, built)
         if previous is None:
@@ -256,7 +259,7 @@ def _maneuvers(histories: list[PhaseHistory]) -> list[Maneuver]:
         )
 
     # terminal maneuver
-    if built and phase_models.has_impulsive_variable(built[-1].phase, "Back"):
+    if built and built[-1].phase.has_impulse("Back"):
         v_target = explicit_velocity_target(built[-1].phase, "Back")
         if v_target is not None:
             v_end = trajs[-1][-1, 3:6]

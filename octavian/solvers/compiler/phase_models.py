@@ -6,22 +6,11 @@ from collections.abc import Sequence
 
 from ...cislunar import CR3BPSystem
 from ...control import ThrustControl
-from ...events import normalize_boundary
 from ...phase import Phase
 from ...relative import (
     ClohessyWiltshire,
     NonlinearRelative,
 )
-from ...variables import ImpulsiveDeltaV
-
-
-def has_impulsive_variable(phase: Phase, where: str) -> bool:
-    """Return whether a phase declares an impulsive delta-v at a boundary."""
-    location = normalize_boundary(where)
-    for variable in phase.variables:
-        if isinstance(variable, ImpulsiveDeltaV) and variable.where == location:
-            return True
-    return phase.has_impulse(location)
 
 
 def is_chemical_burn(phase: Phase) -> bool:
@@ -149,11 +138,6 @@ def validate_powered_phase_chain(phases: Sequence[Phase]) -> None:
             raise ValueError("Linked Euler attitude phases must use one reference frame")
 
 
-def validate_chemical_burn_transfer(phases: Sequence[Phase]) -> None:
-    """Compatibility alias for :func:`validate_powered_phase_chain`."""
-    validate_powered_phase_chain(phases)
-
-
 def first_thruster(phase: Phase):
     """Return the configured thruster for a powered phase."""
     spacecraft = phase.spacecraft
@@ -173,16 +157,4 @@ def phase_dimensions(phase: Phase) -> tuple[int, int, bool]:
     from .phase_dynamics import layout_for_phase
 
     layout = layout_for_phase(phase)
-    return layout.state_dim, layout.control_dim, is_powered_phase(phase)
-
-
-def compile_phase_dimensions(
-    phase: Phase,
-    *,
-    carries_mass: bool = False,
-) -> tuple[int, int, bool]:
-    """Return the state/control dimensions required by the compiled ODE."""
-    from .phase_dynamics import layout_for_phase
-
-    layout = layout_for_phase(phase, carries_mass=carries_mass)
     return layout.state_dim, layout.control_dim, is_powered_phase(phase)

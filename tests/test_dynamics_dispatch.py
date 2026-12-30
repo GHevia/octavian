@@ -41,6 +41,7 @@ def test_custom_cartesian_model_validates_and_builds_the_solved_ode():
     mission.phases[0].dynamics = Dynamics(model=CoastModel())
     solution = mission.solve()
     assert solution.ok
+    assert solution.result.info["dynamics_model"] == "CoastModel"
     assert solution.result.asset_odes[0].backend == "expression"
     assert len(solution.result.maneuvers) == 2
     assert calls.count("build") == 1

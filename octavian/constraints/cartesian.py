@@ -103,22 +103,14 @@ class State(Constraint):
 
         groups = tuple(str(group) for group in self.groups)
         declared_phase = context.declared_phase
-        previous = getattr(declared_phase, "previous", None)
-        link = getattr(declared_phase, "link", None)
         linked_front_impulse = (
             self.where == "Front"
-            and previous is not None
-            and link is not None
-            and not link.is_continuous()
+            and declared_phase is not None
+            and declared_phase.previous is not None
+            and declared_phase.link is not None
+            and not declared_phase.link.is_continuous()
         )
-        has_impulse = any(
-            getattr(variable, "kind", "") == "impulsive_delta_v"
-            and getattr(variable, "where", "") == self.where
-            for variable in getattr(declared_phase, "variables", ()) or ()
-        ) or any(
-            getattr(event, "kind", "") == "impulse" and getattr(event, "where", "") == self.where
-            for event in getattr(declared_phase, "events", ()) or ()
-        )
+        has_impulse = declared_phase is not None and declared_phase.has_impulse(self.where)
         if has_impulse and "V" in groups and not linked_front_impulse:
             groups = tuple(group for group in groups if group != "V")
 

@@ -17,6 +17,8 @@ def test_unknown_objective_fails_before_any_attempt():
     mission = transfer()
     mission.objectives = [Objective(kind="minimize_peak_thrust")]
     with pytest.raises(ValueError, match="Unsupported objective.*minimize_peak_thrust"):
+        mission.validate()
+    with pytest.raises(ValueError, match="Unsupported objective.*minimize_peak_thrust"):
         mission.solve()
 
 
