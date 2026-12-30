@@ -40,7 +40,7 @@ optimization, then inspect summaries and Plotly trajectory views.
 - [JSON And YAML Missions](tutorials/config-files.md) documents the optional declarative config interface.
 - [Mission Patterns](tutorials/mission-patterns.md) shows how to combine the current options into real scripts.
 - [Concepts](concepts.md) explains the mission, phase, constraint, variable, link, and solution model.
-- [Developer Architecture](developer-architecture.md) maps the codebase, object model, and backend flow for contributors.
+- [Developer Architecture](developer-architecture.md) traces a mission through the compiler, solver and result extraction.
 - [Project Principles](project-principles.md) explains the design philosophy behind the API.
 - [Quick API Examples](examples/quick.md) documents the high-level helper scripts.
 - [Composable API Examples](examples/composable.md) documents each lower-level mission-building example.

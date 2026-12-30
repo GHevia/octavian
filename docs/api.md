@@ -8,9 +8,9 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 
 ::: octavian.runner
 
-::: octavian.solution
+::: octavian.results.solution
 
-::: octavian.result
+::: octavian.results.result
 
 ::: octavian.config
 
@@ -21,6 +21,9 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 ::: octavian.constraints
 
 ::: octavian.variables
+
+See [the extension example](developer-architecture.md#add-an-objective-or-dynamics-model)
+for a custom objective and dynamics model.
 
 ::: octavian.objectives
 

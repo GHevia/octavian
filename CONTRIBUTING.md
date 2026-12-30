@@ -19,16 +19,18 @@ python -m pytest tests/test_runner.py tests/test_rendezvous_adapter.py
 
 To read a solve end to end, open `examples/quick/01_two_impulse_free_time.py`,
 then follow `Mission.solve()` into `runner.py`. Try the same mission with
-`constraints.min_radius(6_500_000)` on the transfer phase. The backend changes
-because the fixed transfer spec cannot express a path constraint.
+`constraints.min_radius(6_500_000)` on the transfer phase. The initial guess
+strategy changes. Both paths reach `octavian/compiler/mission.py`. Follow
+[the example trace](docs/developer-architecture.md#follow-a-solve-from-an-example)
+to see exactly where constraints, dynamics and objectives reach ASSET.
 
 ## Work on one behavior
 
 - Give a public input a declaration in the mission API. Keep its units and
   reference frame visible in the name or docstring.
-- Resolve defaults and check compatibility before invoking ASSET. When a
-  declaration requires a different backend, exercise the public entry point
-  in a test so dispatch cannot silently drop it.
+- Resolve defaults on copies and check compatibility before invoking ASSET.
+  Exercise the public entry point in a test that would fail if the runner
+  dropped a declaration during seed selection.
 - Keep numerical equations with their model. Reuse named layout groups when
   reading solver rows. Time follows the state columns and precedes controls.
 - Use a straightforward loop or a named intermediate value when several

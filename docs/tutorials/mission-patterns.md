@@ -60,12 +60,11 @@ mission = two_burn_rendezvous(x0, xf, constraints=[constraints.min_radius(6_500_
 solution = mission.solve()
 ```
 
-Octavian uses the composable solver for this case. It retains the departure
-and arrival impulses and applies the bound along the transfer. With a
-precoast, the quick builder attaches `constraints` to the rendezvous phase.
+The compiler retains the departure and arrival impulses and applies the bound
+along the transfer. With a precoast, the quick builder attaches `constraints` to the rendezvous phase.
 Use `rendezvous_precoast_then_transfer` to specify separate constraints on
-the coast and transfer. The [developer guide](../developer-architecture.md#choosing-a-backend)
-explains how the runner chooses a solver.
+the coast and transfer. The [developer guide](../developer-architecture.md#choosing-an-initial-guess)
+explains how both seed strategies reach the shared ASSET compiler.
 
 ## Pattern 2: Add a Precoast
 
@@ -86,7 +85,7 @@ phase coasts from the initial state; the second phase performs the transfer.
 `t1_bounds_s` bounds the end of the precoast. `precoast_grid_size` controls how
 many candidate departure times are searched before optimization.
 
-A lower bound of zero is allowed. The preconfigured solver uses a small
+A lower bound of zero is allowed. The Lambert search uses a small
 positive duration when constructing precoast seeds.
 
 ## Pattern 3: Trade Delta-v Against Time
@@ -162,8 +161,10 @@ for the solver.
 dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
 ```
 
-J2 is currently implemented in the composable ASSET backend. Other perturbation
-flags are reserved for future extensions and fail clearly if requested.
+The Cartesian model uses these settings to include J2 in the equations of
+motion. An explicit `Perturbations` object takes precedence over flags on
+`Dynamics`. For a custom model and objective, see the
+[working Python example](../developer-architecture.md#add-an-objective-or-dynamics-model).
 
 ## Pattern 8: Finite-Thrust Phases
 
