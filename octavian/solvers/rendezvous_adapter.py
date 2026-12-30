@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .. import constraints
-from ..objectives import resolve_objectives
+from ..objectives import MinimizeDeltaV, MinimizeTime, resolve_objectives
 from ..specs import TwoImpulseFreeTimeSpec, TwoImpulsePreCoastSpec
 from ..variables import ImpulsiveDeltaV
 
@@ -20,7 +20,10 @@ class MissionBuildError(ValueError):
 
 def requires_composable(mission: Mission) -> bool:
     """Only use a preconfigured solver when its spec can express the mission."""
-    if any(objective.kind == "propellant" for objective in mission.objectives):
+    if any(
+        type(cost) not in (MinimizeDeltaV, MinimizeTime)
+        for cost in resolve_objectives(mission.objectives, mission.w_time)
+    ):
         return True
     for phase in mission.phases:
         if phase.mode.lower() not in ("coast", "rendezvous", "transfer"):
@@ -96,7 +99,8 @@ def to_spec(
     """
     phases = list(mission.phases)
 
-    weights = resolve_objectives(mission.objectives, mission.w_time)
+    costs = resolve_objectives(mission.objectives, mission.w_time)
+    weights = {cost.kind: cost.weight for cost in costs}
 
     if len(phases) == 1:
         phase = phases[0]
@@ -125,12 +129,12 @@ def to_spec(
             frame=phase.dynamics.frame,
             scaling=phase.dynamics.scaling,
             nsegs=int(mission.mesh_nsegs_transfer),
-            w_time=weights.time_weight,
+            w_time=weights.get("time", 0.0),
             lambert_grid_size=int(mission.lambert_grid_size),
             nrevs_to_try=tuple(int(revolution_count) for revolution_count in mission.nrevs_to_try),
-            minimize_dv=weights.minimize_dv,
-            dv_weight=weights.dv_weight,
-            minimize_time=weights.minimize_time,
+            minimize_dv="delta_v" in weights,
+            dv_weight=weights.get("delta_v", 1.0),
+            minimize_time="time" in weights,
             dv_front=bool(has_front_impulse),
             dv_back=bool(has_back_impulse),
         )
@@ -175,14 +179,14 @@ def to_spec(
             scaling=transfer_phase.dynamics.scaling,
             nsegs_precoast=int(mission.mesh_nsegs_precoast),
             nsegs_transfer=int(mission.mesh_nsegs_transfer),
-            w_time=weights.time_weight,
+            w_time=weights.get("time", 0.0),
             precoast_grid_size=int(mission.precoast_grid_size),
             limit_precoast_to_one_period=bool(mission.limit_precoast_to_one_period),
             lambert_grid_size=int(mission.lambert_grid_size),
             nrevs_to_try=tuple(int(revolution_count) for revolution_count in mission.nrevs_to_try),
-            minimize_dv=weights.minimize_dv,
-            dv_weight=weights.dv_weight,
-            minimize_time=weights.minimize_time,
+            minimize_dv="delta_v" in weights,
+            dv_weight=weights.get("delta_v", 1.0),
+            minimize_time="time" in weights,
             dv_front=bool(has_precoast_front_impulse),
             dv_link=bool(has_impulsive_link),
             dv_back=bool(has_terminal_impulse),

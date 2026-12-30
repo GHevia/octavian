@@ -7,8 +7,6 @@ from typing import Any
 
 from ...coordinates import StateLayout
 from . import phase_models
-from .mission_context import MissionContext
-from .objective_compiler import apply_link_cost
 from .phase_compiler import PhaseBuild
 
 
@@ -23,8 +21,8 @@ def predecessor(build: PhaseBuild, built: Sequence[PhaseBuild]) -> PhaseBuild | 
     raise ValueError(f"Phase {build.ph.name!r} references previous phase not in mission.")
 
 
-def apply_links(ocp: Any, built: Sequence[PhaseBuild], context: MissionContext) -> None:
-    """Constrain each link and add a cost for a declared front impulse."""
+def apply_links(ocp: Any, built: Sequence[PhaseBuild]) -> None:
+    """Constrain each link."""
     for current in built:
         previous = predecessor(current, built)
         if previous is None:
@@ -38,12 +36,6 @@ def apply_links(ocp: Any, built: Sequence[PhaseBuild], context: MissionContext) 
             relative=phase_models.is_relative_phase(current.ph),
         )
         ocp.addForwardLinkEqualCon(previous.asset_phase, current.asset_phase, groups)
-        if (
-            not continuous
-            and context.weights.minimize_dv
-            and phase_models.has_impulsive_variable(current.ph, "Front")
-        ):
-            apply_link_cost(ocp, previous, current, context)
 
 
 def link_groups(

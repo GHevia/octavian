@@ -250,20 +250,15 @@ def test_drag_flag_is_accepted_before_spacecraft_force_validation() -> None:
 def test_zero_weight_objective_remains_zero() -> None:
     mission = Mission(objectives=[objectives.minimize_total_delta_v(weight=0.0)])
 
-    minimize_dv, weight, minimize_time, time_weight = composable._objective_weights(mission)
-
-    assert minimize_dv is True
-    assert weight == pytest.approx(0.0)
-    assert minimize_time is False
-    assert time_weight == pytest.approx(0.0)
+    costs = objectives.resolve_objectives(mission.objectives, mission.w_time)
+    assert costs == (objectives.minimize_total_delta_v(0.0),)
 
 
 def test_propellant_objective_has_an_independent_weight() -> None:
     mission = Mission(objectives=[objectives.minimize_propellant(weight=0.25)])
 
-    assert composable._propellant_objective_weight(mission) == pytest.approx(0.25)
-    minimize_dv, _, _, _ = composable._objective_weights(mission)
-    assert minimize_dv is False
+    costs = objectives.resolve_objectives(mission.objectives, mission.w_time)
+    assert costs == (objectives.minimize_propellant(0.25),)
 
 
 def test_burn_coast_burn_fixture_supports_j2() -> None:

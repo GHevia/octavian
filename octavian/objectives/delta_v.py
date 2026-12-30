@@ -1,71 +1,76 @@
-"""Compile impulsive, propellant and time costs with the mission scaling."""
+"""Boundary and link impulse costs in Cartesian and relative coordinates."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Any
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from ..._asset import vf
-from ...coordinates import StateLayout
-from ...relative import RelativePropagationMode
-from . import (
-    nonlinear_relative_compiler,
-    phase_models,
-)
-from .boundary_targets import departure_velocity, explicit_velocity_target
-from .mission_context import MissionContext
-from .phase_compiler import PhaseBuild
+from .._asset import vf
+from ..coordinates import StateLayout
+from ..relative import RelativePropagationMode
+from .base import Objective, ObjectiveContext
+
+if TYPE_CHECKING:
+    from ..solvers.compiler.phase_compiler import PhaseBuild
 
 
-def apply_objectives(built: Sequence[PhaseBuild], context: MissionContext) -> None:
-    """Apply the end-of-chain propellant cost and the two mission boundary costs."""
-    weights = context.weights
-    propellant_weight = weights.propellant_weight
-    # Powered propellant objective, applied once at the end of the mass chain.
-    if propellant_weight is not None:
-        final_powered = next(build for build in reversed(built) if build.is_powered)
-        spacecraft = final_powered.ph.spacecraft
-        if isinstance(spacecraft, str) or spacecraft is None:  # guarded by validation
-            raise ValueError("A propellant objective requires a configured spacecraft.")
-        final_powered.asset_phase.addValueObjective(
-            "Back",
-            final_powered.layout.state_indices("mass")[0],
-            -float(propellant_weight) / max(float(spacecraft.initial_mass_kg), 1.0),
-        )
+@dataclass(frozen=True, slots=True)
+class MinimizeDeltaV(Objective):
+    """Minimize the sum of the magnitudes of the declared impulses."""
 
-    if weights.minimize_dv:
-        first, last = built[0], built[-1]
-        if phase_models.has_impulsive_variable(first.ph, "Front"):
-            _velocity_cost(first, "Front", departure_velocity(first.ph), context)
-        if phase_models.has_impulsive_variable(last.ph, "Back"):
+    kind: str = field(default="delta_v", init=False)
+
+    def apply(self, problem: Any, context: ObjectiveContext) -> None:
+        from ..solvers.compiler.boundary_targets import departure_velocity, explicit_velocity_target
+        from ..solvers.compiler.phase_links import predecessor
+        from ..solvers.compiler.phase_models import has_impulsive_variable
+
+        for current in context.phases:
+            link = current.ph.link
+            if (
+                link is None
+                or link.is_continuous()
+                or not has_impulsive_variable(current.ph, "Front")
+            ):
+                continue
+            previous = predecessor(current, context.phases)
+            if previous is not None:
+                _link_cost(problem, previous, current, self.weight, context)
+
+        first, last = context.phases[0], context.phases[-1]
+        if has_impulsive_variable(first.ph, "Front"):
+            _velocity_cost(first, "Front", departure_velocity(first.ph), self.weight, context)
+        if has_impulsive_variable(last.ph, "Back"):
             target = explicit_velocity_target(last.ph, "Back")
             if target is not None:
-                _velocity_cost(last, "Back", target, context)
+                _velocity_cost(last, "Back", target, self.weight, context)
 
-    if weights.time_weight != 0.0:
-        final = built[-1]
-        time = vf.Arguments(1).tolist()[0]
-        final.asset_phase.addStateObjective(
-            "Back",
-            weights.time_weight * time,
-            [final.layout.time_column],
-            [],
-            [],
-            AutoScale=1.0 / context.scaling.time_s,
-        )
+
+def minimize_total_delta_v(weight: float = 1.0) -> MinimizeDeltaV:
+    """Create a total delta-v objective.
+
+    Args:
+        weight: Scalar weight applied by the solver backend.
+
+    Returns:
+        A delta-v objective declaration.
+    """
+    return MinimizeDeltaV(weight=float(weight))
 
 
 def _velocity_cost(
     build: PhaseBuild,
     where: str,
     target: np.ndarray,
-    context: MissionContext,
+    weight: float,
+    context: ObjectiveContext,
 ) -> None:
     """Penalize the velocity jump in Cartesian or chief-relative coordinates."""
+    from ..solvers.compiler import nonlinear_relative_compiler, phase_models
+
     model = phase_models.nonlinear_relative_model(build.ph)
-    weight = context.weights.dv_weight
     velocity_unit = context.scaling.velocity_mps
     if model is not None and model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
         expressions = nonlinear_relative_compiler.relative_state_expressions(
@@ -101,11 +106,12 @@ def _velocity_cost(
     )
 
 
-def apply_link_cost(
+def _link_cost(
     ocp: Any,
     previous: PhaseBuild,
     current: PhaseBuild,
-    context: MissionContext,
+    weight: float,
+    context: ObjectiveContext,
 ) -> None:
     """Penalize the difference between outgoing and incoming link velocities."""
     velocities = vf.Arguments(6)
@@ -114,7 +120,7 @@ def apply_link_cost(
     jump = outgoing - incoming
     magnitude = vf.sqrt(jump.dot(jump))
     ocp.addLinkObjective(
-        context.weights.dv_weight * magnitude,
+        weight * magnitude,
         previous.asset_phase,
         "Back",
         list(_link_velocity_indices(previous.layout)),

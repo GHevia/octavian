@@ -13,7 +13,7 @@ from ...cislunar import CR3BPSystem
 from ...coordinates import SolverScaling
 from ...dynamics import ThirdBodyTable
 from ...guesses import LowThrustQLawGuess
-from ...objectives import ObjectiveWeights, resolve_objectives
+from ...objectives import Objective, resolve_objectives
 from ...phase import Phase
 from ...relative import SolarDirectionTable
 from ...time import normalize_time_bounds
@@ -38,7 +38,7 @@ class MissionContext:
     cr3bp_dimensional: bool
     mu_m3ps2: float
     scaling: SolverScaling
-    weights: ObjectiveWeights
+    objectives: tuple[Objective, ...]
     third_body_tables: dict[str, ThirdBodyTable]
     solar_direction_tables: dict[int, SolarDirectionTable]
 
@@ -68,9 +68,7 @@ def prepare_mission(mission: Mission) -> MissionContext:
                 "Osculating two-body element constraints are not valid in a CR3BP frame."
             )
 
-    weights = resolve_objectives(mission.objectives, mission.w_time)
-    if weights.propellant_weight is not None and not mass_state_indices:
-        raise ValueError("A propellant objective requires at least one powered phase.")
+    objectives = resolve_objectives(mission.objectives, mission.w_time)
 
     abs_bounds = normalize_time_bounds(phases)
     dynamics = phases[0].dynamics
@@ -86,7 +84,7 @@ def prepare_mission(mission: Mission) -> MissionContext:
         cr3bp_dimensional=cr3bp_dimensional,
         mu_m3ps2=mu,
         scaling=_mission_scaling(phases[0], phases[-1], abs_bounds[-1]),
-        weights=weights,
+        objectives=objectives,
         third_body_tables=build_third_body_tables(mission, phases, abs_bounds),
         solar_direction_tables=build_solar_direction_tables(mission, phases, abs_bounds),
     )

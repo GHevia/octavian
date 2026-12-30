@@ -7,12 +7,11 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .._asset import oc, require_asset, solve_with_standard_sequence
-from ..objectives import resolve_objectives
+from ..objectives import ObjectiveContext
 from ..result import RendezvousResult
 from .compiler import boundary_targets, burn_guessing, phase_compiler, result_extraction
 from .compiler.initial_guesses import explicit_trajectory_guesses, initial_guesses
 from .compiler.mission_context import prepare_mission
-from .compiler.objective_compiler import apply_objectives
 from .compiler.phase_assembly import build_phases
 from .compiler.phase_links import apply_links
 from .compiler.problem_setup import apply_phase_constraints, configure_problem
@@ -40,8 +39,10 @@ def solve_composable_mission(
         problem.addPhase(phase.asset_phase)
     configure_problem(problem, phases, context, options)
     apply_phase_constraints(phases, context)
-    apply_links(problem, phases, context)
-    apply_objectives(phases, context)
+    apply_links(problem, phases)
+    objective_context = ObjectiveContext(phases, context.scaling, context.third_body_tables)
+    for objective in context.objectives:
+        objective.apply(problem, objective_context)
 
     report = solve_with_standard_sequence(
         problem,
@@ -87,20 +88,3 @@ _prepare_phase_guess = phase_compiler.prepare_phase_guess
 _trajectory_rvt = phase_compiler.trajectory_rvt
 _validate_chemical_burn_transfer = phase_compiler.validate_chemical_burn_transfer
 _validate_powered_phase_chain = phase_compiler.validate_powered_phase_chain
-
-
-def _objective_weights(mission: Mission) -> tuple[bool, float, bool, float]:
-    """Return normalized delta-v and final-time objective switches and weights.
-
-    Older mission scripts can still use ``Mission.w_time`` directly. Newer
-    scripts can provide explicit objective declarations. This normalizer
-    preserves the default delta-v objective while letting explicit objectives
-    decide which costs are active and how they are weighted.
-    """
-    weights = resolve_objectives(mission.objectives, mission.w_time)
-    return weights.minimize_dv, weights.dv_weight, weights.minimize_time, weights.time_weight
-
-
-def _propellant_objective_weight(mission: Mission) -> float | None:
-    """Return the propellant objective weight, or ``None`` when inactive."""
-    return resolve_objectives(mission.objectives, mission.w_time).propellant_weight
