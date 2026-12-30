@@ -14,13 +14,14 @@ root.
 ```bash
 python -m pip install --no-user -e ".[dev]"
 python -m octavian.diagnostics
-python -m pytest tests/test_runner.py tests/test_rendezvous_adapter.py
+python -m pytest tests/test_runner.py tests/test_rendezvous_boundaries.py
 ```
 
 To read a solve end to end, open `examples/quick/01_two_impulse_free_time.py`,
-then follow `Mission.solve()` into `runner.py`. Try the same mission with
-`constraints.min_radius(6_500_000)` on the transfer phase. The initial guess
-strategy changes. Both paths reach `octavian/compiler/mission.py`. Follow
+then follow `Mission.solve()` into `octavian/solvers/runner.py`. Try the same mission with
+`constraints.min_radius(6_500_000)` on the transfer phase. Inspect the extra
+declaration in `mission.phases` before solving. Both cases go through
+`octavian/solvers/composable.py` and `octavian/compiler/mission.py`. Follow
 [the example trace](docs/developer-architecture.md#follow-a-solve-from-an-example)
 to see exactly where constraints, dynamics and objectives reach ASSET.
 
@@ -44,6 +45,13 @@ numerical behavior. Describe the input and the expected output in the PR so
 another contributor can reproduce the result.
 
 ## Check the change
+
+Identify the behavior a test protects and the mistake that would make it
+fail. Prefer a known solution, physical invariant or user-visible result.
+For example, compare the reported burn vector with the velocity change at
+the phase boundary. Extend an existing case when only the input changes.
+Use the real example runner for tutorials and reserve mocks for behavior
+that is difficult to trigger reliably, such as a mesh failure.
 
 Choose focused tests from the architecture map while iterating. Before
 submitting changes that cross modules, run the project checks.

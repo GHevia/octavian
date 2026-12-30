@@ -64,7 +64,11 @@ The compiler retains the departure and arrival impulses and applies the bound
 along the transfer. With a precoast, the quick builder attaches `constraints` to the rendezvous phase.
 Use `rendezvous_precoast_then_transfer` to specify separate constraints on
 the coast and transfer. The [developer guide](../developer-architecture.md#choosing-an-initial-guess)
-explains how both seed strategies reach the shared ASSET compiler.
+traces the builder through the shared ASSET compiler. Inspect
+`mission.phases` to see the endpoint constraints and impulse variables before
+solving. Repeating the same arrival position keeps both impulses. Conflicting
+positions or velocities raise a validation error. Use one declaration per
+objective kind and set its weight explicitly.
 
 ## Pattern 2: Add a Precoast
 

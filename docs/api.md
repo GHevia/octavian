@@ -6,7 +6,7 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 
 ::: octavian.mission
 
-::: octavian.runner
+::: octavian.solvers.runner
 
 ::: octavian.results.solution
 
@@ -23,7 +23,8 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 ::: octavian.variables
 
 See [the extension example](developer-architecture.md#add-an-objective-or-dynamics-model)
-for a custom objective and dynamics model.
+for a custom objective and dynamics model. The [layout guide](developer-architecture.md#extend-the-state-or-controls)
+covers extra states, independent controls and phase continuity.
 
 ::: octavian.objectives
 

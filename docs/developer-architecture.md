@@ -1,6 +1,8 @@
 # Developer Architecture
 
-Start at `octavian/compiler/mission.py`. The function `compile_mission` shows the
+Start at `solve_resolved_mission` in `octavian/solvers/composable.py`. Its four
+calls select a guess, compile the mission, run ASSET and extract the result.
+Open `octavian/compiler/mission.py` next. The function `compile_mission` shows the
 order in which Octavian creates phases, configures ASSET, installs constraints,
 links phases and applies objectives. Stop there to inspect the problem before
 the optimizer runs. Paths below are relative to `octavian/` unless specified.
@@ -11,9 +13,10 @@ Open `examples/composable/earth_centered/08_chemical_burn_j2.py`. This example
 has a departure burn, a coast and an arrival burn. Follow the final state
 constraint, the gravity field and the propellant objective through the same solve.
 
-1. `mission.py` passes `Mission.solve()` to `MissionRunner.solve()` in `runner.py`.
-   The runner obtains a validated copy, chooses the seed strategy and handles
-   stages and retries. This example goes through `solvers/composable.py`.
+1. `mission.py` passes `Mission.solve()` to `MissionRunner.solve()` in
+   `solvers/runner.py`. The runner resolves the mission once and reuses the
+   validated phases across stages and retries. Each attempt builds fresh
+   ASSET objects in `solvers/composable.py` and the compiler.
 2. `compiler/resolution.py` runs `resolve_mission()`. Each `ResolvedPhase`
    records the predecessor index, time bounds, dynamics model and native
    state layout. `compiler/guesses/initial_guesses.py` chooses the initial histories.
@@ -38,17 +41,25 @@ Follow `compile_mission` → `compiler/problem_setup.py` (`apply_phase_constrain
 with the position and velocity groups for this burn. For a path constraint
 such as `constraints.min_radius(6_500_000)`, the same loop reaches
 `MinRadius.apply` in `constraints/geometry.py` and adds a lower norm bound.
-`Phase.has_impulse()` identifies where velocity can jump.
+
+`compiler/boundaries.py` resolves how each endpoint treats velocity. At a
+departure or arrival impulse, the specified velocity becomes a reference
+for the maneuver cost. `State.apply` keeps position and any time equality.
+At an impulsive link, `compiler/linking.py` lets velocity jump between phases.
+An explicitly specified outgoing velocity still binds the new phase.
+`objectives/delta_v.py` and `results/extraction.py` use the same resolved
+boundaries to charge and report each maneuver.
 
 ### Where are the dynamics set?
 
 The example passes `Dynamics(perturbations=Perturbations(spherical_harmonics=gravity))`
 to each phase. `models.py` defines these settings. `resolve_phase` calls
-`model_for_phase` in `compiler/phase_dynamics.py`. The selected model validates
-the settings and returns the layout. During `compile_phase`, its `build_ode`
+`model_for_phase` in `dynamics/selection.py`. For this mission,
+`CartesianDynamics` in `dynamics/inertial.py` validates the settings and
+selects a layout from `dynamics/controls.py`. During `compile_phase`, its `build_ode`
 method creates `FiniteThrustECI` for each burn and `MassCoastECI` for the coast.
 The coast carries the mass state between burns. Both equations live in
-`dynamics/cartesian.py` and use force expressions in `dynamics/forces.py`.
+`dynamics/cartesian.py` and use force expressions in `dynamics/forces/`.
 `compiler/linking.py` adds continuity equations to the problem.
 
 ### Where is the objective set?
@@ -57,7 +68,7 @@ The example calls `objectives.minimize_propellant(weight=0.0)`. Zero is
 intentional here. The example checks feasibility and reports propellant use.
 Set a positive weight to optimize propellant consumption. In
 `objectives/__init__.py`, `resolve_objectives` resolves defaults and legacy
-`Objective(kind=...)` values. Unknown kinds raise an error.
+`Objective(kind=...)` values. Unknown or duplicate kinds raise an error.
 
 After linking, `compile_mission` calls `objective.apply(problem, context)`
 for each cost. `MinimizePropellant.apply` in `objectives/propellant.py`
@@ -67,34 +78,37 @@ owns the boundary and link impulse costs. `objectives/time.py` owns final time.
 
 ### Where does ASSET actually run?
 
-Set a breakpoint in `solvers/asset.py` at `solve_compiled_mission`. Step into
-`_asset.py` at `solve_with_standard_sequence` to see the calls to `ocp.solve()`
-and `ocp.optimize()`. The wrapper saves the optimization iterate and can retry
+Set a breakpoint at `_run_sequence` in `solvers/asset.py`. In the same file,
+`solve_problem` passes the compiled problem to `solve_with_standard_sequence`.
+The sequence calls `ocp.solve()` and then `ocp.optimize()`. The wrapper saves the optimization iterate and can retry
 feasibility after an unsuccessful optimization. Only a converged optimization
 establishes optimality. Inspect `solution.result.info["solve_report"]` for
 the individual ASSET stages and `solution.attempts` for mission-level retries.
 
 If ASSET reports non-monotonic mesh times, the wrapper retries with adaptive
-mesh disabled on the problem and all compiled phases. A repeated failure raises
+mesh disabled on the problem and all compiled phases. The diagnostic and
+mesh switch live in `solvers/recovery.py`. The module `_asset.py` handles
+backend imports and setup helpers. A repeated failure raises
 `AssetNonMonotonicTimeError`. After the solve, `results/extraction.py` calls
 the constraints' `report` methods and checks reported violations before
 accepting convergence.
 
 ## Choosing an initial guess
 
-`examples/quick/01_two_impulse_free_time.py` starts with a convenience builder
-in `quick.py` and `conops.py`. `solvers/rendezvous_adapter.py` checks whether
-a direct or precoast transfer spec can preserve the requested settings.
+Open `examples/quick/01_two_impulse_free_time.py`. The call to
+`two_burn_rendezvous` in `quick.py` delegates to `builders/rendezvous.py`.
+Inspect `mission.phases` immediately. Both endpoint constraints and both
+impulse variables are already present. A precoast adds a predecessor and an
+impulsive link. The departure position and time stay grouped in ASSET because
+changing the order of equalities can affect the local optimum.
 
-- For a simple transfer, `solvers/preconfigured.py` builds the bounded Lambert
-  seed and translates the spec into ordinary phases and costs. The adapter
-  preserves the grouping of departure position and time. Changing the order
-  of equalities can lead ASSET to a different local optimum.
-- With a path constraint, custom objective or perturbation, `expand_rendezvous`
-  makes the implicit endpoints and impulses explicit on copies. Hand-built
-  phases with explicit boundary declarations keep their own constraints.
-- Both paths use `resolve_mission`, `compile_mission` and `solve_compiled_mission`.
-  The direct spec entry points remain available for existing callers.
+`constraints/targets.py` merges repeated Cartesian targets at a boundary
+and rejects incompatible values. This covers declarations passed to the
+builder and constraints appended before solving. On an ordinary coast,
+`initial_state` and `final_state` alone provide seed anchors. A compatibility
+step in `compiler/boundaries.py` expands older bare transfer and rendezvous
+declarations on copies. Direct legacy transfer specs enter through
+`solvers/preconfigured.py`, which converts them into missions once.
 
 `compiler/guesses/` contains inertial, relative, CR3BP, burn, spiral, Q-law
 and precoast seed builders. A complete `guesses.trajectory(...)` history skips
@@ -169,12 +183,39 @@ assert solution.ok
 assert solution.result.info["dynamics_model"] == "CoastModel"
 ```
 
-Choose a unique objective kind. The first declaration of each kind wins,
-including a zero weight. A custom class implements `apply` directly. It needs
-no change to the compiler's objective loop. Use a layout already supported by
-the guess, linking and reporting code. A new coordinate representation can
-also require new transformations and unit choices. The compiler checks ODE
-state and control dimensions before constructing the ASSET phase.
+Choose a unique objective kind. Combine weights explicitly if two declarations
+represent the same cost. A zero weight is honored. A custom objective
+implements `apply` directly without registering with the compiler.
+
+### Extend the state or controls
+
+A dynamics model **has a layout**. Extend `DynamicsModel` when the equations
+change. Reuse a model and supply a different vehicle, environment or control
+configuration when its equations already describe the mission.
+
+1. In `state_layout`, return a `StateLayout` with separate state and control
+   names and groups. Indices in each group start at zero within its own vector.
+   Native rows contain states, time, then controls. Keep Cartesian `position`
+   and `velocity` groups for the standard trajectory view.
+2. Put a quantity with a differential equation in the state. To carry it across
+   phases, add a pair such as `("attitude", "Attitude")` to `linked_states`
+   on both layouts and expose the matching ASSET group. A directly chosen
+   command belongs in `control_groups`. The linker never imposes continuity
+   on controls. An attitude state alone does not select Euler slew controls.
+3. Implement `build_ode` with matching dimensions and variable groups.
+   Override `asset_units` if the extra states need their own scales. Use a
+   constraint's `apply` to set initial conditions or command bounds. Built-in
+   thrust limits live in `compiler/controls.py`.
+4. For a layout without an automatic seed, pass
+   `guesses.trajectory(rows, time_column=layout.time_column)`. The compiler
+   checks the ODE dimensions and row width before creating the ASSET phase.
+   Inspect the native columns with `solution.trajectory_guess()`.
+
+See `tests/test_dynamics_dispatch.py` for a working additional scalar state
+and independent command. The built-in Euler model uses kinematic angles and
+normalized slew rates. A new attitude equation, angle-command model or
+coordinate frame still needs its own physics, and may need a seed strategy,
+coordinate transforms or reporting conversions.
 
 ### Add a constraint
 
@@ -192,13 +233,13 @@ state and control dimensions before constructing the ASSET phase.
 | Change | Implementation | First tests under `tests/` |
 | --- | --- | --- |
 | Phase inheritance or copying | `mission.py`, `phase.py` | `test_mission_resolution.py` |
-| Quick transfer or Lambert seed | `solvers/rendezvous_adapter.py`, `compiler/guesses/precoast.py` | `test_rendezvous_adapter.py`, `test_precoast_bounds.py` |
-| Constraint or cost | `constraints/`, `objectives/` | `test_constraint_dispatch.py`, `test_objective_dispatch.py` |
-| Dynamics model or force | `dynamics/base.py`, `dynamics/forces.py`, `forces.py`, `relative/dynamics.py` | `test_dynamics_dispatch.py`, `test_cannonball_forces.py` |
+| Quick transfer or Lambert seed | `builders/rendezvous.py`, `compiler/guesses/inertial.py` | `test_transfer_inputs.py`, `test_precoast_bounds.py` |
+| Constraint or cost | `constraints/`, `objectives/` | `test_rendezvous_boundaries.py`, `test_objective_dispatch.py` |
+| Dynamics model or force | `dynamics/base.py`, `dynamics/forces/`, `forces.py`, `relative/dynamics.py` | `test_dynamics_dispatch.py`, `test_cannonball_forces.py` |
 | Trajectory guess | `guesses.py`, `compiler/guesses/` | `test_guesses.py`, `test_qlaw_guess.py` |
 | Configuration file | `config/io.py`, `config/builder.py`, `config/declarations.py`, `config/environment.py` | `test_config_loader.py`, `test_config_solver.py` |
 | Propagation | `propagate.py`, `astro/`, `relative/`, `cislunar/` | `test_propagation_api.py` |
-| Execution and recovery | `runner.py`, `solvers/asset.py`, `_asset.py` | `test_runner.py`, `test_asset_retry.py` |
+| Execution and recovery | `solvers/runner.py`, `solvers/asset.py`, `solvers/recovery.py` | `test_runner.py`, `test_asset_retry.py` |
 | Result, plot or export | `results/extraction.py`, `viz/solution.py`, `exports/ephemeris.py` | `test_relative_solver.py`, `test_matplotlib_viz.py`, `test_ephemeris_exports.py` |
 
 Existing mission scripts can keep their imports. `octavian.solution`,
@@ -268,11 +309,12 @@ campaign generates valid elliptic endpoint orbits from a fixed master seed and
 stores a separate seed for every case. This makes any optimizer failure
 reproducible without relying on global NumPy random state.
 
-The regular solver suite runs a small representative sample. Every fifth
+The regular solver suite runs a small representative sample. The campaign checks
+both endpoint positions, both maneuvers and the trajectory time history. Every fifth
 scenario transfers between low orbit and an endpoint at least 500 km above
 GEO. Raising and lowering cases exercise both quick and composable inputs
 across direct, continuous-link, and impulsive-link layouts. Run the larger
-campaign sequentially in the Octavian development environment with:
+campaign sequentially in the Octavian development environment.
 
 ```powershell
 conda run -n octavian-dev python tests/robustness/run_orbit_transfer_campaign.py --cases 100
@@ -281,6 +323,6 @@ conda run -n octavian-dev python tests/robustness/run_orbit_transfer_campaign.py
 The runner writes a JSON report containing every scenario, selected API knobs,
 runtime, result metrics, and exception details. To expand the pytest sample
 without using the report runner, set `OCTAVIAN_ROBUSTNESS_CASES` before invoking
-pytest. Keep the master seed fixed for release qualification; use a different
+pytest. Keep the master seed fixed for release qualification. Use a different
 seed for exploratory campaigns and preserve any failing case seed as a
 regression test.
