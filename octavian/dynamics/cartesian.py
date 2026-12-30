@@ -7,7 +7,6 @@ from collections.abc import Sequence
 import numpy as np
 
 from .._asset import ast, oc, require_asset, vf
-from .._control_dynamics import thrust_vector_and_rate
 from ..control import ThrustControl
 from ..forces import (
     SOLAR_PRESSURE_AT_1_AU_NPM2,
@@ -15,6 +14,7 @@ from ..forces import (
     ExponentialAtmosphere,
 )
 from ..gravity import SphericalHarmonics
+from .controls import INERTIAL_THRUST, euler_groups, thrust_vector_and_rate
 from .forces import ThirdBodyTable
 from .forces.gravity import _gravity_acceleration
 from .forces.translation import _translational_acceleration
@@ -189,8 +189,8 @@ class MassCoastECI(oc.ODEBase if oc is not None else object):
         control_config = thrust_control or ThrustControl.vector()
         carries_attitude = control_config.carries_attitude
 
-        state_dim = 10 if carries_attitude else 7
-        control_dim = 3 if carries_attitude else 0
+        layout = INERTIAL_THRUST.for_control(control_config, powered=False)
+        state_dim, control_dim = layout.state_dim, layout.control_dim
         XtU = oc.ODEArguments(state_dim, control_dim)
         X = XtU.XVec()
         R = X.head(3)
@@ -235,12 +235,7 @@ class MassCoastECI(oc.ODEBase if oc is not None else object):
             "RV": [0, 1, 2, 3, 4, 5],
         }
         if attitude is not None and attitude_rate is not None and slew_control is not None:
-            Vgroups[("Attitude", "EulerAngles")] = attitude
-            Vgroups[("AttitudeRate", "EulerRates")] = attitude_rate
-            Vgroups[("SlewControl", "NormalizedAttitudeRate")] = slew_control
-            Vgroups["Yaw"] = attitude[0]
-            Vgroups["Pitch"] = attitude[1]
-            Vgroups["Roll"] = attitude[2]
+            Vgroups.update(euler_groups(attitude, attitude_rate, slew_control))
 
         super().__init__(ode, state_dim, control_dim, Vgroups=Vgroups)
 
@@ -291,14 +286,8 @@ class FiniteThrustECI(oc.ODEBase if oc is not None else object):
 
         control_config = thrust_control or ThrustControl.vector()
         carries_attitude = control_config.carries_attitude
-        state_dim = 10 if carries_attitude else 7
-        control_dim = (
-            4
-            if control_config.representation == "euler"
-            else 1
-            if control_config.representation == "fixed"
-            else 3
-        )
+        layout = INERTIAL_THRUST.for_control(control_config, powered=True)
+        state_dim, control_dim = layout.state_dim, layout.control_dim
         XtU = oc.ODEArguments(state_dim, control_dim)
         X = XtU.XVec()
         U = XtU.UVec()
@@ -351,12 +340,7 @@ class FiniteThrustECI(oc.ODEBase if oc is not None else object):
         else:
             Vgroups["Throttle"] = vf.stack([U[0]])
         if attitude is not None and attitude_rate is not None:
-            Vgroups[("Attitude", "EulerAngles")] = attitude
-            Vgroups[("AttitudeRate", "EulerRates")] = attitude_rate
-            Vgroups[("SlewControl", "NormalizedAttitudeRate")] = U.segment(1, 3)
-            Vgroups["Yaw"] = attitude[0]
-            Vgroups["Pitch"] = attitude[1]
-            Vgroups["Roll"] = attitude[2]
+            Vgroups.update(euler_groups(attitude, attitude_rate, U.segment(1, 3)))
 
         super().__init__(ode, state_dim, control_dim, Vgroups=Vgroups)
 

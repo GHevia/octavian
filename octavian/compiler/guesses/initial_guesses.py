@@ -170,10 +170,7 @@ def explicit_trajectory_guesses(
                 layout = selection.layout_for_phase(
                     phase, carries_mass=index in propulsion.mass_state_phase_indices(phases)
                 )
-            if (
-                config.time_column != layout.time_column
-                or rows.shape[1] != layout.state_dim + 1 + layout.control_dim
-            ):
+            if config.time_column != layout.time_column or rows.shape[1] != layout.row_width:
                 raise ValueError(
                     f"Explicit trajectory for phase {phase.name!r} must match "
                     f"the {layout.name} state/time/control layout."

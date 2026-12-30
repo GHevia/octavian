@@ -6,17 +6,13 @@ from typing import Any
 
 from ..coordinates import (
     CARTESIAN,
-    CARTESIAN_MASS,
-    CARTESIAN_MASS_EULER_COAST,
-    CARTESIAN_MASS_EULER_THRUST,
-    CARTESIAN_MASS_FIXED_THRUST,
-    CARTESIAN_MASS_THRUST,
     StateLayout,
 )
 from ..phase import Phase
 from ..spacecraft import Spacecraft
 from .base import DynamicsContext, DynamicsModel
 from .cartesian import FiniteThrustECI, MassCoastECI, PerturbedECI, TwoBodyECI
+from .controls import INERTIAL_THRUST
 from .environment import force_options
 from .propulsion import first_thruster, is_powered_phase, thrust_control_for_phase
 
@@ -30,17 +26,11 @@ class CartesianDynamics(DynamicsModel):
             raise ValueError(f"Phase {context.phase.name!r} requires a Spacecraft object.")
 
     def state_layout(self, context: DynamicsContext) -> StateLayout:
-        control = thrust_control_for_phase(context.phase)
-        if is_powered_phase(context.phase):
-            if control.representation == "fixed":
-                return CARTESIAN_MASS_FIXED_THRUST
-            if control.representation == "euler":
-                return CARTESIAN_MASS_EULER_THRUST
-            return CARTESIAN_MASS_THRUST
-        if context.carries_mass:
-            if control.representation == "euler":
-                return CARTESIAN_MASS_EULER_COAST
-            return CARTESIAN_MASS
+        powered = is_powered_phase(context.phase)
+        if powered or context.carries_mass:
+            return INERTIAL_THRUST.for_control(
+                thrust_control_for_phase(context.phase), powered=powered
+            )
         return CARTESIAN
 
     def build_ode(self, context: DynamicsContext):

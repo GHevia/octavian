@@ -10,14 +10,10 @@ from ..astro.kepler import cartesian_to_classic
 from ..coordinates import (
     CLASSICAL_RELATIVE_ELEMENTS,
     COUPLED_RELATIVE_ECI,
-    COUPLED_RELATIVE_ECI_MASS,
-    COUPLED_RELATIVE_ECI_MASS_EULER_COAST,
-    COUPLED_RELATIVE_ECI_MASS_EULER_THRUST,
-    COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST,
-    COUPLED_RELATIVE_ECI_MASS_THRUST,
     COUPLED_RELATIVE_RIC,
     DAMICO_RELATIVE_ELEMENTS,
     RELATIVE_CARTESIAN,
+    SolverScaling,
     StateLayout,
 )
 from ..models import Dynamics, Perturbations
@@ -34,6 +30,7 @@ from ..relative.dynamics import (
 )
 from ..spacecraft import Spacecraft
 from .base import DynamicsContext, DynamicsModel
+from .controls import RELATIVE_THRUST
 from .environment import force_options, phase_perturbations
 from .formulations import cwh_model, nonlinear_relative_model
 from .propulsion import first_thruster, is_powered_phase, thrust_control_for_phase
@@ -82,19 +79,10 @@ class RelativeDynamics(DynamicsModel):
     def state_layout(self, context: DynamicsContext) -> StateLayout:
         phase = context.phase
         relative_model = nonlinear_relative_model(phase)
-        control = thrust_control_for_phase(phase)
-        carries_mass = context.carries_mass
         if relative_model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
-            if is_powered_phase(phase):
-                if control.representation == "fixed":
-                    return COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST
-                if control.representation == "euler":
-                    return COUPLED_RELATIVE_ECI_MASS_EULER_THRUST
-                return COUPLED_RELATIVE_ECI_MASS_THRUST
-            if carries_mass:
-                if control.representation == "euler":
-                    return COUPLED_RELATIVE_ECI_MASS_EULER_COAST
-                return COUPLED_RELATIVE_ECI_MASS
+            powered = is_powered_phase(phase)
+            if powered or context.carries_mass:
+                return RELATIVE_THRUST.for_control(thrust_control_for_phase(phase), powered=powered)
         layouts = {
             RelativePropagationMode.COUPLED_ECI: COUPLED_RELATIVE_ECI,
             RelativePropagationMode.COUPLED_RIC: COUPLED_RELATIVE_RIC,
@@ -103,6 +91,26 @@ class RelativeDynamics(DynamicsModel):
             RelativePropagationMode.CLASSICAL_ELEMENTS: CLASSICAL_RELATIVE_ELEMENTS,
         }
         return layouts[relative_model.propagation_mode]
+
+    def asset_units(
+        self, context: DynamicsContext, layout: StateLayout, scaling: SolverScaling
+    ) -> dict[str, float]:
+        """Absolute states scale with the chief orbit, relative states with the mission."""
+        if layout.has_state_group("relative_elements"):
+            return {"ROE": 1.0, "t": scaling.time_s}
+        if not layout.has_state_group("chief_position"):
+            return super().asset_units(context, layout, scaling)
+        chief = nonlinear_relative_model(context.phase).chief_initial_state_eci
+        length = float(np.linalg.norm(chief.r_m))
+        velocity = float(np.linalg.norm(chief.v_mps))
+        units = {"ChiefR": length, "ChiefV": velocity}
+        if layout.has_state_group("deputy_position"):
+            units.update(DeputyR=length, DeputyV=velocity, t=scaling.time_s)
+            if layout.has_state_group("mass"):
+                units["M"] = scaling.mass_kg
+        else:
+            units.update(super().asset_units(context, layout, scaling))
+        return units
 
     def build_ode(self, context: DynamicsContext):
         phase = context.phase

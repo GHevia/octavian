@@ -17,10 +17,6 @@ from ..coordinates import (
     DAMICO_RELATIVE_ELEMENTS,
     StateLayout,
 )
-from ..dynamics.propulsion import (
-    is_powered_phase,
-    thrust_control_for_phase,
-)
 from ..guesses import TrajectoryGuess
 from ..phase import Phase
 from . import constraints
@@ -52,42 +48,6 @@ class CompiledPhase:
     @property
     def is_powered(self) -> bool:
         return self.resolved.powered_kind is not None
-
-
-def apply_control_constraints(
-    asset_phase: Any,
-    phase: Phase,
-    layout: StateLayout,
-    *,
-    fix_initial_attitude: bool,
-) -> None:
-    """Apply throttle, Euler-angle, and kinematic slew-rate bounds."""
-    control = thrust_control_for_phase(phase)
-    if is_powered_phase(phase):
-        if control.representation == "vector":
-            asset_phase.addUpperNormBound("Path", "U", 1.0)
-        else:
-            asset_phase.addLUVarBound("Path", "Throttle", 0.0, 1.0)
-
-    if not control.carries_attitude:
-        return
-    if fix_initial_attitude:
-        asset_phase.addBoundaryValue(
-            "Front",
-            ["Attitude"],
-            np.asarray(control.initial_angles_rad, dtype=float),
-        )
-    asset_phase.addUpperSquaredNormBound(
-        "Path",
-        "SlewControl",
-        1.0,
-    )
-    for group, bounds in (
-        ("Yaw", control.yaw_bounds_rad),
-        ("Pitch", control.pitch_bounds_rad),
-        ("Roll", control.roll_bounds_rad),
-    ):
-        asset_phase.addLUVarBound("Path", group, float(bounds[0]), float(bounds[1]))
 
 
 def trajectory_rvt(raw_traj: np.ndarray, layout: StateLayout | int) -> np.ndarray:
@@ -214,6 +174,12 @@ def compile_phase(
     if ode.XVars() != layout.state_dim or ode.UVars() != layout.control_dim:
         raise ValueError(
             f"ODE dimensions for phase {resolved.phase.name!r} disagree with layout {layout.name!r}."
+        )
+    if any(row.size != layout.row_width for row in rows):
+        raise ValueError(
+            f"Phase {resolved.phase.name!r} requires {layout.row_width} columns "
+            f"for layout {layout.name!r}. Supply a complete initial guess with "
+            f"guesses.trajectory(rows, time_column={layout.time_column})."
         )
     asset_phase = ode.phase(Tmodes.LGL3, rows, int(nsegs))
     return CompiledPhase(resolved, asset_phase, ode)

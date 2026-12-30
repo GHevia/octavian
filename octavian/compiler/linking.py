@@ -41,36 +41,42 @@ def link_groups(
     relative: bool,
 ) -> list[str]:
     """Return ASSET state groups for one phase link."""
-    previous_name = previous_layout.name
-    current_name = current_layout.name
-    if not relative:
-        groups = ["R", "V", "t"] if continuous else ["R", "t"]
-    elif previous_name.startswith("coupled_relative_eci") and current_name.startswith(
-        "coupled_relative_eci"
-    ):
-        groups = (
-            ["ChiefR", "ChiefV", "DeputyR", "DeputyV", "t"]
-            if continuous
-            else ["ChiefR", "ChiefV", "DeputyR", "t"]
+    if relative and _relative_groups(previous_layout) != _relative_groups(current_layout):
+        raise ValueError(
+            "Linked relative phases require compatible native state layouts. "
+            f"Received {previous_layout.name!r} and {current_layout.name!r}."
         )
-    elif previous_name == current_name == "coupled_relative_ric":
-        groups = (
-            ["ChiefR", "ChiefV", "R", "V", "t"] if continuous else ["ChiefR", "ChiefV", "R", "t"]
-        )
-    elif previous_name == current_name == "relative_cartesian":
-        groups = ["R", "V", "t"] if continuous else ["R", "t"]
-    elif previous_name == current_name and current_name.endswith("relative_elements"):
+    if current_layout.has_state_group("relative_elements"):
         if not continuous:
             raise ValueError("Relative-element phases support continuous links only")
-        groups = ["ROE", "t"]
+        groups = ["ROE"]
     else:
-        raise ValueError(
-            "Linked relative phases require compatible native state layouts; "
-            f"received {previous_name!r} and {current_name!r}."
-        )
+        groups = []
+        if current_layout.has_state_group("chief_position"):
+            groups.extend(["ChiefR", "ChiefV"])
+        deputy = current_layout.has_state_group("deputy_position")
+        groups.append("DeputyR" if deputy else "R")
+        if continuous:
+            groups.append("DeputyV" if deputy else "V")
 
-    if previous_layout.has_state_group("mass") and current_layout.has_state_group("mass"):
-        groups.insert(-1, "M")
-    if previous_layout.has_state_group("attitude") and current_layout.has_state_group("attitude"):
-        groups.insert(-1, "Attitude")
-    return groups
+    previous_links = dict(previous_layout.linked_states)
+    for group, asset_name in current_layout.linked_states:
+        if group not in previous_links:
+            continue
+        previous_size = len(previous_layout.state_indices(group))
+        current_size = len(current_layout.state_indices(group))
+        if previous_links[group] != asset_name or previous_size != current_size:
+            raise ValueError(f"Incompatible state group {group!r} across linked phases")
+        groups.append(asset_name)
+    return [*groups, "t"]
+
+
+def _relative_groups(layout: StateLayout) -> tuple[str, ...]:
+    """Distinguish relative coordinates independently of propulsion and controls."""
+    if layout.has_state_group("relative_elements"):
+        return layout.state_names
+    return tuple(
+        name
+        for name in ("chief_position", "deputy_position", "position")
+        if layout.has_state_group(name)
+    )

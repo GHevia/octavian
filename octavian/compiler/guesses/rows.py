@@ -243,7 +243,7 @@ def prepare_phase_guess(
     nonlinear_model = nonlinear_relative_model(phase)
     if nonlinear_model is not None:
         rows = [np.asarray(row, dtype=float).reshape(-1) for row in guess]
-        compiled_width = layout.state_dim + 1 + layout.control_dim
+        compiled_width = layout.row_width
         if rows and all(row.size == compiled_width for row in rows):
             return rows, layout, propulsion_kind
         coupled_rows = augment_nonlinear_relative_guess(rows, nonlinear_model)
@@ -280,17 +280,14 @@ def prepare_phase_guess(
         return [np.asarray(row, dtype=float) for row in guess], layout, None
 
     rows = [np.asarray(row, dtype=float).reshape(-1) for row in guess]
-    compiled_width = layout.state_dim + 1 + layout.control_dim
+    compiled_width = layout.row_width
     if rows and all(row.size == compiled_width for row in rows):
         return rows, layout, propulsion_kind
     if (
         propulsion_kind is not None
         and rows
         and layout is not CARTESIAN_MASS_THRUST
-        and all(
-            row.size == CARTESIAN_MASS_THRUST.state_dim + 1 + CARTESIAN_MASS_THRUST.control_dim
-            for row in rows
-        )
+        and all(row.size == CARTESIAN_MASS_THRUST.row_width for row in rows)
     ):
         # Specialized low-thrust seeds use the legacy [R,V,M,t,U] layout.
         # Project them back to public [R,V,t] before adding the selected

@@ -39,7 +39,7 @@ class MinRadius(Constraint):
 
     def apply(self, phase: Any, context: ConstraintApplicationContext) -> None:
         """Apply a lower bound to the Cartesian position norm."""
-        if context.layout.name.endswith("relative_elements"):
+        if context.layout.has_state_group("relative_elements"):
             raise ValueError(
                 "Minimum Cartesian range is not a native relative-element constraint; "
                 "select a RIC formulation."
@@ -82,7 +82,7 @@ def _relative_position_expression(
             context.relative_expressions.position,
             tuple(context.relative_expressions.argument_indices),
         )
-    if context.layout.name.endswith("relative_elements"):
+    if context.layout.has_state_group("relative_elements"):
         raise ValueError(
             "Cartesian relative-geometry constraints require a native RIC or "
             "coupled-ECI propagation mode; they are not defined directly on relative elements."
@@ -377,7 +377,7 @@ class SolarPhaseAngle(Constraint):
             )
             return
 
-        if context.layout.name.endswith("relative_elements"):
+        if context.layout.has_state_group("relative_elements"):
             raise ValueError(
                 "Cartesian relative-geometry constraints require a native RIC or "
                 "coupled-ECI propagation mode; they are not defined directly on "

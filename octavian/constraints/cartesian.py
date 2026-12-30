@@ -94,7 +94,7 @@ class State(Constraint):
 
     def apply(self, phase: Any, context: ConstraintApplicationContext) -> None:
         """Fix the selected position, velocity, or time boundary groups."""
-        if context.layout.name.endswith("relative_elements"):
+        if context.layout.has_state_group("relative_elements"):
             raise ValueError(
                 "Cartesian State constraints are not native to a relative-element phase. "
                 "Use constraints.relative_orbital_elements(...) or "
@@ -162,7 +162,7 @@ class Position(Constraint):
 
     def apply(self, phase: Any, context: ConstraintApplicationContext) -> None:
         """Fix Cartesian position at the selected phase location."""
-        if context.layout.name.endswith("relative_elements"):
+        if context.layout.has_state_group("relative_elements"):
             raise ValueError(
                 "Cartesian Position constraints are not native to a relative-element phase. "
                 "Use constraints.relative_orbital_element(...) instead."

@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .._asset import oc, require_asset, vf
-from .._control_dynamics import thrust_vector_and_rate
 from ..control import ThrustControl
+from ..dynamics.controls import RELATIVE_THRUST, euler_groups, thrust_vector_and_rate
 from ..dynamics.forces import ThirdBodyTable
 from ..dynamics.forces.gravity import _gravity_acceleration
 from ..dynamics.forces.translation import _translational_acceleration
@@ -172,8 +172,8 @@ class CoupledRelativeMassCoastODE(oc.ODEBase if oc is not None else object):
         require_asset("mass-carrying coupled relative dynamics")
         control_config = thrust_control or ThrustControl.vector()
         carries_attitude = control_config.carries_attitude
-        state_dim = 16 if carries_attitude else 13
-        control_dim = 3 if carries_attitude else 0
+        layout = RELATIVE_THRUST.for_control(control_config, powered=False)
+        state_dim, control_dim = layout.state_dim, layout.control_dim
         arguments = oc.ODEArguments(state_dim, control_dim)
         state = arguments.XVec()
         chief_position = state.head(3)
@@ -237,12 +237,7 @@ class CoupledRelativeMassCoastODE(oc.ODEBase if oc is not None else object):
             ("t", "time"): time,
         }
         if attitude is not None and attitude_rate is not None and slew_control is not None:
-            groups[("Attitude", "EulerAngles")] = attitude
-            groups[("AttitudeRate", "EulerRates")] = attitude_rate
-            groups[("SlewControl", "NormalizedAttitudeRate")] = slew_control
-            groups["Yaw"] = attitude[0]
-            groups["Pitch"] = attitude[1]
-            groups["Roll"] = attitude[2]
+            groups.update(euler_groups(attitude, attitude_rate, slew_control))
         super().__init__(ode, state_dim, control_dim, Vgroups=groups)
 
 
@@ -292,14 +287,8 @@ class FiniteThrustRelativeODE(oc.ODEBase if oc is not None else object):
 
         control_config = thrust_control or ThrustControl.vector()
         carries_attitude = control_config.carries_attitude
-        state_dim = 16 if carries_attitude else 13
-        control_dim = (
-            4
-            if control_config.representation == "euler"
-            else 1
-            if control_config.representation == "fixed"
-            else 3
-        )
+        layout = RELATIVE_THRUST.for_control(control_config, powered=True)
+        state_dim, control_dim = layout.state_dim, layout.control_dim
         arguments = oc.ODEArguments(state_dim, control_dim)
         state = arguments.XVec()
         control = arguments.UVec()
@@ -373,12 +362,7 @@ class FiniteThrustRelativeODE(oc.ODEBase if oc is not None else object):
         else:
             groups["Throttle"] = vf.stack([control[0]])
         if attitude is not None and attitude_rate is not None:
-            groups[("Attitude", "EulerAngles")] = attitude
-            groups[("AttitudeRate", "EulerRates")] = attitude_rate
-            groups[("SlewControl", "NormalizedAttitudeRate")] = control.segment(1, 3)
-            groups["Yaw"] = attitude[0]
-            groups["Pitch"] = attitude[1]
-            groups["Roll"] = attitude[2]
+            groups.update(euler_groups(attitude, attitude_rate, control.segment(1, 3)))
         super().__init__(ode, state_dim, control_dim, Vgroups=groups)
 
 

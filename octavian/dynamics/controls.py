@@ -2,10 +2,62 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
-from ._asset import vf
-from .control import ThrustControl
+from .. import coordinates
+from .._asset import vf
+from ..control import ThrustControl
+from ..coordinates import StateLayout
+
+
+@dataclass(frozen=True, slots=True)
+class ThrustLayouts:
+    """State and control choices shared by a model and its ASSET equations."""
+
+    coast: StateLayout
+    vector: StateLayout
+    fixed: StateLayout
+    euler_thrust: StateLayout
+    euler_coast: StateLayout
+
+    def for_control(self, control: ThrustControl, *, powered: bool) -> StateLayout:
+        if not powered:
+            return self.euler_coast if control.carries_attitude else self.coast
+        if control.representation == "fixed":
+            return self.fixed
+        if control.representation == "euler":
+            return self.euler_thrust
+        return self.vector
+
+
+INERTIAL_THRUST = ThrustLayouts(
+    coast=coordinates.CARTESIAN_MASS,
+    vector=coordinates.CARTESIAN_MASS_THRUST,
+    fixed=coordinates.CARTESIAN_MASS_FIXED_THRUST,
+    euler_thrust=coordinates.CARTESIAN_MASS_EULER_THRUST,
+    euler_coast=coordinates.CARTESIAN_MASS_EULER_COAST,
+)
+
+RELATIVE_THRUST = ThrustLayouts(
+    coast=coordinates.COUPLED_RELATIVE_ECI_MASS,
+    vector=coordinates.COUPLED_RELATIVE_ECI_MASS_THRUST,
+    fixed=coordinates.COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST,
+    euler_thrust=coordinates.COUPLED_RELATIVE_ECI_MASS_EULER_THRUST,
+    euler_coast=coordinates.COUPLED_RELATIVE_ECI_MASS_EULER_COAST,
+)
+
+
+def euler_groups(angles: Any, rates: Any, slew_control: Any) -> dict:
+    """Expose the same angle, physical rate and normalized control names in every ODE."""
+    return {
+        ("Attitude", "EulerAngles"): angles,
+        ("AttitudeRate", "EulerRates"): rates,
+        ("SlewControl", "NormalizedAttitudeRate"): slew_control,
+        "Yaw": angles[0],
+        "Pitch": angles[1],
+        "Roll": angles[2],
+    }
 
 
 def thrust_vector_and_rate(

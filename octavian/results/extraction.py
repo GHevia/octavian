@@ -183,9 +183,13 @@ def _control_histories(histories: list[PhaseHistory]) -> dict[str, Any]:
         layout = build.layout
         time = raw[:, layout.time_column]
         start = layout.time_column + 1
-        controls = raw[:, start : start + layout.control_dim].copy()
-        if layout.has_state_group("attitude"):
-            control = propulsion.thrust_control_for_phase(build.phase)
+        controls = raw[:, start : layout.row_width].copy()
+        control = propulsion.thrust_control_for_phase(build.phase)
+        if (
+            control.carries_attitude
+            and layout.has_control_group("attitude_rate")
+            and layout.has_state_group("attitude")
+        ):
             rate_columns = list(layout.control_indices("attitude_rate"))
             controls[:, rate_columns] *= float(control.max_slew_rate_radps)
             angles = raw[:, list(layout.state_indices("attitude"))]
@@ -201,13 +205,15 @@ def _control_histories(histories: list[PhaseHistory]) -> dict[str, Any]:
 
         throttle = np.zeros(len(time))
         thrust = 0.0
-        if build.is_powered:
-            control = propulsion.thrust_control_for_phase(build.phase)
+        if build.is_powered and (
+            layout.has_control_group("thrust") or layout.has_control_group("throttle")
+        ):
             declarations.append({"phase": build.phase.name, **control.to_dict()})
-            if control.representation == "vector":
-                throttle = np.linalg.norm(controls[:, :3], axis=1)
+            if layout.has_control_group("thrust"):
+                vector = controls[:, layout.control_indices("thrust")]
+                throttle = np.linalg.norm(vector, axis=1)
             else:
-                throttle = controls[:, 0]
+                throttle = controls[:, layout.control_indices("throttle")[0]]
             thrust = float(propulsion.first_thruster(build.phase).thrust_N)
         thrust_rows.append(np.column_stack([time, throttle, thrust * throttle]).tolist())
     return {

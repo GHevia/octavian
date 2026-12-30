@@ -9,12 +9,12 @@ import numpy as np
 
 from .._asset import add_back_time_bound, configure_optimizer, fix_front_time, set_ocp_threads, vf
 from ..constraints import ConstraintApplicationContext
-from ..coordinates import SolverScaling
 from ..dynamics import formulations
 from ..relative import RelativePropagationMode
 from ..solvers.options import SolverOptions
 from . import constraints, nonlinear_relative
-from .phase import CompiledPhase, apply_control_constraints
+from .controls import apply_control_constraints
+from .phase import CompiledPhase
 from .resolution import ResolvedMission
 from .third_bodies import sun_table_for_phase, tables_for_phase
 
@@ -44,7 +44,9 @@ def configure_problem(
             build.asset_phase.switchTranscriptionMode(options.transcription_mode)
         build.asset_phase.setAutoScaling(bool(options.enable_auto_scaling))
 
-        _set_units(build, context.scaling)
+        resolved = build.resolved
+        units = resolved.model.asset_units(resolved.dynamics, build.layout, context.scaling)
+        build.asset_phase.setUnits(**units)
         build.asset_phase.setAdaptiveMesh(
             bool(adaptive_mesh_enabled and build.enable_adaptive_mesh)
         )
@@ -52,51 +54,6 @@ def configure_problem(
     ocp.setAutoScaling(True, True)
     ocp.setAdaptiveMesh(adaptive_mesh_enabled)
     ocp.PrintMeshInfo = False
-
-
-def _set_units(build: CompiledPhase, solver_scaling: SolverScaling) -> None:
-    """Use absolute chief scales and relative scales for their respective states."""
-    r_unit = solver_scaling.length_m
-    v_unit = solver_scaling.velocity_mps
-    t_unit = solver_scaling.time_s
-    nonlinear_model = formulations.nonlinear_relative_model(build.phase)
-    if nonlinear_model is not None:
-        chief = nonlinear_model.chief_initial_state_eci
-        absolute_position_unit_m = float(np.linalg.norm(chief.r_m))
-        absolute_velocity_unit_mps = float(np.linalg.norm(chief.v_mps))
-        if nonlinear_model.propagation_mode is RelativePropagationMode.COUPLED_ECI:
-            coupled_units = {
-                "ChiefR": absolute_position_unit_m,
-                "ChiefV": absolute_velocity_unit_mps,
-                "DeputyR": absolute_position_unit_m,
-                "DeputyV": absolute_velocity_unit_mps,
-                "t": t_unit,
-            }
-            if build.layout.has_state_group("mass"):
-                coupled_units["M"] = solver_scaling.mass_kg
-            build.asset_phase.setUnits(**coupled_units)
-        elif nonlinear_model.propagation_mode is RelativePropagationMode.COUPLED_RIC:
-            build.asset_phase.setUnits(
-                ChiefR=absolute_position_unit_m,
-                ChiefV=absolute_velocity_unit_mps,
-                R=r_unit,
-                V=v_unit,
-                t=t_unit,
-            )
-        elif nonlinear_model.propagation_mode is RelativePropagationMode.NONLINEAR_RIC:
-            build.asset_phase.setUnits(R=r_unit, V=v_unit, t=t_unit)
-        else:
-            build.asset_phase.setUnits(ROE=1.0, t=t_unit)
-    elif build.layout.has_state_group("mass"):
-        mass_units = {
-            "R": r_unit,
-            "V": v_unit,
-            "M": solver_scaling.mass_kg,
-            "t": t_unit,
-        }
-        build.asset_phase.setUnits(**mass_units)
-    else:
-        build.asset_phase.setUnits(R=r_unit, V=v_unit, t=t_unit)
 
 
 def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMission) -> None:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,7 +11,9 @@ class StateLayout:
 
     Group indices refer to either state or control columns. Time remains the
     ASSET phase-time column immediately after the state columns and is exposed
-    through :attr:`time_column`.
+    through :attr:`time_column`. Each entry in ``linked_states`` pairs an
+    additional state group with its ASSET variable group for continuity
+    across compatible phases. Controls are independent on each phase.
     """
 
     name: str
@@ -19,6 +21,7 @@ class StateLayout:
     control_names: tuple[str, ...] = ()
     state_groups: tuple[tuple[str, tuple[int, ...]], ...] = ()
     control_groups: tuple[tuple[str, tuple[int, ...]], ...] = ()
+    linked_states: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if not str(self.name).strip():
@@ -27,6 +30,19 @@ class StateLayout:
         _validate_names("control_names", self.control_names, allow_empty=True)
         _validate_groups("state_groups", self.state_groups, len(self.state_names))
         _validate_groups("control_groups", self.control_groups, len(self.control_names))
+
+        seen = set()
+        for group, asset_name in self.linked_states:
+            if not self.has_state_group(group):
+                raise ValueError(f"Cannot link unknown state group {group!r}")
+            if not asset_name.strip() or asset_name in seen:
+                raise ValueError("Linked ASSET group names must be non-empty and unique")
+            seen.add(asset_name)
+
+    @property
+    def row_width(self) -> int:
+        """Number of entries in a native [states, time, controls] row."""
+        return self.state_dim + 1 + self.control_dim
 
     @property
     def state_dim(self) -> int:
@@ -51,6 +67,11 @@ class StateLayout:
     def state_indices(self, group: str) -> tuple[int, ...]:
         """Return state indices for a named semantic group."""
         return _find_group(self.state_groups, group, "state")
+
+    def has_control_group(self, group: str) -> bool:
+        """Whether this layout declares the requested control group."""
+        normalized = group.strip().lower()
+        return any(name.lower() == normalized for name, _ in self.control_groups)
 
     def control_indices(self, group: str) -> tuple[int, ...]:
         """Return control indices for a named semantic group."""
@@ -142,78 +163,6 @@ COUPLED_RELATIVE_ECI = StateLayout(
     ),
 )
 
-COUPLED_RELATIVE_ECI_MASS = StateLayout(
-    name="coupled_relative_eci_mass",
-    state_names=(
-        "chief_rx",
-        "chief_ry",
-        "chief_rz",
-        "chief_vx",
-        "chief_vy",
-        "chief_vz",
-        "deputy_rx",
-        "deputy_ry",
-        "deputy_rz",
-        "deputy_vx",
-        "deputy_vy",
-        "deputy_vz",
-        "mass",
-    ),
-    state_groups=(
-        ("chief_position", (0, 1, 2)),
-        ("chief_velocity", (3, 4, 5)),
-        ("deputy_position", (6, 7, 8)),
-        ("deputy_velocity", (9, 10, 11)),
-        ("mass", (12,)),
-    ),
-)
-
-COUPLED_RELATIVE_ECI_MASS_THRUST = StateLayout(
-    name="coupled_relative_eci_mass_thrust",
-    state_names=COUPLED_RELATIVE_ECI_MASS.state_names,
-    control_names=("thrust_x", "thrust_y", "thrust_z"),
-    state_groups=COUPLED_RELATIVE_ECI_MASS.state_groups,
-    control_groups=(("thrust", (0, 1, 2)),),
-)
-
-COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST = StateLayout(
-    name="coupled_relative_eci_mass_fixed_thrust",
-    state_names=COUPLED_RELATIVE_ECI_MASS.state_names,
-    control_names=("throttle",),
-    state_groups=COUPLED_RELATIVE_ECI_MASS.state_groups,
-    control_groups=(("throttle", (0,)),),
-)
-
-_COUPLED_RELATIVE_ECI_MASS_ATTITUDE_STATES = (
-    *COUPLED_RELATIVE_ECI_MASS.state_names,
-    "yaw",
-    "pitch",
-    "roll",
-)
-_COUPLED_RELATIVE_ECI_MASS_ATTITUDE_GROUPS = (
-    *COUPLED_RELATIVE_ECI_MASS.state_groups,
-    ("attitude", (13, 14, 15)),
-)
-
-COUPLED_RELATIVE_ECI_MASS_EULER_THRUST = StateLayout(
-    name="coupled_relative_eci_mass_euler_thrust",
-    state_names=_COUPLED_RELATIVE_ECI_MASS_ATTITUDE_STATES,
-    control_names=("throttle", "yaw_rate", "pitch_rate", "roll_rate"),
-    state_groups=_COUPLED_RELATIVE_ECI_MASS_ATTITUDE_GROUPS,
-    control_groups=(
-        ("throttle", (0,)),
-        ("attitude_rate", (1, 2, 3)),
-    ),
-)
-
-COUPLED_RELATIVE_ECI_MASS_EULER_COAST = StateLayout(
-    name="coupled_relative_eci_mass_euler_coast",
-    state_names=_COUPLED_RELATIVE_ECI_MASS_ATTITUDE_STATES,
-    control_names=("yaw_rate", "pitch_rate", "roll_rate"),
-    state_groups=_COUPLED_RELATIVE_ECI_MASS_ATTITUDE_GROUPS,
-    control_groups=(("attitude_rate", (0, 1, 2)),),
-)
-
 COUPLED_RELATIVE_RIC = StateLayout(
     name="coupled_relative_ric",
     state_names=(
@@ -280,54 +229,63 @@ CLASSICAL_RELATIVE_ELEMENTS = StateLayout(
     ),
 )
 
-CARTESIAN_MASS = StateLayout(
-    name="cartesian_mass",
-    state_names=(*_CARTESIAN_STATES, "mass"),
-    state_groups=(*_CARTESIAN_GROUPS, ("mass", (6,))),
-)
 
-CARTESIAN_MASS_THRUST = StateLayout(
-    name="cartesian_mass_thrust",
-    state_names=(*_CARTESIAN_STATES, "mass"),
-    control_names=("thrust_x", "thrust_y", "thrust_z"),
-    state_groups=(*_CARTESIAN_GROUPS, ("mass", (6,))),
-    control_groups=(("thrust", (0, 1, 2)),),
-)
+def _with_mass(base: StateLayout) -> StateLayout:
+    return replace(
+        base,
+        name=base.name + "_mass",
+        state_names=(*base.state_names, "mass"),
+        state_groups=(*base.state_groups, ("mass", (base.state_dim,))),
+        linked_states=(*base.linked_states, ("mass", "M")),
+    )
 
-CARTESIAN_MASS_FIXED_THRUST = StateLayout(
-    name="cartesian_mass_fixed_thrust",
-    state_names=CARTESIAN_MASS.state_names,
-    control_names=("throttle",),
-    state_groups=CARTESIAN_MASS.state_groups,
-    control_groups=(("throttle", (0,)),),
-)
 
-_CARTESIAN_MASS_ATTITUDE_STATES = (
-    *CARTESIAN_MASS.state_names,
-    "yaw",
-    "pitch",
-    "roll",
-)
-_CARTESIAN_MASS_ATTITUDE_GROUPS = (
-    *CARTESIAN_MASS.state_groups,
-    ("attitude", (7, 8, 9)),
-)
+def _with_vector_thrust(base: StateLayout) -> StateLayout:
+    return replace(
+        base,
+        name=base.name + "_thrust",
+        control_names=("thrust_x", "thrust_y", "thrust_z"),
+        control_groups=(("thrust", (0, 1, 2)),),
+    )
 
-CARTESIAN_MASS_EULER_THRUST = StateLayout(
-    name="cartesian_mass_euler_thrust",
-    state_names=_CARTESIAN_MASS_ATTITUDE_STATES,
-    control_names=("throttle", "yaw_rate", "pitch_rate", "roll_rate"),
-    state_groups=_CARTESIAN_MASS_ATTITUDE_GROUPS,
-    control_groups=(
-        ("throttle", (0,)),
-        ("attitude_rate", (1, 2, 3)),
-    ),
-)
 
-CARTESIAN_MASS_EULER_COAST = StateLayout(
-    name="cartesian_mass_euler_coast",
-    state_names=_CARTESIAN_MASS_ATTITUDE_STATES,
-    control_names=("yaw_rate", "pitch_rate", "roll_rate"),
-    state_groups=_CARTESIAN_MASS_ATTITUDE_GROUPS,
-    control_groups=(("attitude_rate", (0, 1, 2)),),
-)
+def _with_fixed_thrust(base: StateLayout) -> StateLayout:
+    return replace(
+        base,
+        name=base.name + "_fixed_thrust",
+        control_names=("throttle",),
+        control_groups=(("throttle", (0,)),),
+    )
+
+
+def _with_euler_rates(base: StateLayout, *, powered: bool) -> StateLayout:
+    angles = tuple(range(base.state_dim, base.state_dim + 3))
+    rates = ("yaw_rate", "pitch_rate", "roll_rate")
+    if powered:
+        controls = ("throttle", *rates)
+        groups = (("throttle", (0,)), ("attitude_rate", (1, 2, 3)))
+    else:
+        controls = rates
+        groups = (("attitude_rate", (0, 1, 2)),)
+    return replace(
+        base,
+        name=base.name + ("_euler_thrust" if powered else "_euler_coast"),
+        state_names=(*base.state_names, "yaw", "pitch", "roll"),
+        state_groups=(*base.state_groups, ("attitude", angles)),
+        linked_states=(*base.linked_states, ("attitude", "Attitude")),
+        control_names=controls,
+        control_groups=groups,
+    )
+
+
+CARTESIAN_MASS = _with_mass(CARTESIAN)
+CARTESIAN_MASS_THRUST = _with_vector_thrust(CARTESIAN_MASS)
+CARTESIAN_MASS_FIXED_THRUST = _with_fixed_thrust(CARTESIAN_MASS)
+CARTESIAN_MASS_EULER_THRUST = _with_euler_rates(CARTESIAN_MASS, powered=True)
+CARTESIAN_MASS_EULER_COAST = _with_euler_rates(CARTESIAN_MASS, powered=False)
+
+COUPLED_RELATIVE_ECI_MASS = _with_mass(COUPLED_RELATIVE_ECI)
+COUPLED_RELATIVE_ECI_MASS_THRUST = _with_vector_thrust(COUPLED_RELATIVE_ECI_MASS)
+COUPLED_RELATIVE_ECI_MASS_FIXED_THRUST = _with_fixed_thrust(COUPLED_RELATIVE_ECI_MASS)
+COUPLED_RELATIVE_ECI_MASS_EULER_THRUST = _with_euler_rates(COUPLED_RELATIVE_ECI_MASS, powered=True)
+COUPLED_RELATIVE_ECI_MASS_EULER_COAST = _with_euler_rates(COUPLED_RELATIVE_ECI_MASS, powered=False)

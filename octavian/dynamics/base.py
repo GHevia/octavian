@@ -44,3 +44,12 @@ class DynamicsModel(ABC):
     @abstractmethod
     def build_ode(self, context: DynamicsContext) -> Any:
         """Construct a fresh ASSET ODE for this solve."""
+
+    def asset_units(
+        self, context: DynamicsContext, layout: StateLayout, scaling: SolverScaling
+    ) -> dict[str, float]:
+        """Supply ASSET scales for the model's named variables."""
+        units = {"R": scaling.length_m, "V": scaling.velocity_mps, "t": scaling.time_s}
+        if layout.has_state_group("mass"):
+            units["M"] = scaling.mass_kg
+        return units
