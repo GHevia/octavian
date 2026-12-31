@@ -54,6 +54,8 @@ constraints:
   and equatorial targets, with explicit FPA/speed/Cartesian alternatives;
 - `composable/earth_centered/11e_mean_element_propagation.py` — first-order mean
   J2 propagation, paired osculating transforms, and a numerical comparison;
+- `composable/earth_centered/11f_leo_to_geo.py` — minimum-time LEO to GEO
+  spiral with mesh refinement;
 - earth-centered examples 11–13 — low-thrust orbit raising, thrust-attitude
   representations, and cannonball drag/SRP;
 - earth-centered examples 14–15 — 8×8 EGM2008 with Sun/Moon gravity and model comparison;

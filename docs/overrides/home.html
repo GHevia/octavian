@@ -1,0 +1,75 @@
+{% extends "main.html" %}
+{% block content %}
+<div class="landing">
+  <section class="intro split">
+    <div>
+      <span class="kicker">Open-source Python toolkit</span>
+      <h1><img src="{{ config.theme.logo | url }}" alt=""><span>{{ config.site_name }}</span></h1>
+      <p class="tagline">{{ config.site_description }}</p>
+      <p>Design missions in Python, optimize maneuvers with ASSET and explore the resulting trajectories in 3D.</p>
+      <div class="actions">
+        <a href="{{ 'tutorials/getting-started/' | url }}">Get Started →</a>
+        <a href="{{ 'examples/' | url }}">Explore Examples</a>
+        <a href="{{ config.repo_url }}">GitHub ↗</a>
+      </div>
+    </div>
+    <a class="orbit" href="{{ 'examples/hero/' | url }}">
+      <img fetchpriority="high" src="{{ hero | url }}" alt="Optimized equatorial spiral from low Earth orbit to geostationary orbit">
+      <span>LEO → GEO &nbsp; / &nbsp; Minimum-time spiral ↗</span>
+    </a>
+  </section>
+  <section class="install">
+    <span class="kicker">Install</span>
+    <code>pip install octavian</code>
+    <button class="md-clipboard" type="button" data-clipboard-text="pip install octavian" aria-label="Copy installation command"></button>
+    <a href="{{ 'tutorials/getting-started/' | url }}">Installation guide &amp; ASSET requirements →</a>
+  </section>
+  <section>
+    <h2>Capabilities</h2>
+    <div class="capabilities" id="perturbations">
+      {% for title, path in [
+        ('Impulsive trajectory optimization', 'examples/hohmann/'),
+        ('Finite-burn and low-thrust optimization', 'tutorials/thrust-control/'),
+        ('Rendezvous and proximity operations', 'relative/'),
+        ('Cislunar trajectory design', 'tutorials/cislunar-cr3bp/'),
+        ('Orbital dynamics and propagation', 'tutorials/propagation/'),
+        ('Visualization and trajectory export', 'tutorials/output-files/'),
+        ('J2 and EGM2008 gravity', 'tutorials/spherical-harmonics/'),
+        ('Solar and lunar gravity', 'tutorials/propagation/#inertial-propagation-with-optional-perturbations'),
+        ('Drag and solar radiation pressure', 'tutorials/cannonball-forces/')
+      ] %}
+      <a href="{{ path | url }}"><span>0{{ loop.index }}</span>{{ title }}</a>
+      {% endfor %}
+    </div>
+  </section>
+  <section>
+    <h2>Python-first mission design</h2>
+    <p>Set two circular boundary states and let the solver choose the transfer time.</p>
+    <div class="split">
+      <div>{{ page.content }}</div>
+      <a class="orbit" href="{{ 'examples/hohmann/' | url }}">
+        <img loading="lazy" src="{{ missions.hohmann.image | url }}" alt="Hohmann transfer in the equatorial plane">
+        <span>Hohmann transfer &nbsp; / &nbsp; ECI XY ↗</span>
+      </a>
+    </div>
+    <a href="{{ missions.hohmann.source }}">Complete executable example ↗</a>
+  </section>
+  <section>
+    <h2>Featured examples</h2>
+    {% include "cards.html" %}
+    <a href="{{ 'examples/' | url }}">Browse all examples →</a>
+  </section>
+  <section>
+    <h2>Open-source project</h2>
+    <p>Report issues on GitHub or follow the contribution guide to set up a development environment, run tests and submit a pull request.</p>
+    <div class="resources">
+      <a href="{{ config.repo_url }}">GitHub</a>
+      <a href="https://pypi.org/project/octavian/">PyPI</a>
+      <a href="{{ config.repo_url }}/blob/dev/CONTRIBUTING.md">Contribute</a>
+      <a href="{{ config.repo_url }}/blob/dev/LICENSE">MIT license</a>
+      <a href="{{ 'tutorials/development-environment/' | url }}">Dependencies</a>
+      <a href="{{ 'release-notes/' | url }}">Release notes</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

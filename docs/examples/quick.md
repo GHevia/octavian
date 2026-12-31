@@ -65,7 +65,7 @@ Expected output:
 - Printed solution summary.
 - `traj_quick_hohmann_transfer.html`.
 
-Screenshot placeholder: `docs/assets/screenshots/quick-01-hohmann-transfer.png`.
+[Inspect the solved Hohmann transfer and its reference orbits](hohmann.md).
 
 ## 02: Precoast Plus Circular-Orbit Transfer
 

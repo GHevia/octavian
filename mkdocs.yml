@@ -1,10 +1,16 @@
-site_name: Octavian
+site_name: OCTAVIAN
 site_description: Trajectory optimization and astrodynamics in Python.
 site_url: https://octavianastro.org/
 repo_url: https://github.com/GHevia/octavian
 
+exclude_docs: |
+  /overrides/
+
 theme:
-  name: readthedocs
+  name: material
+  custom_dir: docs/overrides
+  font: false
+  features: [navigation.tabs, navigation.indexes, content.code.copy, search.highlight]
   logo: assets/octavian_logo.PNG
   favicon: assets/octavian_logo.PNG
 
@@ -19,27 +25,54 @@ plugins:
             show_root_heading: true
             show_signature_annotations: true
 
+hooks:
+  - tools/website_plots.py
+extra_css: [assets/site.css]
+extra_javascript:
+  - assets/plots.js
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.arithmatex:
+      generic: true
+  - toc:
+      permalink: true
+
 nav:
   - Home: index.md
   - Getting Started: tutorials/getting-started.md
-  - Release Notes: release-notes.md
-  - Feature Guide: feature-guide.md
-  - Analysis Propagation: tutorials/propagation.md
-  - Development Environment: tutorials/development-environment.md
-  - JSON And YAML Missions: tutorials/config-files.md
-  - Mission Patterns: tutorials/mission-patterns.md
-  - Thrust Direction And Attitude: tutorials/thrust-control.md
-  - Spherical-Harmonic Gravity: tutorials/spherical-harmonics.md
-  - Cannonball Drag And SRP: tutorials/cannonball-forces.md
-  - Cislunar CR3BP: tutorials/cislunar-cr3bp.md
-  - Output And Visualization: tutorials/output-files.md
-  - Concepts: concepts.md
-  - Developer Architecture: developer-architecture.md
-  - Project Principles: project-principles.md
+  - Documentation:
+      - Concepts and mission architecture:
+          - Feature guide: feature-guide.md
+          - Concepts: concepts.md
+      - Mission construction:
+          - Mission patterns: tutorials/mission-patterns.md
+          - JSON and YAML missions: tutorials/config-files.md
+          - Thrust direction and attitude: tutorials/thrust-control.md
+      - Dynamics and propagation:
+          - Analysis propagation: tutorials/propagation.md
+          - Spherical-harmonic gravity: tutorials/spherical-harmonics.md
+          - Cannonball drag and SRP: tutorials/cannonball-forces.md
+      - Constraints and objectives: constraints.md
+      - Relative motion: relative.md
+      - Cislunar dynamics: tutorials/cislunar-cr3bp.md
+      - Output and visualization: tutorials/output-files.md
+      - Developer documentation:
+          - Development environment: tutorials/development-environment.md
+          - Developer architecture: developer-architecture.md
+          - GitHub Pages: publishing.md
   - Examples:
-      - Capability Index: examples/index.md
+      - examples/index.md
+      - LEO to GEO spiral: examples/hero.md
+      - Hohmann transfer: examples/hohmann.md
+      - Low-thrust orbit raising: examples/raising.md
+      - Relative rendezvous: examples/rendezvous.md
+      - Earth–Moon periodic orbit families: examples/family.md
       - Quick API: examples/quick.md
       - Composable API: examples/composable.md
-      - Cislunar Design Guide: examples/cislunar.md
-  - GitHub Pages: publishing.md
+      - Cislunar design guide: examples/cislunar.md
   - API Reference: api.md
+  - About:
+      - Project overview: overview.md
+      - Project principles: project-principles.md
+      - Release notes: release-notes.md

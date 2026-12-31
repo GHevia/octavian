@@ -1,4 +1,9 @@
-# Example Capability Index
+---
+title: Examples
+template: gallery.html
+---
+
+## Example Capability Index
 
 Octavian's examples are executable mission-design guides, not isolated API
 snippets. Start with the row that matches the task you are trying to perform,
@@ -42,6 +47,11 @@ trajectory stay in CR3BP distance, velocity, and time units.
 | Plot maneuvers | `examples/composable/earth_centered/05_plot_with_maneuvers.py` | Interactive maneuver markers. |
 | Form a three-burn transfer | `examples/composable/earth_centered/06_precoast_impulsive_link_3burn.py` | Three phases and three impulses. |
 | Target orbital elements | `examples/composable/earth_centered/07_terminal_orbital_elements.py` | Semi-major axis, eccentricity, and inclination constraints. |
+
+### Finite and low thrust
+
+| Task | Example | Capabilities |
+| --- | --- | --- |
 | Use finite chemical burns and J2 | `examples/composable/earth_centered/08_chemical_burn_j2.py` | Mass depletion, finite thrust, J2. |
 | Compare impulses with finite burns | `examples/composable/earth_centered/09_impulse_vs_chemical_burn.py` | Model-fidelity comparison. |
 | Add ephemeris third bodies | `examples/composable/earth_centered/10_sun_moon_perturbations.py` | 8×8 Earth harmonics, BSP-driven Sun/Moon gravity, and epoch handling. |
@@ -50,6 +60,7 @@ trajectory stay in CR3BP distance, velocity, and time units.
 | Continue low thrust with perturbations | `examples/composable/earth_centered/11c_low_thrust_perturbation_continuation.py` | Reuse solved mass/control histories through J2, 8×8 gravity, and Sun/Moon stages. |
 | Target a circular equatorial orbit | `examples/composable/earth_centered/11d_circular_equatorial_target.py` | Exact e=0 and i=0 targets, FPA, speed, and z/vz alternatives. |
 | Propagate mean J2 elements | `examples/composable/earth_centered/11e_mean_element_propagation.py` | Paired osculating transforms, secular propagation, and numerical model comparison. |
+| [Spiral from LEO to GEO](hero.md) | `examples/composable/earth_centered/11f_leo_to_geo.py` | Minimum time, mass depletion, mesh refinement. |
 | Choose thrust frames and attitude coordinates | `examples/composable/earth_centered/12_thrust_frames_and_attitude.py` | Free vector, fixed direction, Euler angles, slew limits. |
 | Add cannonball drag and SRP | `examples/composable/earth_centered/13_cannonball_drag_srp.py` | J2, exponential atmosphere, cannonball properties, BSP Sun. |
 
