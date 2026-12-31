@@ -125,7 +125,7 @@ examples. They select previews and add mobile sizing and `assets/plot-layout.js`
 to the built copies of the raw HTML exports. Plotly loads from its CDN.
 The static view remains available if WebGL or the network is unavailable.
 
-The home, gallery and showcase templates in `overrides/` share `cards.html`
+The home, gallery and showcase templates in `docs/overrides/` share `cards.html`
 and `docs/assets/site.css`. Keep the trajectory comment in each showcase
 where the iframe belongs. `docs/assets/plots.js` enables full screen where
 supported. Open a showcase at phone and desktop widths after updating a plot.

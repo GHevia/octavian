@@ -3,9 +3,12 @@ site_description: Trajectory optimization and astrodynamics in Python.
 site_url: https://octavianastro.org/
 repo_url: https://github.com/GHevia/octavian
 
+exclude_docs: |
+  /overrides/
+
 theme:
   name: material
-  custom_dir: overrides
+  custom_dir: docs/overrides
   font: false
   features: [navigation.tabs, navigation.indexes, content.code.copy, search.highlight]
   logo: assets/octavian_logo.PNG

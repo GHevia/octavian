@@ -131,3 +131,4 @@
 .landing .intro > div { container-type: inline-size; }
 .landing h1 { display: flex; align-items: center; gap: .16em; font-size: 14.5cqw; letter-spacing: -.025em; line-height: 1.1; margin: .5rem 0; }
 .landing h1 img { width: 1.24em; height: 1.24em; }
+.landing h1 span::first-letter { font-size: 1.1em; }
