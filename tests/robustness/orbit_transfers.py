@@ -170,9 +170,7 @@ def _generate_transfer_scenario(case_index: int, case_seed: int) -> TransferScen
         _orbital_period_s(final_shape.a_m),
     )
     uses_precoast = case_index % 3 != 0
-    precoast_bounds_s = (
-        (1.0, max(120.0, 0.12 * reference_period_s)) if uses_precoast else None
-    )
+    precoast_bounds_s = (1.0, max(120.0, 0.12 * reference_period_s)) if uses_precoast else None
     tof_lower_s = max(600.0, 0.22 * reference_period_s)
     tof_upper_s = max(tof_lower_s + 1_800.0, 1.35 * reference_period_s)
 
@@ -319,9 +317,7 @@ def build_transfer_mission(
         phases = [transfer]
     else:
         precoast_variables = (
-            [variables.ImpulsiveDeltaV(where="Front")]
-            if scenario.link_kind == "continuous"
-            else []
+            [variables.ImpulsiveDeltaV(where="Front")] if scenario.link_kind == "continuous" else []
         )
         precoast = Phase(
             name="precoast",
@@ -342,11 +338,7 @@ def build_transfer_mission(
             spacecraft=spacecraft,
             dynamics=dynamics,
             previous=precoast,
-            link=(
-                links.impulsive()
-                if scenario.link_kind == "impulsive"
-                else links.continuous()
-            ),
+            link=(links.impulsive() if scenario.link_kind == "impulsive" else links.continuous()),
             tof_bounds_s=scenario.tof_bounds_s,
             tof_is_relative=scenario.tof_is_relative,
             constraints=[constraints.state(final_state, where="Back")],
@@ -380,7 +372,12 @@ def solution_checks(scenario: TransferScenario, solution) -> dict[str, float | i
     if np.any(np.diff(trajectory[:, 6]) < -1.0e-8):
         raise AssertionError("solution time is not monotonic")
 
-    _, final_state = scenario.boundary_states()
+    initial_state, final_state = scenario.boundary_states()
+    departure_error_m = float(np.linalg.norm(trajectory[0, :3] - initial_state.r_m))
+    if departure_error_m > 100.0:
+        raise AssertionError(f"departure position error {departure_error_m:.3f} m exceeds 100 m")
+    if len(solution.result.maneuvers) != 2:
+        raise AssertionError("expected both departure and arrival maneuvers")
     terminal_position_error_m = float(
         np.linalg.norm(trajectory[-1, 0:3] - np.asarray(final_state.r_m, dtype=float))
     )

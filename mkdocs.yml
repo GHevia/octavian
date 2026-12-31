@@ -1,6 +1,6 @@
 site_name: Octavian
 site_description: Trajectory optimization and astrodynamics in Python.
-site_url: https://ghevia.github.io/octavian/
+site_url: https://octavianastro.org/
 repo_url: https://github.com/GHevia/octavian
 
 theme:
@@ -22,6 +22,7 @@ plugins:
 nav:
   - Home: index.md
   - Getting Started: tutorials/getting-started.md
+  - Release Notes: release-notes.md
   - Feature Guide: feature-guide.md
   - Analysis Propagation: tutorials/propagation.md
   - Development Environment: tutorials/development-environment.md

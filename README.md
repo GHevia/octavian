@@ -4,7 +4,7 @@
 
 # Octavian
 
-[Octavian](https://ghevia.github.io/octavian/) is a Python-first astrodynamics / trajectory-optimization toolkit built
+[Octavian](https://octavianastro.org/) is a Python-first astrodynamics / trajectory-optimization toolkit built
 on **ASSET (asset_asrl)**. 
 
 This package includes:
@@ -28,7 +28,7 @@ This package includes:
   markers, RIC state/range/solar phase, and inertial state/elements.
 - STK ``.e``, CCSDS OEM, SPICE BSP/SPK, and CSV trajectory exports with
   explicit epoch, frame, center, and object metadata.
-- [Mean J2 propagation](https://ghevia.github.io/octavian/tutorials/propagation/#mean-elements-and-short-period-reconstruction) with classical inputs and conversions to and from osculating Cartesian states.
+- [Mean J2 propagation](https://octavianastro.org/tutorials/propagation/#mean-elements-and-short-period-reconstruction) with classical inputs and conversions to and from osculating Cartesian states.
 - A consolidated `octavian.propagate` namespace for two-body, CWH, exact RIC,
   coupled relative, relative-element, and CR3BP analysis histories.
 - Dimensional and canonical Earth–Moon/general CR3BP propagation, composable
@@ -68,7 +68,7 @@ conda run --name octavian-dev python -m pip install --no-user -e ".[dev]"
 conda run --name octavian-dev python -m octavian.diagnostics
 ```
 
-See the hosted [Development Environment](https://ghevia.github.io/octavian/tutorials/development-environment/)
+See the hosted [Development Environment](https://octavianastro.org/tutorials/development-environment/)
 guide for
 the platform support boundary, daily commands, dependency tiers, and the
 recommended environment pattern for other projects. Windows also supports a
@@ -84,7 +84,7 @@ python -m octavian.diagnostics
 
 Supported Linux/Windows Python 3.10–3.12 wheels include the compiled gravity
 backend; installing a wheel needs no compiler or separate native package. See
-[Native build setup](https://ghevia.github.io/octavian/tutorials/spherical-harmonics/#editable-and-source-installations)
+[Native build setup](https://octavianastro.org/tutorials/spherical-harmonics/#editable-and-source-installations)
 for source prerequisites, rebuilding C++ changes, and the explicit Python-only option.
 
 For a standard installed package with the Plotly and Matplotlib backends:
@@ -135,12 +135,12 @@ Import `save_trajectory_image` (or its relative/CR3BP counterpart) from
 Equatorial transfers and planar Lyapunov orbits use equal-scale 2D XY views;
 inclined transfers and relative safety ellipses use 3D views. For examples,
 output filenames, and figure customization, see the
-[static plotting guide](https://ghevia.github.io/octavian/tutorials/output-files/#matplotlib-example-gallery).
+[static plotting guide](https://octavianastro.org/tutorials/output-files/#matplotlib-example-gallery).
 Quick examples 01–04 and composable Earth-centered examples 01, 02, 03, 05,
 06, 08, and 11 overlay reference orbits propagated from their boundary states.
 Use `propagate.inertial(...)` for Cartesian propagation with optional J2,
 third-body gravity, drag, and SRP. Other examples overlay comparison transfers.
-Use the same `reference_trajectories` list with either backend; see the [reference-trajectory guide](https://ghevia.github.io/octavian/tutorials/output-files/#reference-trajectories).
+Use the same `reference_trajectories` list with either backend; see the [reference-trajectory guide](https://octavianastro.org/tutorials/output-files/#reference-trajectories).
 Install `octavian[viz]` first; set `MPLBACKEND=Agg` when running without a display.
 
 JSON works without another dependency. Install `octavian[yaml]` to load YAML
@@ -148,7 +148,7 @@ mission files. Both formats construct the same Python mission objects and use
 the same solvers as ordinary mission scripts.
 
 See the hosted
-[example capability index](https://ghevia.github.io/octavian/examples/) for a task-oriented map of
+[example capability index](https://octavianastro.org/examples/) for a task-oriented map of
 every executable example and mission pattern.
 
 Run every executable example with real solvers and isolated output directories:
@@ -163,7 +163,7 @@ This check is included in the normal test suite and CI.
 
 The docs are built with MkDocs and publish through GitHub Pages.
 Browse the public documentation at
-[ghevia.github.io/octavian](https://ghevia.github.io/octavian/).
+[octavianastro.org](https://octavianastro.org/).
 
 ```bash
 pip install -e ".[dev]"
@@ -175,6 +175,11 @@ When GitHub Pages is enabled for the repository with **Source: GitHub Actions**,
 the docs workflow publishes the site from pushes to `dev`.
 
 ## Development
+
+Start with the [contributor guide](https://github.com/GHevia/octavian/blob/dev/CONTRIBUTING.md)
+and the [architecture and test map](https://octavianastro.org/developer-architecture/).
+The Linux virtual environment uses `python -m pytest`. For Windows Conda, run
+the commands below from the checkout.
 
 ```bash
 conda run --name octavian-dev python -m pip install --no-user -e ".[dev]"
@@ -190,10 +195,10 @@ disk.
 
 ## Releasing
 
-Release versions are published from Git tags such as `v0.1.5` by GitHub Actions.
+GitHub Actions starts the PyPI publishing workflow on pushes to `dev` and on tags matching `v*`.
 Maintainer steps are documented in
 [RELEASING.md](https://github.com/GHevia/octavian/blob/dev/RELEASING.md).
 
 For published Earth spherical harmonics, `SphericalHarmonics.earth()` loads
 NGA EGM2008 through 200×200 offline, using the default compiled backend.
-See [Earth gravity and independent Actium/Orekit validation](https://ghevia.github.io/octavian/tutorials/spherical-harmonics/).
+See [Earth gravity and independent Actium/Orekit validation](https://octavianastro.org/tutorials/spherical-harmonics/).

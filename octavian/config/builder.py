@@ -118,9 +118,8 @@ def _build_mission(value: Mapping[str, Any]) -> Mission:
     _add_execution_options(mission_kwargs, mission_config)
     _add_numerical_options(mission_kwargs, mission_config)
 
-    mission = Mission(**mission_kwargs)
-    mission.validate()
-    return mission
+    # File loaders return a fully populated mission for callers inspecting the parsed fields.
+    return Mission(**mission_kwargs).with_defaults()
 
 
 def _add_execution_options(
@@ -298,6 +297,7 @@ def _build_one_phase(
         "link",
         "tof_bounds_s",
         "tof_is_relative",
+        "minimum_duration_s",
         "info",
         "initial_guess",
     }
@@ -338,6 +338,7 @@ def _build_one_phase(
         previous=previous,
         link=build_link(config["link"], f"{path}.link") if "link" in config else None,
         tof_bounds_s=optional_pair(config.get("tof_bounds_s"), f"{path}.tof_bounds_s"),
+        minimum_duration_s=float(config.get("minimum_duration_s", 0.1)),
         tof_is_relative=boolean(config.get("tof_is_relative", False), f"{path}.tof_is_relative"),
         info=dict(mapping(config.get("info", {}), f"{path}.info")),
         initial_guess=(

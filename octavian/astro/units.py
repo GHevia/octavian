@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 from ..coordinates import SolverScaling
+from ..specs import BoundaryState
 
 
 def default_scaling(spec: Any) -> SolverScaling:
@@ -16,40 +17,48 @@ def default_scaling(spec: Any) -> SolverScaling:
     endpoint-derived length, velocity, and time rules are preserved, with an
     optional mass scale read from ``mass_unit_kg``.
     """
-    configured = getattr(spec, "scaling", None)
-    if configured is not None:
-        if not isinstance(configured, SolverScaling):
+    scaling = getattr(spec, "scaling", None)
+    if scaling is not None:
+        if not isinstance(scaling, SolverScaling):
             raise TypeError("scaling must be a SolverScaling instance")
-        return configured
+        return scaling
 
-    radius_scale_m = max(np.linalg.norm(spec.x0.r_m), np.linalg.norm(spec.xf.r_m), 1.0)
-    velocity_scale_mps = max(np.linalg.norm(spec.x0.v_mps), np.linalg.norm(spec.xf.v_mps), 1.0)
-
-    if hasattr(spec, "tf_bounds_s"):
-        t_min_s, t_max_s = map(float, spec.tf_bounds_s)
-        average_time_s = 0.5 * (t_min_s + t_max_s)
-    else:
-        average_time_s = 10.0
-    time_scale_s = max(average_time_s / 10.0, 1.0)
-
-    return SolverScaling(
-        length_m=(
-            float(spec.r_unit_m)
-            if getattr(spec, "r_unit_m", None) is not None
-            else float(radius_scale_m)
-        ),
-        velocity_mps=(
-            float(spec.v_unit_mps)
-            if getattr(spec, "v_unit_mps", None) is not None
-            else float(velocity_scale_mps)
-        ),
-        time_s=(
-            float(spec.t_unit_s)
-            if getattr(spec, "t_unit_s", None) is not None
-            else float(time_scale_s)
-        ),
+    return endpoint_scaling(
+        spec.x0,
+        spec.xf,
+        getattr(spec, "tf_bounds_s", (0.0, 20.0)),
         mass_kg=float(getattr(spec, "mass_unit_kg", None) or 1.0),
+        length_m=getattr(spec, "r_unit_m", None),
+        velocity_mps=getattr(spec, "v_unit_mps", None),
+        time_s=getattr(spec, "t_unit_s", None),
     )
+
+
+def endpoint_scaling(
+    initial: BoundaryState,
+    final: BoundaryState,
+    time_bounds: tuple[float, float],
+    *,
+    scaling: SolverScaling | None = None,
+    mass_kg: float = 1.0,
+    length_m: float | None = None,
+    velocity_mps: float | None = None,
+    time_s: float | None = None,
+) -> SolverScaling:
+    """Derive missing units from endpoint magnitudes and the mean final time."""
+    if scaling is not None:
+        if not isinstance(scaling, SolverScaling):
+            raise TypeError("scaling must be a SolverScaling instance")
+        return scaling
+    if length_m is None:
+        length_m = max(np.linalg.norm(initial.r_m), np.linalg.norm(final.r_m), 1.0)
+    if velocity_mps is None:
+        velocity_mps = max(np.linalg.norm(initial.v_mps), np.linalg.norm(final.v_mps), 1.0)
+    if time_s is None:
+        lower, upper = map(float, time_bounds)
+        mean_time = 0.5 * (lower + upper)
+        time_s = max(mean_time / 10.0, 1.0)
+    return SolverScaling(length_m, velocity_mps, time_s, mass_kg)
 
 
 def default_units(spec: Any) -> tuple[float, float, float]:

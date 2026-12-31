@@ -142,13 +142,42 @@ def select_best_lambert_seed(
         by a tiny deterministic angle in the plane suggested by the boundary
         velocities. The optimization boundary remains the original position.
     """
+    times = flight_time_grid(tmin_s, tmax_s, n_tofs)
+    return select_lambert_seed_at_times(
+        r0_m=r0_m,
+        rf_m=rf_m,
+        v0_mps=v0_mps,
+        vf_mps=vf_mps,
+        mu_m3ps2=mu_m3ps2,
+        times_s=times,
+        nrevs=nrevs,
+    )
+
+
+def flight_time_grid(tmin_s: float, tmax_s: float, n_tofs: int) -> np.ndarray:
+    """Sample a closed interval, evaluating a fixed flight time only once."""
     tmin = float(tmin_s)
     tmax = float(tmax_s)
     if not (np.isfinite(tmin) and np.isfinite(tmax) and 0.0 < tmin <= tmax):
         raise ValueError("Require finite bounds with 0 < tmin_s <= tmax_s.")
     if int(n_tofs) < 2:
         raise ValueError("n_tofs must be >= 2.")
+    if tmin == tmax:
+        return np.array([tmin])
+    return np.linspace(tmin, tmax, int(n_tofs))
 
+
+def select_lambert_seed_at_times(
+    *,
+    r0_m: Vec3,
+    rf_m: Vec3,
+    v0_mps: Vec3,
+    vf_mps: Vec3,
+    mu_m3ps2: float,
+    times_s: Iterable[float],
+    nrevs: Sequence[int],
+) -> LambertSeed:
+    """Compare Lambert branches at the supplied positive flight times."""
     r0 = as_vec3(r0_m)
     rf = as_vec3(rf_m)
     v0 = as_vec3(v0_mps)
@@ -156,8 +185,7 @@ def select_best_lambert_seed(
     lambert_rf = _lambert_target_position(r0, rf, v0, vf)
 
     best: LambertSeed | None = None
-    times = [tmin] if tmin == tmax else np.linspace(tmin, tmax, int(n_tofs))
-    for tof in times:
+    for tof in times_s:
         for longway in (False, True):
             for nrev in nrevs:
                 rb_iter: Iterable[bool] = (True,) if int(nrev) == 0 else (False, True)

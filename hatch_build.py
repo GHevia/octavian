@@ -59,7 +59,10 @@ def build_environment():
         candidates = (
             ("clang-cl",) if sys.platform == "win32" else ("clang++", "clang++-18", "clang++-17")
         )
-        compiler = next((path for name in candidates if (path := shutil.which(name))), None)
+        for name in candidates:
+            compiler = shutil.which(name)
+            if compiler is not None:
+                break
         if compiler is None:
             raise RuntimeError(
                 "Building Octavian requires Clang (clang-cl and the Visual Studio C++ tools on Windows). "

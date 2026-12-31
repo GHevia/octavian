@@ -57,3 +57,27 @@ def test_executable_example(example: Path, tmp_path: Path) -> None:
     assert result.returncode == 0, f"{example.relative_to(ROOT)} failed:\n{output[-16000:]}"
     assert "Octavian result: NOT CONVERGED" not in output, output[-16000:]
     assert "Octavian solution: FAILED" not in output, output[-16000:]
+    if example.suffix == ".json":
+        assert "Octavian result:" in output
+        return
+
+    # Exercise the files users actually open, including examples with multiple plots.
+    if example.name == "01_ephemeris_files.py":
+        exports = tmp_path / "ephemeris_output"
+        for suffix in ("e", "oem", "bsp", "csv"):
+            assert (exports / f"transfer.{suffix}").stat().st_size > 0
+    elif example.name == "02_matplotlib_plots.py":
+        for name in ("trajectory_3d", "trajectory_xy", "diagnostics"):
+            assert (tmp_path / f"matplotlib_{name}.png").read_bytes().startswith(b"\x89PNG")
+    elif example.name not in {
+        "05_sun_centered_transfer.py",
+        "08_propagation_models.py",
+        "15_spherical_harmonics.py",
+        "18_relative_representations.py",
+        "21_exact_ric_formulations.py",
+    }:
+        plots = list(tmp_path.rglob("*.html"))
+        assert plots, f"{example.name} did not produce a plot"
+        for plot in plots:
+            with plot.open("rb") as stream:
+                assert b"<html" in stream.read(512).lower(), plot

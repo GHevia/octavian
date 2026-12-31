@@ -15,25 +15,19 @@ from octavian import (
     state,
 )
 from octavian._asset import vf
+from octavian.compiler.third_bodies import phase_ephemeris_body_names, phase_third_body_names
 from octavian.dynamics import (
     SUN_MU_M3PS2,
     PerturbedECI,
     ThirdBodyTable,
 )
+from octavian.dynamics.selection import ode_for_phase
 from octavian.forces import (
     ASTRONOMICAL_UNIT_M,
+    EARTH_EXPONENTIAL_ATMOSPHERE,
     SOLAR_PRESSURE_AT_1_AU_NPM2,
     cannonball_drag_acceleration,
     cannonball_srp_acceleration,
-)
-from octavian.relative.dynamics import (
-    CoupledRelativeMassCoastODE,
-    FiniteThrustRelativeODE,
-)
-from octavian.solvers.compiler.phase_compiler import ode_for_phase
-from octavian.solvers.third_bodies import (
-    phase_ephemeris_body_names,
-    phase_third_body_names,
 )
 
 
@@ -67,8 +61,8 @@ def test_exponential_atmosphere_matches_reference_density_and_scale_height() -> 
         rotation_rate_radps=0.0,
     )
 
-    assert atmosphere.density_kgpm3(400_000.0) == pytest.approx(1.0e-12)
-    assert atmosphere.density_kgpm3(450_000.0) == pytest.approx(1.0e-12 / np.e)
+    assert atmosphere.density_kgpm3(400_000.0) == pytest.approx(1.0e-12, abs=0.0, rel=1e-10)
+    assert atmosphere.density_kgpm3(450_000.0) == pytest.approx(1.0e-12 / np.e, abs=0.0, rel=1e-10)
 
 
 def test_drag_uses_velocity_relative_to_the_corotating_atmosphere() -> None:
@@ -189,11 +183,23 @@ def test_relative_finite_burn_and_mass_coast_share_cannonball_forces() -> None:
         dynamics=dynamics,
     )
 
-    assert isinstance(ode_for_phase(burn), FiniteThrustRelativeODE)
-    assert isinstance(
-        ode_for_phase(coast, carries_mass=True),
-        CoupledRelativeMassCoastODE,
-    )
+    # At this point gravity is purely radial. With zero thrust, the y
+    # acceleration isolates drag for each spacecraft, including its own mass.
+    state_row = np.concatenate([chief_state.r_m, chief_state.v_mps])
+    row = np.r_[state_row, state_row, deputy.initial_mass_kg, 0.0]
+    burn_rates = ode_for_phase(burn).vf().compute(np.r_[row, 0.0, 0.0, 0.0])
+    coast_rates = ode_for_phase(coast, carries_mass=True).vf().compute(row)
+    for vehicle, index in ((chief, 4), (deputy, 10)):
+        expected = cannonball_drag_acceleration(
+            chief_state.r_m,
+            chief_state.v_mps,
+            mass_kg=vehicle.initial_mass_kg,
+            central_body_radius_m=dynamics.central_body_radius_m,
+            cannonball=vehicle.cannonball,
+            atmosphere=EARTH_EXPONENTIAL_ATMOSPHERE,
+        )
+        assert expected[1] < 0
+        np.testing.assert_allclose([burn_rates[index], coast_rates[index]], expected[1], rtol=1e-9)
 
 
 @pytest.mark.parametrize(

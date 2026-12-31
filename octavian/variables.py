@@ -3,19 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar, Literal
+from typing import ClassVar
 
-Where = Literal["Front", "Back"]
-
-
-def _normalize_where(where: str) -> Where:
-    """Normalize user spelling variants for boundary locations."""
-    normalized = (where or "").strip().lower()
-    if normalized in ("front", "start", "initial", "t0"):
-        return "Front"
-    if normalized in ("back", "end", "final", "tf"):
-        return "Back"
-    raise ValueError(f"Unknown where={where!r}. Use 'front' or 'back'.")
+from .events import BoundaryWhere as Where
+from .events import normalize_boundary
 
 
 class Variable:
@@ -37,7 +28,7 @@ class ImpulsiveDeltaV(Variable):
     where: Where = "Front"
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "where", _normalize_where(self.where))
+        object.__setattr__(self, "where", normalize_boundary(self.where))
 
 
 def impulsive_delta_v(*, at: str = "Front") -> ImpulsiveDeltaV:

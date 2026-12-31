@@ -4,19 +4,13 @@ import numpy as np
 import pytest
 
 from octavian import constraints
+from octavian.compiler.relative_geometry import relative_constraint_report_rows
 from octavian.coordinates import (
     COUPLED_RELATIVE_ECI,
     COUPLED_RELATIVE_RIC,
     DAMICO_RELATIVE_ELEMENTS,
 )
 from octavian.relative import ClassicalRelativeOrbitalElements
-from octavian.solvers.compiler.relative_constraint_compiler import (
-    relative_constraint_report_rows,
-)
-from octavian.solvers.compiler.relative_state_constraint_compiler import (
-    apply_native_relative_constraint,
-    relative_state_constraint_report_rows,
-)
 
 
 def test_relative_constraint_factories_normalize_geometry() -> None:
@@ -195,11 +189,10 @@ def test_native_relative_vector_constraint_uses_direct_roe_indices() -> None:
     elements = np.asarray([1e-4, -0.01, 2e-4, 3e-4, -4e-4, 5e-4])
     constraint = constraints.relative_orbital_elements(elements, where="Front")
 
-    apply_native_relative_constraint(
-        phase,
-        constraint,
-        DAMICO_RELATIVE_ELEMENTS,
+    context = constraints.ConstraintApplicationContext(
+        layout=DAMICO_RELATIVE_ELEMENTS, is_relative_phase=True
     )
+    constraint.apply(phase, context)
 
     assert phase.boundaries[0][0:2] == ("Front", (0, 1, 2, 3, 4, 5))
     np.testing.assert_allclose(phase.boundaries[0][2], elements)
@@ -207,11 +200,10 @@ def test_native_relative_vector_constraint_uses_direct_roe_indices() -> None:
 
 def test_ric_constraint_rejects_coupled_eci_conversion() -> None:
     with pytest.raises(ValueError, match="RIC component constraints"):
-        apply_native_relative_constraint(
-            _NativeConstraintPhase(),
-            constraints.ric_state("R", 0.0),
-            COUPLED_RELATIVE_ECI,
+        context = constraints.ConstraintApplicationContext(
+            layout=COUPLED_RELATIVE_ECI, is_relative_phase=True
         )
+        constraints.ric_state("R", 0.0).apply(_NativeConstraintPhase(), context)
 
 
 def test_native_relative_constraint_report_uses_selected_state_index() -> None:
@@ -219,12 +211,10 @@ def test_native_relative_constraint_report_uses_selected_state_index() -> None:
     trajectory[:, 12] = [0.0, 100.0]
     trajectory[-1, 7] = -25.0
     declared = constraints.ric_state("I", -25.0, where="Back")
-    rows = relative_state_constraint_report_rows(
-        phase_name="native_ric",
-        constraint=declared,
-        native_trajectory=trajectory,
-        layout=COUPLED_RELATIVE_RIC,
+    report = constraints.ConstraintReportContext(
+        "native_ric", trajectory, trajectory, None, COUPLED_RELATIVE_RIC, 0.0
     )
+    rows = declared.report(report)
 
     assert rows[0]["constraint"] == "ric_I"
     assert rows[0]["actual"] == pytest.approx(-25.0)

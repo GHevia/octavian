@@ -12,7 +12,7 @@ from octavian import (
     state,
 )
 from octavian.astro import classical_to_cartesian
-from octavian.relative import RelativeOrbitalElements, RelativePropagationResult
+from octavian.relative import RelativeOrbitalElements, absolute_to_relative_history
 
 
 def _chief_state():
@@ -71,10 +71,13 @@ def test_propagate_namespace_couples_absolute_relative_states() -> None:
         max_step_s=2.0,
     )
 
-    assert isinstance(result, RelativePropagationResult)
-    assert result.relative_trajectory_ric.shape == (2, 7)
-    assert result.chief_trajectory_eci.shape == (2, 7)
-    assert result.deputy_trajectory_eci.shape == (2, 7)
+    expected_chief = propagate.two_body(chief, [0.0, 60.0], mu_m3ps2=EARTH.mu_m3ps2)
+    np.testing.assert_allclose(result.chief_trajectory_eci, expected_chief, rtol=1e-10, atol=1e-6)
+    recovered = absolute_to_relative_history(
+        result.chief_trajectory_eci, result.deputy_trajectory_eci
+    )
+    np.testing.assert_allclose(recovered, result.relative_trajectory_ric, atol=1e-7)
+    np.testing.assert_allclose(recovered[0, :3], relative_initial.r_m, atol=1e-7)
 
 
 def test_propagate_relative_elements_returns_native_and_ric_views() -> None:

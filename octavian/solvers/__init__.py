@@ -1,8 +1,8 @@
 """Optimization solvers."""
 
+from ..results import RendezvousResult
 from .options import SolverOptions
 from .preconfigured import (
-    RendezvousResult,
     solve,
     solve_two_impulse_free_time,
     solve_two_impulse_precoast,

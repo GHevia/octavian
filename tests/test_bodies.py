@@ -4,7 +4,7 @@ import pytest
 
 from octavian import EARTH, MOON, SUN, Dynamics, state, two_burn_rendezvous
 from octavian.bodies import CATALOG, CelestialBody, resolve
-from octavian.runner import _mission_to_rendezvous_spec
+from octavian.compiler import resolve_mission
 
 
 def test_catalog_resolves_names_and_aliases() -> None:
@@ -47,6 +47,6 @@ def test_quick_builder_accepts_central_body_name() -> None:
     assert dynamics.mu_m3ps2 == SUN.mu_m3ps2
     assert dynamics.frame == SUN.inertial_frame()
 
-    spec = _mission_to_rendezvous_spec(mission)
-    assert spec.central_body_name == "sun"
-    assert spec.frame.origin == "sun"
+    resolved = resolve_mission(mission)
+    assert resolved.mu_m3ps2 == SUN.mu_m3ps2
+    assert resolved.phases[0].phase.dynamics.frame.origin == "sun"

@@ -62,7 +62,10 @@ def _basic_config() -> dict:
 
 
 def test_mapping_builds_the_public_mission_objects() -> None:
-    mission = load_mission_mapping(_basic_config())
+    config = _basic_config()
+    original = json.dumps(config, sort_keys=True)
+    mission = load_mission_mapping(config)
+    assert json.dumps(config, sort_keys=True) == original
 
     assert mission.name == "Config fixture"
     assert mission.spacecraft["vehicle"].initial_mass_kg == pytest.approx(550.0)
@@ -331,13 +334,6 @@ def test_low_thrust_guess_and_orbital_constraints_are_declarative() -> None:
         "inclination_deg",
     ]
     assert mission.objectives[0].kind == "propellant"
-
-
-def test_json_round_trip_input_remains_plain_data() -> None:
-    config = _basic_config()
-    mission = load_mission_mapping(json.loads(json.dumps(config)))
-
-    assert mission.name == "Config fixture"
 
 
 def test_solver_transcription_mode_configuration():

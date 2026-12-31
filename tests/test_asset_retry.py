@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from octavian._asset import (
+from octavian._asset import set_ocp_threads
+from octavian.solvers.asset import solve_with_standard_sequence
+from octavian.solvers.recovery import (
     AssetNonMonotonicTimeError,
     is_non_monotonic_time_error,
-    set_ocp_threads,
-    solve_with_standard_sequence,
 )
 
 
@@ -136,7 +136,6 @@ def test_failed_optimization_and_feasibility_recovery_have_separate_statuses():
 def test_truthy_diverging_flag_is_not_success():
     ocp = _FakeOCP([])
     ocp.final_result = Flag.DIVERGING
-    assert bool(Flag.DIVERGING)
     report = solve_with_standard_sequence(ocp)
     assert not report.feasible
     assert not report.optimality_converged

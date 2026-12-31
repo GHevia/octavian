@@ -8,7 +8,7 @@ from typing import ClassVar, Literal
 BoundaryWhere = Literal["Front", "Back"]
 
 
-def _normalize_boundary_where(where: str) -> BoundaryWhere:
+def normalize_boundary(where: str) -> BoundaryWhere:
     """Normalize user spelling variants for boundary locations."""
     normalized = (where or "").strip().lower()
     if normalized in ("front", "start", "initial", "t0"):
@@ -34,7 +34,7 @@ class Impulse(BoundaryEvent):
     dv_max_mps: float | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "where", _normalize_boundary_where(self.where))
+        object.__setattr__(self, "where", normalize_boundary(self.where))
 
 
 def impulse(where: str, dv_max_mps: float | None = None) -> Impulse:

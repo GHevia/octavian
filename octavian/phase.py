@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
 
+from .constraints import Constraint
+from .constraints.targets import merge_boundary_targets
 from .control import ThrustControl
-from .events import BoundaryEvent
+from .events import BoundaryEvent, normalize_boundary
+from .guesses import LowThrustQLawGuess, LowThrustSpiralGuess, TrajectoryGuess
 from .links import Link
 from .links import continuous as continuous_link
 from .links import impulsive as impulsive_link
 from .models import Dynamics
 from .spacecraft import Spacecraft
 from .specs import BoundaryState
+from .variables import ImpulsiveDeltaV, Variable
 
 
 @dataclass(slots=True)
@@ -36,6 +40,7 @@ class Phase:
         final_state: Optional Cartesian state used to seed the phase.
         constraints: Boundary, path, geometry, and element constraints.
         tof_bounds_s: Lower and upper phase-end time or duration.
+        minimum_duration_s: Positive duration floor used by seeding and optimization.
         initial_guess: Optional spiral/Q-law guess configuration or an
             explicit dense history from ``guesses.trajectory(...)``.
         thrust_control: Optional finite-thrust direction or kinematic-attitude
@@ -52,9 +57,9 @@ class Phase:
 
     epoch: str | None = None
 
-    constraints: list[Any] = field(default_factory=list)
+    constraints: list[Constraint] = field(default_factory=list)
     events: list[BoundaryEvent] = field(default_factory=list)
-    variables: list[Any] = field(default_factory=list)
+    variables: list[Variable] = field(default_factory=list)
 
     previous: Phase | None = None
     link: Link | None = None
@@ -62,8 +67,23 @@ class Phase:
     tof_bounds_s: tuple[float, float] | None = None
     tof_is_relative: bool = False
     info: dict[str, Any] = field(default_factory=dict)
-    initial_guess: Any | None = None
+    initial_guess: LowThrustQLawGuess | LowThrustSpiralGuess | TrajectoryGuess | None = None
     thrust_control: ThrustControl | None = None
+    minimum_duration_s: float = 0.1
+
+    def with_defaults(self, previous: Phase | None) -> Phase:
+        """Return a per-solve copy linked to its already resolved predecessor."""
+        phase = replace(
+            self,
+            previous=previous,
+            constraints=merge_boundary_targets(self.constraints),
+            events=list(self.events),
+            variables=list(self.variables),
+            info=self.info.copy(),
+        )
+        phase.inherit_defaults()
+        phase._validate_fields()
+        return phase
 
     def inherit_defaults(self) -> None:
         """Inherit spacecraft, dynamics, and default link from the previous phase."""
@@ -92,22 +112,13 @@ class Phase:
             where: Boundary name such as ``"Front"`` or ``"Back"``.
 
         Returns:
-            ``True`` if the phase has an impulse event at that boundary.
+            ``True`` if the phase has an impulse event or decision variable there.
         """
-        normalized_where = (where or "").strip().lower()
-        boundary = (
-            "Front"
-            if normalized_where in ("front", "start", "initial", "t0")
-            else "Back"
-            if normalized_where in ("back", "end", "final", "tf")
-            else None
-        )
-        if boundary is None:
-            raise ValueError("where must be 'front' or 'back'.")
-        return any(
-            getattr(event, "kind", "") == "impulse" and getattr(event, "where", "") == boundary
-            for event in self.events
-        )
+        boundary = normalize_boundary(where)
+        for variable in self.variables:
+            if isinstance(variable, ImpulsiveDeltaV) and variable.where == boundary:
+                return True
+        return any(event.kind == "impulse" and event.where == boundary for event in self.events)
 
     def validate(self) -> None:
         """Validate that the phase has the required data to solve.
@@ -116,11 +127,15 @@ class Phase:
             ValueError: If the phase is missing dynamics, spacecraft, or valid
                 time-of-flight bounds.
         """
-        self.inherit_defaults()
+        self.with_defaults(self.previous)
+
+    def _validate_fields(self) -> None:
         if self.dynamics is None:
             raise ValueError(f"Phase {self.name!r} is missing dynamics.")
         if self.spacecraft is None:
             raise ValueError(f"Phase {self.name!r} is missing spacecraft.")
+        if not np.isfinite(self.minimum_duration_s) or self.minimum_duration_s <= 0:
+            raise ValueError(f"Phase {self.name!r} minimum_duration_s must be finite and positive.")
         if self.tof_bounds_s is not None:
             t_min_s, t_max_s = map(float, self.tof_bounds_s)
             if not (t_max_s > t_min_s >= 0.0):

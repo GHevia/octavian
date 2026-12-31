@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 from .bodies import CelestialBody
 from .bodies import resolve as resolve_body
@@ -19,19 +19,10 @@ from .gravity import SphericalHarmonics
 from .spacecraft import Spacecraft
 from .specs import BoundaryState
 
-
-class TranslationalModel(Protocol):
-    """Configuration contract for non-default translational dynamics models."""
-
-    @property
-    def frame(self) -> CoordinateFrame:
-        """Return the coordinate frame used by the model."""
-        ...
-
-    @property
-    def scaling(self) -> SolverScaling:
-        """Return the model's recommended solver scaling."""
-        ...
+if TYPE_CHECKING:
+    from .cislunar import CR3BPSystem
+    from .dynamics import DynamicsModel
+    from .relative import ClohessyWiltshire, NonlinearRelative
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,7 +94,9 @@ class Perturbations:
 class Dynamics:
     """Environment and dynamics configuration.
 
-    ``model`` selects an alternate translational model such as CWH. ``frame``
+    ``model`` selects a built-in formulation such as CWH or an implementation
+    of :class:`octavian.dynamics.DynamicsModel`. A custom model validates the
+    phase, describes its state layout and constructs a fresh ASSET ODE. ``frame``
     records the meaning of Cartesian states throughout compilation and
     reporting. ``scaling`` optionally overrides the solver's automatic
     characteristic units while preserving SI inputs and outputs.
@@ -135,7 +128,7 @@ class Dynamics:
     drag: bool = False
     perturbations: Perturbations | None = None
     central_body: CelestialBody | str | None = None
-    model: TranslationalModel | None = None
+    model: DynamicsModel | CR3BPSystem | ClohessyWiltshire | NonlinearRelative | None = None
     frame: CoordinateFrame = EARTH_INERTIAL
     scaling: SolverScaling | None = None
     cr3bp_dimensional: bool = True
@@ -143,6 +136,14 @@ class Dynamics:
 
     def __post_init__(self) -> None:
         if self.model is not None:
+            from .cislunar import CR3BPSystem
+            from .dynamics import DynamicsModel
+            from .relative import ClohessyWiltshire, NonlinearRelative
+
+            if not isinstance(
+                self.model, (DynamicsModel, CR3BPSystem, ClohessyWiltshire, NonlinearRelative)
+            ):
+                raise ValueError(f"Unsupported dynamics model {type(self.model).__name__}")
             self.frame = self.model.frame
             if self.scaling is None:
                 self.scaling = self.model.scaling
@@ -191,16 +192,7 @@ class Dynamics:
             chief_initial_state_eci=chief_initial_state_eci,
         )
         dynamics = cls(central_body=body, model=model, **kwargs)
-        perturbations = dynamics.active_perturbations()
-        if any(
-            (
-                perturbations.j2,
-                getattr(perturbations, "spherical_harmonics", None) is not None,
-                perturbations.srp,
-                perturbations.drag,
-                bool(perturbations.active_third_bodies()),
-            )
-        ):
+        if dynamics.has_perturbations():
             raise ValueError(
                 "Dynamics.cwh is an unforced linear model. Use "
                 "Dynamics.relative(...) for exact nonlinear relative motion "
@@ -294,21 +286,23 @@ class Dynamics:
             cr3bp_dimensional=bool(dimensional),
             **kwargs,
         )
-        perturbations = dynamics.active_perturbations()
-        if any(
-            (
-                perturbations.j2,
-                getattr(perturbations, "spherical_harmonics", None) is not None,
-                perturbations.srp,
-                perturbations.drag,
-                bool(perturbations.active_third_bodies()),
-            )
-        ):
+        if dynamics.has_perturbations():
             raise ValueError(
                 "Dynamics.cr3bp is the unperturbed circular restricted "
                 "three-body model and cannot include additional perturbations."
             )
         return dynamics
+
+    def has_perturbations(self) -> bool:
+        """Check the resolved force selection, including older configs without a gravity field."""
+        forces = self.active_perturbations()
+        return (
+            forces.j2
+            or getattr(forces, "spherical_harmonics", None) is not None
+            or forces.drag
+            or forces.srp
+            or bool(forces.active_third_bodies())
+        )
 
     def active_perturbations(self) -> Perturbations:
         """Return the explicit config, or build one from the top-level flags.

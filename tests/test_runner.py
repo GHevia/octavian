@@ -6,9 +6,10 @@ import pytest
 from octavian.mission import Mission
 from octavian.models import Dynamics, RetryPolicy, RunPlan, SolveConfig, Stage
 from octavian.phase import Phase, state
+from octavian.results.extraction import _validated_convergence
 from octavian.runner import MissionRunner
 from octavian.solution import Solution
-from octavian.solvers import SolverOptions, composable
+from octavian.solvers import SolverOptions
 from octavian.solvers.preconfigured import RendezvousResult
 from octavian.solvers.rendezvous import RendezvousResult as LegacyRendezvousResult
 from octavian.spacecraft import Spacecraft
@@ -48,11 +49,11 @@ def _result(converged: bool = True) -> RendezvousResult:
 def test_runner_scales_rendezvous_stage_mesh(monkeypatch: pytest.MonkeyPatch) -> None:
     seen_nsegs: list[int] = []
 
-    def fake_solve(spec, *, options=None):  # type: ignore[no-untyped-def]
-        seen_nsegs.append(spec.nsegs)
+    def fake_solve(resolved, options, *, tf_guess_s=None):  # type: ignore[no-untyped-def]
+        seen_nsegs.append(resolved.mission.mesh_nsegs_transfer)
         return _result()
 
-    monkeypatch.setattr("octavian.runner.solve_preconfigured", fake_solve)
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", fake_solve)
     runner = MissionRunner(
         solve_options=SolverOptions(),
         solve_config=SolveConfig(max_attempts=1),
@@ -81,7 +82,7 @@ def test_reported_constraint_failure_overrides_optimizer_convergence() -> None:
         }
     ]
 
-    assert composable._validated_convergence(True, report) is False
+    assert _validated_convergence(True, report) is False
     result = RendezvousResult(
         converged=False,
         traj=np.zeros((2, 7)),
@@ -99,13 +100,13 @@ def test_reported_constraint_failure_overrides_optimizer_convergence() -> None:
 def test_runner_retries_failed_rendezvous_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
     seen_grid_sizes: list[int] = []
 
-    def fake_solve(spec, *, options=None):  # type: ignore[no-untyped-def]
-        seen_grid_sizes.append(spec.lambert_grid_size)
+    def fake_solve(resolved, options, *, tf_guess_s=None):  # type: ignore[no-untyped-def]
+        seen_grid_sizes.append(resolved.mission.lambert_grid_size)
         if len(seen_grid_sizes) == 1:
             raise RuntimeError("seed failed")
         return _result()
 
-    monkeypatch.setattr("octavian.runner.solve_preconfigured", fake_solve)
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", fake_solve)
     runner = MissionRunner(
         solve_options=SolverOptions(),
         solve_config=SolveConfig(max_attempts=2),
@@ -123,11 +124,11 @@ def test_runner_dispatches_composable_missions(monkeypatch: pytest.MonkeyPatch) 
     mission.phases[0].variables.append(ImpulsiveDeltaV(where="Front"))
     called = []
 
-    def fake_composable(mission_arg, *, options=None):  # type: ignore[no-untyped-def]
-        called.append(mission_arg)
+    def fake_composable(resolved, options, *, tf_guess_s=None):  # type: ignore[no-untyped-def]
+        called.append(resolved.mission)
         return _result()
 
-    monkeypatch.setattr("octavian.runner.solve_composable_mission", fake_composable)
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", fake_composable)
 
     solution = mission.solve(solve_config=SolveConfig(max_attempts=1))
 
@@ -140,8 +141,8 @@ def test_runner_marks_returned_nonconverged_attempt_as_failed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "octavian.runner.solve_preconfigured",
-        lambda spec, *, options=None: _result(converged=False),
+        "octavian.solvers.runner.solve_resolved_mission",
+        lambda resolved, options, *, tf_guess_s=None: _result(converged=False),
     )
 
     solution = MissionRunner(
@@ -158,12 +159,12 @@ def test_runner_marks_returned_nonconverged_attempt_as_failed(
 def test_retry_policy_limits_attempt_count(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = 0
 
-    def fake_solve(spec, *, options=None):  # type: ignore[no-untyped-def]
+    def fake_solve(resolved, options, *, tf_guess_s=None):  # type: ignore[no-untyped-def]
         nonlocal calls
         calls += 1
         raise RuntimeError("still failing")
 
-    monkeypatch.setattr("octavian.runner.solve_preconfigured", fake_solve)
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", fake_solve)
     runner = MissionRunner(
         solve_options=SolverOptions(),
         solve_config=SolveConfig(max_attempts=5, raise_on_fail=False),
@@ -202,3 +203,21 @@ def test_summary_separates_impulses_from_powered_phase_totals():
 
     result.maneuvers.clear()
     assert "impulsive dv:" not in result.summary()
+
+
+def test_retry_reuses_resolved_phases_and_keeps_legacy_shorthand(monkeypatch):
+    mission = _single_phase_mission()
+    attempts = []
+
+    def attempt(resolved, options, *, tf_guess_s=None):
+        attempts.append((resolved.phases[0], tf_guess_s))
+        return _result(converged=len(attempts) > 1)
+
+    monkeypatch.setattr("octavian.solvers.runner.solve_resolved_mission", attempt)
+    solution = mission.solve(solve_config=SolveConfig(max_attempts=2))
+    assert solution.ok
+    assert attempts[0][0] is attempts[1][0]
+    assert attempts[1][1] == 900.0
+    assert attempts[0][0].boundaries.front.has_impulse
+    assert attempts[0][0].boundaries.back.has_impulse
+    assert mission.phases[0].constraints == []

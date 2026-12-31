@@ -6,7 +6,6 @@ import pytest
 from octavian import (
     EARTH,
     Dynamics,
-    Mission,
     Phase,
     Spacecraft,
     Thruster,
@@ -14,20 +13,20 @@ from octavian import (
     objectives,
     state,
 )
-from octavian.dynamics import ChemicalBurnECI, FiniteThrustECI
-from octavian.runner import _is_composable_mission
-from octavian.solvers.compiler.phase_compiler import (
-    is_powered_phase,
-    mass_state_phase_indices,
-    powered_phase_kind,
-    prepare_phase_guess,
-    validate_powered_phase_chain,
-)
-from octavian.solvers.compiler.powered_guessing import (
+from octavian.compiler.guesses.powered import (
     build_low_thrust_spiral_seed,
     circular_spiral_delta_v_mps,
     constant_throttle_burn_time_s,
 )
+from octavian.compiler.guesses.rows import prepare_phase_guess
+from octavian.dynamics import ChemicalBurnECI, FiniteThrustECI
+from octavian.dynamics.propulsion import (
+    is_powered_phase,
+    mass_state_phase_indices,
+    powered_phase_kind,
+    validate_powered_phase_chain,
+)
+from octavian.dynamics.selection import layout_for_phase
 
 
 def _spacecraft(name: str = "vehicle") -> Spacecraft:
@@ -73,7 +72,7 @@ def test_powered_phase_modes_are_normalized(mode: str, kind: str) -> None:
 
     assert powered_phase_kind(phase) == kind
     assert is_powered_phase(phase)
-    assert _is_composable_mission(Mission(phases=[phase]))
+    assert layout_for_phase(phase).control_dim == 3
 
 
 def test_mass_is_carried_only_between_first_and_last_powered_phase() -> None:

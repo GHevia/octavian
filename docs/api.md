@@ -6,9 +6,11 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 
 ::: octavian.mission
 
-::: octavian.runner
+::: octavian.solvers.runner
 
-::: octavian.solution
+::: octavian.results.solution
+
+::: octavian.results.result
 
 ::: octavian.config
 
@@ -19,6 +21,10 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 ::: octavian.constraints
 
 ::: octavian.variables
+
+See [the extension example](developer-architecture.md#add-an-objective-or-dynamics-model)
+for a custom objective and dynamics model. The [layout guide](developer-architecture.md#extend-the-state-or-controls)
+covers extra states, independent controls and phase continuity.
 
 ::: octavian.objectives
 
@@ -101,6 +107,8 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 ## Output, Visualization, And Studies
 
 ::: octavian.exports.ephemeris
+
+::: octavian.viz.solution
 
 ::: octavian.viz.plotly
 

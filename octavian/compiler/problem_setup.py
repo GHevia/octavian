@@ -1,0 +1,176 @@
+"""Apply units, mesh settings, and per-phase boundary and path constraints."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+import numpy as np
+
+from .._asset import add_back_time_bound, configure_optimizer, fix_front_time, set_ocp_threads, vf
+from ..constraints import ConstraintApplicationContext
+from ..dynamics import formulations
+from ..relative import RelativePropagationMode
+from ..solvers.options import SolverOptions
+from . import constraints, nonlinear_relative
+from .controls import apply_control_constraints
+from .phase import CompiledPhase
+from .resolution import ResolvedMission
+from .third_bodies import sun_table_for_phase, tables_for_phase
+
+
+def configure_problem(
+    ocp: Any,
+    built: Sequence[CompiledPhase],
+    context: ResolvedMission,
+    options: SolverOptions,
+) -> None:
+    """Set solver options and select the mesh strategy before adding constraints."""
+    third_body_tables = context.third_body_tables
+    configure_optimizer(ocp.optimizer, options)
+    set_ocp_threads(ocp, options.asset_threads)
+    nonlinear_ephemeris_phase = any(
+        formulations.nonlinear_relative_model(build.phase) is not None
+        and bool(
+            tables_for_phase(build.phase, third_body_tables)
+            or sun_table_for_phase(build.phase, third_body_tables)
+        )
+        for build in built
+    )
+    adaptive_mesh_enabled = bool(options.enable_adaptive_mesh and not nonlinear_ephemeris_phase)
+
+    for build in built:
+        if options.transcription_mode != "LGL3":
+            build.asset_phase.switchTranscriptionMode(options.transcription_mode)
+        build.asset_phase.setAutoScaling(bool(options.enable_auto_scaling))
+
+        resolved = build.resolved
+        units = resolved.model.asset_units(resolved.dynamics, build.layout, context.scaling)
+        build.asset_phase.setUnits(**units)
+        build.asset_phase.setAdaptiveMesh(
+            bool(adaptive_mesh_enabled and build.enable_adaptive_mesh)
+        )
+
+    ocp.setAutoScaling(True, True)
+    ocp.setAdaptiveMesh(adaptive_mesh_enabled)
+    ocp.PrintMeshInfo = False
+
+
+def apply_phase_constraints(built: Sequence[CompiledPhase], context: ResolvedMission) -> None:
+    """Prepare interpolation tables once and apply each phase's declarations."""
+    solar_direction_tables = context.solar_direction_tables
+    third_body_tables = context.third_body_tables
+    asset_solar_direction_tables = {
+        index: vf.InterpTable1D(
+            table.times_s,
+            table.directions_ric,
+            axis=0,
+            kind="cubic",
+        )
+        for index, table in solar_direction_tables.items()
+    }
+    asset_solar_position_tables = {
+        index: vf.InterpTable1D(
+            table.times_s,
+            table.sun_positions_eci_m,
+            axis=0,
+            kind="cubic",
+        )
+        for index, table in solar_direction_tables.items()
+        if table.sun_positions_eci_m is not None
+    }
+
+    for build in built:
+        phase = build.constraint_override or build.phase
+        _apply_initial_conditions(build, built)
+        _apply_time_bounds(build)
+        nonlinear_model = formulations.nonlinear_relative_model(phase)
+        relative_expressions = (
+            nonlinear_relative.relative_state_expressions(
+                phase,
+                third_body_tables,
+                build.layout,
+            )
+            if nonlinear_model is not None
+            and nonlinear_model.propagation_mode is RelativePropagationMode.COUPLED_ECI
+            else None
+        )
+        constraint_context = ConstraintApplicationContext(
+            vector_functions=vf,
+            layout=build.layout,
+            declared_phase=phase,
+            boundaries=build.resolved.boundaries,
+            phase_index=build.resolved.index,
+            mu_m3ps2=context.mu_m3ps2,
+            cr3bp_system=formulations.cr3bp_model(phase),
+            cr3bp_dimensional=formulations.cr3bp_is_dimensional(phase),
+            is_relative_phase=formulations.is_relative_phase(phase),
+            relative_expressions=relative_expressions,
+            third_body_tables=third_body_tables,
+            solar_direction_table=asset_solar_direction_tables.get(build.resolved.index),
+            solar_position_table=asset_solar_position_tables.get(build.resolved.index),
+        )
+
+        constraints.apply_constraints(build.asset_phase, phase.constraints, constraint_context)
+
+
+def _apply_initial_conditions(build: CompiledPhase, built: Sequence[CompiledPhase]) -> None:
+    """Fix time, chief, mass and attitude only at the start of the relevant chain."""
+    phase = build.constraint_override or build.phase
+    previous_index = build.resolved.previous_index
+    previous = built[previous_index] if previous_index is not None else None
+    asset_phase = build.asset_phase
+    nonlinear_model = formulations.nonlinear_relative_model(phase)
+    if build.resolved.index == 0:
+        front = constraints.get_state_constraint(phase, "Front")
+        groups = front.groups if front is not None else ()
+        # Coupled relative constraints use position and velocity expressions
+        # only. Their time always needs its own boundary condition.
+        coupled = (
+            nonlinear_model is not None
+            and nonlinear_model.propagation_mode is RelativePropagationMode.COUPLED_ECI
+        )
+        if coupled or ("t" not in groups and "time" not in groups):
+            fix_front_time(asset_phase, 0.0)
+    if nonlinear_model is not None and phase.previous is None:
+        nonlinear_relative.fix_initial_chief(asset_phase, nonlinear_model)
+
+    if build.layout.has_state_group("mass"):
+        spacecraft = phase.spacecraft
+        if isinstance(spacecraft, str) or spacecraft is None:
+            raise ValueError(f"Mass-carrying phase {phase.name!r} requires a Spacecraft object.")
+        has_mass_predecessor = previous is not None and previous.layout.has_state_group("mass")
+        if not has_mass_predecessor:
+            asset_phase.addBoundaryValue(
+                "Front",
+                ["M"],
+                np.asarray([float(spacecraft.initial_mass_kg)], dtype=float),
+            )
+        dry_mass_kg = float(spacecraft.dry_mass_kg)
+        if dry_mass_kg > 0.0:
+            asset_phase.addLUVarBound("Back", "M", dry_mass_kg, float(spacecraft.initial_mass_kg))
+    has_attitude_predecessor = previous is not None and previous.layout.has_state_group("attitude")
+    apply_control_constraints(
+        asset_phase,
+        phase,
+        build.layout,
+        fix_initial_attitude=not has_attitude_predecessor,
+    )
+
+
+def _apply_time_bounds(build: CompiledPhase) -> None:
+    """Enforce both absolute end-time bounds and any explicit duration bounds."""
+    asset_phase = build.asset_phase
+    bounds = build.resolved.bounds_s or (0.0, 1.0)
+    tmin, tmax = map(float, bounds)
+    add_back_time_bound(asset_phase, build.layout.state_dim, tmin, tmax)
+    declared_phase = build.phase
+    if declared_phase.tof_is_relative and declared_phase.tof_bounds_s is not None:
+        duration_min_s, duration_max_s = map(
+            float,
+            declared_phase.tof_bounds_s,
+        )
+        asset_phase.addLowerDeltaTimeBound(max(duration_min_s, build.resolved.minimum_duration_s))
+        asset_phase.addUpperDeltaTimeBound(duration_max_s)
+    else:
+        asset_phase.addLowerDeltaTimeBound(build.resolved.minimum_duration_s)

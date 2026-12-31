@@ -17,13 +17,11 @@ from octavian import (
     objectives,
     state,
 )
+from octavian.compiler.guesses.rows import prepare_phase_guess
 from octavian.control import euler_thrust_direction
+from octavian.dynamics.propulsion import validate_powered_phase_chain
+from octavian.dynamics.selection import layout_for_phase
 from octavian.solvers import SolverOptions
-from octavian.solvers.compiler.phase_compiler import (
-    layout_for_phase,
-    prepare_phase_guess,
-    validate_powered_phase_chain,
-)
 
 
 def _spacecraft() -> Spacecraft:

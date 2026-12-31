@@ -18,6 +18,7 @@ from octavian import (
     Dynamics,
     Mission,
     Phase,
+    SolverOptions,
     Spacecraft,
     Thruster,
     constraints,
@@ -105,6 +106,8 @@ transfer2 = Phase(
 mission = Mission(
     name="Composable: precoast + two transfers (impulsive link)",
     phases=[precoast, transfer1, transfer2],
+    # Keep the three-burn solve repeatable across machines and allow a longer line search.
+    solver_options=SolverOptions(asset_threads=(1, 1), max_ls_iters=5),
     objectives=[objectives.minimize_total_delta_v()],
 )
 

@@ -7,15 +7,16 @@ import pytest
 
 from octavian import Phase, constraints
 from octavian.astro import cartesian_to_classic, classic_to_cartesian, classical_to_cartesian
+from octavian.compiler import constraints as constraint_compiler
+from octavian.compiler.boundaries import explicit_velocity_target
+from octavian.coordinates import CARTESIAN
 from octavian.quick import state
-from octavian.solvers import composable, constraint_compiler
 from octavian.variables import ImpulsiveDeltaV
 
 MU = 3.986004418e14
 
 
 def test_circular_and_equatorial_constraints_have_independent_jacobians():
-    from octavian.coordinates.layouts import CARTESIAN
 
     class Capture:
         def __init__(self):
@@ -33,7 +34,7 @@ def test_circular_and_equatorial_constraints_have_independent_jacobians():
             self.inequalities.append(function)
 
     for inclination in (0, 180):
-        context = constraint_compiler.ConstraintContext(layout=CARTESIAN, mu_m3ps2=MU)
+        context = constraints.ConstraintApplicationContext(layout=CARTESIAN, mu_m3ps2=MU)
         captured = Capture()
         constraints.semi_major_axis(7e6, where="Back").apply(captured, context)
         constraints.eccentricity(0, where="Back").apply(captured, context)
@@ -55,12 +56,11 @@ def test_circular_and_equatorial_constraints_have_independent_jacobians():
 
 
 def test_flight_path_angle_and_speed_report_physical_values():
-    from octavian.coordinates.layouts import CARTESIAN
 
     radius, speed, angle = 7e6, 7500.0, 7.0
     radians = np.deg2rad(angle)
     rows = np.array([[radius, 0, 0, speed * np.sin(radians), speed * np.cos(radians), 0, 0]])
-    report = constraint_compiler.ConstraintReport("test", rows, rows, None, CARTESIAN, MU)
+    report = constraints.ConstraintReportContext("test", rows, rows, None, CARTESIAN, MU)
     assert constraints.flight_path_angle_deg(angle, where="Back").report(report)[0]["satisfied"]
     assert constraints.velocity_magnitude(speed, where="Back").report(report)[0]["satisfied"]
     with pytest.raises(ValueError):
@@ -139,7 +139,7 @@ def test_orbital_constraint_factories_reject_invalid_usage(factory, kwargs, mess
         factory(**kwargs)
 
 
-def test_compiler_adds_exact_orbital_element_constraints(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_compiler_adds_exact_orbital_element_constraints() -> None:
     r_m, v_mps = classic_to_cartesian(
         a_m=8_400e3,
         e=0.18,
@@ -149,31 +149,18 @@ def test_compiler_adds_exact_orbital_element_constraints(monkeypatch: pytest.Mon
         true_anomaly_deg=55.0,
         mu_m3ps2=MU,
     )
-    monkeypatch.setattr(
-        constraint_compiler,
-        "vf",
-        SimpleNamespace(
+    context = constraints.ConstraintApplicationContext(
+        layout=CARTESIAN,
+        mu_m3ps2=MU,
+        vector_functions=SimpleNamespace(
             Arguments=lambda _: _FakeArgs(r_m, v_mps), stack=lambda values: float(values[0])
         ),
-        raising=True,
     )
 
     asset_phase = _FakeAssetPhase()
-    constraint_compiler.apply_orbital_element_constraint(
-        asset_phase,
-        constraints.semi_major_axis(8_400e3, where="Back"),
-        MU,
-    )
-    constraint_compiler.apply_orbital_element_constraint(
-        asset_phase,
-        constraints.eccentricity(0.18, where="Back"),
-        MU,
-    )
-    constraint_compiler.apply_orbital_element_constraint(
-        asset_phase,
-        constraints.inclination_deg(28.5, where="Back"),
-        MU,
-    )
+    constraints.semi_major_axis(8_400e3, where="Back").apply(asset_phase, context)
+    constraints.eccentricity(0.18, where="Back").apply(asset_phase, context)
+    constraints.inclination_deg(28.5, where="Back").apply(asset_phase, context)
 
     assert len(asset_phase.equal_cons) == 3
     assert not asset_phase.ineq_cons
@@ -183,9 +170,7 @@ def test_compiler_adds_exact_orbital_element_constraints(monkeypatch: pytest.Mon
         assert abs(expr) < 1e-8
 
 
-def test_compiler_adds_tolerance_bands_for_orbital_element_constraints(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_compiler_adds_tolerance_bands_for_orbital_element_constraints() -> None:
     r_m, v_mps = classic_to_cartesian(
         a_m=8_900e3,
         e=0.22,
@@ -195,31 +180,18 @@ def test_compiler_adds_tolerance_bands_for_orbital_element_constraints(
         true_anomaly_deg=25.0,
         mu_m3ps2=MU,
     )
-    monkeypatch.setattr(
-        constraint_compiler,
-        "vf",
-        SimpleNamespace(
+    context = constraints.ConstraintApplicationContext(
+        layout=CARTESIAN,
+        mu_m3ps2=MU,
+        vector_functions=SimpleNamespace(
             Arguments=lambda _: _FakeArgs(r_m, v_mps), stack=lambda values: float(values[0])
         ),
-        raising=True,
     )
 
     asset_phase = _FakeAssetPhase()
-    constraint_compiler.apply_orbital_element_constraint(
-        asset_phase,
-        constraints.semi_major_axis(8_900e3, where="Path", tol_m=500.0),
-        MU,
-    )
-    constraint_compiler.apply_orbital_element_constraint(
-        asset_phase,
-        constraints.eccentricity(0.22, where="Path", tol=0.02),
-        MU,
-    )
-    constraint_compiler.apply_orbital_element_constraint(
-        asset_phase,
-        constraints.inclination_deg(32.0, where="Path", tol_deg=0.5),
-        MU,
-    )
+    constraints.semi_major_axis(8_900e3, where="Path", tol_m=500.0).apply(asset_phase, context)
+    constraints.eccentricity(0.22, where="Path", tol=0.02).apply(asset_phase, context)
+    constraints.inclination_deg(32.0, where="Path", tol_deg=0.5).apply(asset_phase, context)
 
     assert not asset_phase.equal_cons
     assert len(asset_phase.ineq_cons) == 6
@@ -277,7 +249,7 @@ def test_back_impulse_target_requires_explicit_terminal_velocity_constraint() ->
         final_state=terminal_guess,
         variables=[ImpulsiveDeltaV(where="Back")],
     )
-    assert composable._explicit_boundary_velocity_target(phase, "Back") is None
+    assert explicit_velocity_target(phase, "Back") is None
 
 
 def test_back_impulse_target_uses_state_constraint_velocity_group() -> None:
@@ -288,9 +260,7 @@ def test_back_impulse_target_uses_state_constraint_velocity_group() -> None:
         final_state=None,
         variables=[ImpulsiveDeltaV(where="Back")],
     )
-    assert np.allclose(
-        composable._explicit_boundary_velocity_target(phase, "Back"), terminal_state.v_mps
-    )
+    assert np.allclose(explicit_velocity_target(phase, "Back"), terminal_state.v_mps)
 
 
 def test_terminal_shell_moves_only_orbital_constraints() -> None:
@@ -347,12 +317,10 @@ def test_constraint_report_row_uses_constrained_boundary_state() -> None:
         ],
         dtype=float,
     )
-    report = constraint_compiler.orbital_constraint_report_row(
-        phase_name="transfer_post_burn",
-        constraint=constraints.semi_major_axis(8_400e3, where="Front"),
-        phase_traj=phase_traj,
-        mu_m3ps2=MU,
+    context = constraints.ConstraintReportContext(
+        "transfer_post_burn", phase_traj, phase_traj, None, CARTESIAN, MU
     )
+    report = constraints.semi_major_axis(8_400e3, where="Front").report(context)[0]
 
     assert report["phase"] == "transfer_post_burn"
     assert report["where"] == "Front"

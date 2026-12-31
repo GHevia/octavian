@@ -22,8 +22,8 @@ def test_explicit_trajectory_guess_validates_dense_history() -> None:
 
 def test_powered_trajectory_guess_uses_time_instead_of_decreasing_mass():
     from octavian import Dynamics, Phase, Spacecraft, Thruster
-    from octavian.solvers.compiler.phase_compiler import prepare_phase_guess
-    from octavian.solvers.composable import _explicit_trajectory_guesses
+    from octavian.compiler.guesses.initial_guesses import explicit_trajectory_guesses
+    from octavian.compiler.guesses.rows import prepare_phase_guess
 
     rows = np.zeros((3, 11))
     rows[:, 0] = 7e6
@@ -41,7 +41,7 @@ def test_powered_trajectory_guess_uses_time_instead_of_decreasing_mass():
         ),
         initial_guess=guess,
     )
-    compiled, info = _explicit_trajectory_guesses([phase])
+    compiled, info = explicit_trajectory_guesses([phase])
     prepared, _, _ = prepare_phase_guess(phase, compiled[0])
     np.testing.assert_array_equal(prepared, rows)
     assert info[0]["seed_duration"] == 200
@@ -50,7 +50,7 @@ def test_powered_trajectory_guess_uses_time_instead_of_decreasing_mass():
     assert guess.rows[0, 8] == 0
     phase.initial_guess = guesses.trajectory(rows[:, :9], time_column=7)
     with pytest.raises(ValueError, match="state/time/control layout"):
-        _explicit_trajectory_guesses([phase])
+        explicit_trajectory_guesses([phase])
 
 
 @pytest.mark.parametrize("time_column", [-1, 11, True, 7.0])

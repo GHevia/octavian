@@ -19,6 +19,7 @@ from octavian import (
     variables,
 )
 from octavian.astro import classical_to_cartesian
+from octavian.dynamics import selection
 from octavian.relative import (
     RelativeOrbitalElements,
     cwh_rendezvous_velocity,
@@ -29,7 +30,6 @@ from octavian.relative import (
     relative_orbital_elements_to_relative_state,
 )
 from octavian.solvers import SolverOptions
-from octavian.solvers.compiler import phase_compiler
 
 
 def _relative_rendezvous_mission() -> Mission:
@@ -214,9 +214,7 @@ def test_native_exact_ric_formulations_compile_solve_and_report(
         chief_initial_state_eci=chief_state,
         propagation_mode=propagation_mode,
     )
-    mission.phases[0].constraints.append(
-        constraints.ric_state("I", 0.0, where="Back")
-    )
+    mission.phases[0].constraints.append(constraints.ric_state("I", 0.0, where="Back"))
 
     solution = mission.solve()
 
@@ -300,10 +298,11 @@ def test_multiple_relative_coasts_link_native_state_and_stitch_results() -> None
     ]
     assert len(solution.native_relative_phase_trajectories) == 2
     assert solution.traj[-1, 0:6] == pytest.approx(final_vector, abs=1.0e-7)
-    assert solution.traj.shape[0] == sum(
-        trajectory.shape[0]
-        for trajectory in solution.native_relative_phase_trajectories
-    ) - 1
+    assert (
+        solution.traj.shape[0]
+        == sum(trajectory.shape[0] for trajectory in solution.native_relative_phase_trajectories)
+        - 1
+    )
 
 
 def test_relative_finite_burn_coast_chain_compiles_solves_and_carries_mass() -> None:
@@ -383,6 +382,8 @@ def test_relative_finite_burn_coast_chain_compiles_solves_and_carries_mass() -> 
 
     assert solution.ok
     assert solution.result is not None
+    assert departure_burn.info == coast.info == arrival_burn.info == {}
+    assert len(solution.result.asset_odes) == 3
     assert solution.result.info["state_layouts"] == [
         "coupled_relative_eci_mass_thrust",
         "coupled_relative_eci_mass",
@@ -399,8 +400,7 @@ def test_relative_finite_burn_coast_chain_compiles_solves_and_carries_mass() -> 
     assert len(native_phases) == 3
     assert all(trajectory.shape[1] == 14 for trajectory in native_phases)
     mass_boundaries = [
-        (native_phases[index][-1, 12], native_phases[index + 1][0, 12])
-        for index in range(2)
+        (native_phases[index][-1, 12], native_phases[index + 1][0, 12]) for index in range(2)
     ]
     for mass_before, mass_after in mass_boundaries:
         assert mass_after == pytest.approx(mass_before, abs=1.0e-8)
@@ -430,7 +430,7 @@ def test_native_ric_mode_rejects_perturbations_with_coupled_eci_guidance() -> No
     )
 
     with pytest.raises(ValueError, match="propagation_mode='coupled_eci'"):
-        phase_compiler.ode_for_phase(phase)
+        selection.ode_for_phase(phase)
 
 
 def test_nonlinear_spice_solar_phase_angle_compiles_solves_and_reports() -> None:

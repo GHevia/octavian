@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 
 from octavian import Mission, Phase, Spacecraft, Thruster, constraints, objectives, state
+from octavian.compiler import third_bodies
+from octavian.compiler.guesses import rows as guess_rows
 from octavian.data.ephemeris import epoch_to_et, sample_sun_moon_positions_eci_tod
 from octavian.models import Dynamics, Perturbations
-from octavian.runner import _is_composable_mission
-from octavian.solvers import composable, third_bodies
 from octavian.time import normalize_time_bounds
 
 MU = 3.986004418e14
@@ -56,33 +56,6 @@ def _burn_coast_burn_phases() -> list[Phase]:
     burn1.tof_bounds_s = (10.0, 500.0)
     burn1.tof_is_relative = True
     return [burn0, coast, burn1]
-
-
-def test_chemical_burn_mode_uses_composable_backend() -> None:
-    mission = Mission(phases=[_burn_phase()])
-
-    assert _is_composable_mission(mission) is True
-    assert composable._phase_is_chemical_burn(mission.phases[0]) is True
-    assert composable._phase_dimensions(mission.phases[0]) == (7, 3, True)
-
-
-def test_powered_phase_chain_supports_standalone_and_burn_coast_burn_shapes() -> None:
-    standalone = [_burn_phase()]
-    composable._validate_powered_phase_chain(standalone)
-    assert composable._mass_state_phase_indices(standalone) == {0}
-
-    phases = _burn_coast_burn_phases()
-    composable._validate_powered_phase_chain(phases)
-    assert composable._mass_state_phase_indices(phases) == {0, 1, 2}
-
-
-def test_j2_perturbation_uses_composable_backend() -> None:
-    phase = _burn_phase()
-    phase.mode = "coast"
-    phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
-
-    assert phase.dynamics.active_perturbations().j2 is True
-    assert _is_composable_mission(Mission(phases=[phase])) is True
 
 
 def test_sun_moon_perturbation_flags_are_normalized() -> None:
@@ -201,7 +174,7 @@ def test_chemical_burn_guess_adds_mass_time_and_direction_controls() -> None:
         np.array([7001e3, 10e3, 0.0, 20.0, 7520.0, 0.0, 100.0]),
     ]
 
-    rows = composable._augment_guess_for_chemical_burn(
+    rows = guess_rows.augment_powered_guess(
         base_guess,
         phase=phase,
         mass0_kg=550.0,
@@ -227,7 +200,7 @@ def test_mass_coast_guess_carries_constant_mass_state() -> None:
         np.array([7100e3, 20e3, 0.0, 10.0, 7520.0, 0.0, 120.0]),
     ]
 
-    rows = composable._augment_guess_for_mass_coast(
+    rows = guess_rows.augment_mass_coast_guess(
         base_guess,
         phase=phase,
         mass0_kg=550.0,
@@ -240,56 +213,17 @@ def test_mass_coast_guess_carries_constant_mass_state() -> None:
     assert rows[-1][7] == pytest.approx(120.0)
 
 
-def test_drag_flag_is_accepted_before_spacecraft_force_validation() -> None:
-    phase = _burn_phase()
-    phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(drag=True))
+def test_powered_chain_resolves_j2_mass_and_cumulative_coast_window() -> None:
+    from octavian.compiler import resolve_mission
 
-    assert third_bodies.phase_perturbations(phase).drag is True
-
-
-def test_zero_weight_objective_remains_zero() -> None:
-    mission = Mission(objectives=[objectives.minimize_total_delta_v(weight=0.0)])
-
-    minimize_dv, weight, minimize_time, time_weight = composable._objective_weights(mission)
-
-    assert minimize_dv is True
-    assert weight == pytest.approx(0.0)
-    assert minimize_time is False
-    assert time_weight == pytest.approx(0.0)
-
-
-def test_propellant_objective_has_an_independent_weight() -> None:
-    mission = Mission(objectives=[objectives.minimize_propellant(weight=0.25)])
-
-    assert composable._propellant_objective_weight(mission) == pytest.approx(0.25)
-    minimize_dv, _, _, _ = composable._objective_weights(mission)
-    assert minimize_dv is False
-
-
-def test_burn_coast_burn_fixture_supports_j2() -> None:
     phases = _burn_coast_burn_phases()
-    for phase in phases:
-        phase.dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
-    mission = Mission(
-        phases=phases,
-        objectives=[objectives.minimize_propellant(weight=0.0)],
-    )
-
-    assert [phase.mode for phase in phases] == ["chemical_burn", "coast", "chemical_burn"]
-    assert all(phase.dynamics.active_perturbations().j2 for phase in phases)
-    assert mission.objectives[0].weight == pytest.approx(0.0)
-    composable._validate_chemical_burn_transfer(phases)
-
-
-def test_burn_coast_burn_fixture_accepts_a_reference_coast_window() -> None:
-    phases = _burn_coast_burn_phases()
-    phases[1].tof_bounds_s = (1_800.0, 3_000.0)
-    chemical_mission = Mission(phases=phases)
-
-    assert chemical_mission.phases[1].tof_bounds_s == (1_800.0, 3_000.0)
-    assert [phase.mode for phase in chemical_mission.phases] == [
-        "chemical_burn",
-        "coast",
-        "chemical_burn",
-    ]
-    composable._validate_chemical_burn_transfer(chemical_mission.phases)
+    phases[1].tof_bounds_s = (1800.0, 3000.0)
+    mission = Mission(phases=phases, objectives=[objectives.minimize_propellant(weight=0.25)])
+    resolved = resolve_mission(mission)
+    departure, coast, arrival = resolved.phases
+    assert [p.layout.control_dim for p in resolved.phases] == [3, 0, 3]
+    assert all(p.layout.has_state_group("mass") and p.dynamics.perturbed for p in resolved.phases)
+    assert departure.bounds_s == (10.0, 500.0)
+    assert coast.bounds_s == (1810.0, 3500.0)
+    assert arrival.bounds_s == (1820.0, 4000.0)
+    assert resolved.objectives[0].weight == pytest.approx(0.25)
