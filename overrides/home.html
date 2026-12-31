@@ -4,9 +4,9 @@
   <section class="intro split">
     <div>
       <span class="kicker">Open-source Python toolkit</span>
-      <h1>Octavian</h1>
+      <h1><img src="{{ config.theme.logo | url }}" alt="">OCTAVIAN</h1>
       <p class="tagline">{{ config.site_description }}</p>
-      <p>Define spacecraft, forces and constraints in a mission script. Solve with ASSET, then inspect the trajectory and maneuvers in Python.</p>
+      <p>Optimize maneuvers and propagate orbits with <a href="#perturbations">perturbation models</a> for Earth’s gravity field, solar and lunar gravity, atmospheric drag and solar radiation pressure.</p>
       <div class="actions">
         <a href="{{ 'tutorials/getting-started/' | url }}">Get Started →</a>
         <a href="{{ 'examples/' | url }}">Explore Examples</a>
@@ -23,6 +23,15 @@
     <code>pip install octavian</code>
     <button class="md-clipboard" type="button" data-clipboard-text="pip install octavian" aria-label="Copy installation command"></button>
     <a href="{{ 'tutorials/getting-started/' | url }}">Installation guide &amp; ASSET requirements →</a>
+  </section>
+  <section>
+    <h2 id="perturbations">Model orbital perturbations</h2>
+    <p>Start with two-body gravity, then choose which forces to include in propagation and ASSET trajectory optimization.</p>
+    <div class="forces">
+      <a href="{{ 'tutorials/spherical-harmonics/' | url }}"><strong>Earth’s gravity field ↗</strong>Use J2 or select spherical harmonics up to degree and order 200 from the bundled EGM2008 coefficients.</a>
+      <a href="{{ 'tutorials/propagation/#inertial-propagation-with-optional-perturbations' | url }}"><strong>Third-body gravity ↗</strong>Set the mission epoch to evaluate the gravitational pull of the Sun and Moon along the trajectory.</a>
+      <a href="{{ 'tutorials/cannonball-forces/' | url }}"><strong>Drag and radiation pressure ↗</strong>Specify spacecraft areas and coefficients for cannonball drag and solar radiation pressure.</a>
+    </div>
   </section>
   <section>
     <h2>Capabilities</h2>

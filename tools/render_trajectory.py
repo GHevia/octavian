@@ -109,6 +109,14 @@ def preview(key, curves):
     """Equal scale orthographic projections. The relative origin is the chief."""
     earth = key in {"raising", "hohmann", "hero"}
     points = [rows[:, :2] if earth else rows[:, [1, 0]] for rows, _ in curves]
+    if key == "rendezvous":
+        # Look obliquely across the orbital plane so cross-track motion is visible.
+        eye = np.array([0.65, 0.5, -1.0])
+        horizontal = np.cross([1, 0, 0], eye)
+        horizontal /= np.linalg.norm(horizontal)
+        vertical = np.cross(eye / np.linalg.norm(eye), horizontal)
+        camera = np.column_stack((horizontal, vertical))
+        points = [rows[:, :3] @ camera for rows, _ in curves]
     bounds = np.vstack(points + [np.zeros((1, 2))] if key == "rendezvous" else points)
     center = (bounds.max(0) + bounds.min(0)) / 2
     scale = min(850 / np.ptp(bounds[:, 0]), 524 / np.ptp(bounds[:, 1]))
@@ -138,16 +146,9 @@ def preview(key, curves):
             for a, b in coords[[0, -1]]:
                 svg.append(f'<circle cx="{a:.2f}" cy="{b:.2f}" r="6" fill="white"/>')
     if key == "rendezvous":
-        svg.append(f'<circle cx="{x}" cy="{y}" r="7" fill="white"/>')
-        for a, b, label, color in [
-            (210, 92, "Departure", GOLD),
-            (470, 515, "Transfer", CYAN),
-            (770, 180, "Arrival", GREEN),
-            (x, y + 46, "Chief", "white"),
-        ]:
-            svg.append(
-                f'<text x="{a}" y="{b}" font-family="sans-serif" font-size="29" text-anchor="middle" fill="{color}">{label}</text>'
-            )
+        svg.append(
+            f'<circle cx="{x}" cy="{y}" r="15" fill="white" stroke="#699ed9" stroke-width="4"/>'
+        )
     svg.append("</svg>")
     (ASSETS / "screenshots" / f"{key}.svg").write_text("\n".join(svg) + "\n", encoding="utf-8")
 

@@ -69,7 +69,6 @@
 }
 .landing section { padding: 3rem 0; border-bottom: 1px solid var(--rule); }
 .landing :is(h1,h2,strong) { color: #f6f9ff; }
-.landing h1 { font-size: clamp(3.1rem, 7vw, 5rem); line-height: 1.1; letter-spacing: -.06em; margin: .5rem 0; }
 .landing h2 { margin: 0 0 1.2rem; font-size: 1.65rem; }
 .landing .tagline { font-size: clamp(1.16rem, 2.3vw, 1.65rem); line-height: 1.24; color: #e2eefa; margin: .7rem 0; letter-spacing: -.03em; }
 .landing .kicker, .landing .capabilities span { color: var(--cyan); }
@@ -125,3 +124,17 @@
   .md-header__button.md-logo { display: inline-flex; margin: 0; padding: 0; }
   .md-header__button.md-logo img { width: 1.55rem; height: 1.55rem; }
 }
+
+/* Force-model guides on the home page */
+#perturbations { scroll-margin-top: 5rem; }
+.forces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-top: 1.5rem; }
+.forces a { border-top: 1px solid #347793; color: #b5c5da; font-size: .78rem; }
+.forces strong { display: block; margin: .8rem 0 .35rem; color: var(--cyan); font-size: .88rem; }
+@media (max-width: 45rem) {
+  .forces { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Keep the emblem and wordmark together from phone to desktop. */
+.landing .intro > div { container-type: inline-size; }
+.landing h1 { display: flex; align-items: center; gap: .16em; font-size: 14.5cqw; letter-spacing: -.025em; line-height: 1.1; margin: .5rem 0; }
+.landing h1 img { width: 1.24em; height: 1.24em; }

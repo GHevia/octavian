@@ -14,6 +14,8 @@ if (window.Plotly && graph?.layout) {
   const outline = graph.data.findIndex(t => ["Trajectory outline", "Relative trajectory"].includes(t.name));
   if (outline >= 0) Plotly.restyle(graph, {visible: false}, [outline]);
   if (relative) {
+    const chief = graph.data.findIndex(t => t.name === "Chief");
+    Plotly.restyle(graph, {"marker.size": 10, "marker.symbol": "circle"}, [chief]);
     Plotly.relayout(graph, {
       "legend.orientation": "h", "legend.y": -0.02,
     });
@@ -44,7 +46,7 @@ if (window.Plotly && graph?.layout) {
     const portrait = Math.max(1, (innerHeight - 40) / innerWidth);
     if (relative) {
       Plotly.relayout(graph, {"scene.camera": {
-        eye: {x: 0.7, y: 0, z: -2.9 * portrait}, up: {x: 1, y: 0, z: 0}
+        eye: {x: 1.5 * portrait, y: 1.15 * portrait, z: -2.3 * portrait}, up: {x: 1, y: 0, z: 0}
       }});
     } else if (earth) {
       const distance = location.pathname.endsWith("traj_leo_to_geo.html") ? 2.8 : 1.85;

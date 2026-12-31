@@ -8,8 +8,9 @@ mission: rendezvous
 A deputy changes formation around a chief spacecraft. Follow the **gold**
 departure ellipse to the first impulse, the **cyan** transfer to the second
 impulse, then the **green** arrival ellipse. The deputy stays offset from the
-chief. The static projection shows in-track distance horizontally and radial
-distance vertically. Rotate the 3D plot to inspect cross-track separation.
+chief. The large white dot marks the chief. The oblique view shows the
+cross-track motion of both ellipses. Rotate the interactive plot to
+inspect separation along each axis.
 
 <!-- trajectory -->
 

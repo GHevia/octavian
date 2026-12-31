@@ -11,7 +11,7 @@
 {% endif %}
 <details {% if not mission.plot %}open{% endif %}>
   <summary>Static trajectory</summary>
-  <img class="projection" src="{{ mission.image | url }}" alt="{{ page.title }} — planar projection">
+  <img class="projection" src="{{ mission.image | url }}" alt="{{ page.title }} — trajectory preview">
 </details>
 {% endset %}
 {{ page.content | replace('<!-- trajectory -->', figure) }}
