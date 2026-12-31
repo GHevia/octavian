@@ -15,3 +15,4 @@ octavian/*.pyd
 octavian/*.so.tmp
 octavian/*.pyd.tmp
 octavian/_native_licenses/
+!docs/assets/plots/*.html

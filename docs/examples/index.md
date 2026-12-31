@@ -1,4 +1,9 @@
-# Example Capability Index
+---
+title: Examples
+template: gallery.html
+---
+
+## Example Capability Index
 
 Octavian's examples are executable mission-design guides, not isolated API
 snippets. Start with the row that matches the task you are trying to perform,
@@ -42,6 +47,11 @@ trajectory stay in CR3BP distance, velocity, and time units.
 | Plot maneuvers | `examples/composable/earth_centered/05_plot_with_maneuvers.py` | Interactive maneuver markers. |
 | Form a three-burn transfer | `examples/composable/earth_centered/06_precoast_impulsive_link_3burn.py` | Three phases and three impulses. |
 | Target orbital elements | `examples/composable/earth_centered/07_terminal_orbital_elements.py` | Semi-major axis, eccentricity, and inclination constraints. |
+
+### Finite and low thrust
+
+| Task | Example | Capabilities |
+| --- | --- | --- |
 | Use finite chemical burns and J2 | `examples/composable/earth_centered/08_chemical_burn_j2.py` | Mass depletion, finite thrust, J2. |
 | Compare impulses with finite burns | `examples/composable/earth_centered/09_impulse_vs_chemical_burn.py` | Model-fidelity comparison. |
 | Add ephemeris third bodies | `examples/composable/earth_centered/10_sun_moon_perturbations.py` | 8×8 Earth harmonics, BSP-driven Sun/Moon gravity, and epoch handling. |

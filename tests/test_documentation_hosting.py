@@ -42,3 +42,30 @@ def test_documentation_links_work_outside_github() -> None:
     assert f"]({SITE})" in readme
     relative_links = re.findall(r"\]\((?!https?://|#|mailto:)([^)]+)\)", readme)
     assert relative_links == []
+
+
+def test_website_assets(tmp_path):
+    """The site must remain usable with and without reviewed images or plots."""
+    from types import SimpleNamespace
+
+    from tools.website_plots import EXAMPLES, on_page_context
+
+    config = SimpleNamespace(docs_dir=ROOT / "docs", repo_url="https://github.com/GHevia/octavian")
+    context = {}
+    on_page_context(context, config)
+    for key, (script, filename) in EXAMPLES.items():
+        assert (ROOT / "examples" / script).is_file()
+        assert (config.docs_dir / context["missions"][key]["image"]).is_file()
+        page = (config.docs_dir / "examples" / f"{key}.md").read_text(encoding="utf-8")
+        assert "<!-- trajectory -->" in page
+        assert script in page and filename in page
+
+    config.docs_dir = tmp_path
+    images = tmp_path / "assets/screenshots"
+    images.mkdir(parents=True)
+    (images / "hero.png").touch()
+    (images / "family.png").touch()
+    on_page_context(context, config)
+    assert context["hero"] == "assets/screenshots/hero.png"
+    assert context["missions"]["family"]["image"] == "assets/screenshots/family.png"
+    assert context["missions"]["family"]["plot"] is None

@@ -1,0 +1,18 @@
+{% extends "main.html" %}
+{% block content %}
+{% set mission = missions[page.meta.mission] %}
+{% set figure %}
+{% if mission.plot %}
+<div class="plot">
+  <iframe loading="lazy" allowfullscreen title="{{ page.title }} — interactive trajectory" src="{{ mission.plot | url }}"></iframe>
+  <a target="_blank" rel="noopener" href="{{ mission.plot | url }}">Open full-window plot ↗</a>
+  <button type="button" hidden>Full screen</button>
+</div>
+{% endif %}
+<details {% if not mission.plot %}open{% endif %}>
+  <summary>Static trajectory</summary>
+  <img class="projection" src="{{ mission.image | url }}" alt="{{ page.title }} — planar projection">
+</details>
+{% endset %}
+{{ page.content | replace('<!-- trajectory -->', figure) }}
+{% endblock %}

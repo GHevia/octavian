@@ -55,6 +55,7 @@ dev = [
   "black>=24.0",
   "pre-commit>=3.6",
   "mkdocs>=1.6",
+  "mkdocs-material>=9.6,<10",
   "mkdocstrings[python]>=0.25",
   # ASSET's Basemap dependency requires packaging < 26. Keep pip from
   # backtracking into obsolete Basemap source releases during dev installs.
