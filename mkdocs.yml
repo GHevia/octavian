@@ -22,6 +22,7 @@ plugins:
 nav:
   - Home: index.md
   - Getting Started: tutorials/getting-started.md
+  - Release Notes: release-notes.md
   - Feature Guide: feature-guide.md
   - Analysis Propagation: tutorials/propagation.md
   - Development Environment: tutorials/development-environment.md

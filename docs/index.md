@@ -34,6 +34,7 @@ optimization, then inspect summaries and Plotly trajectory views.
 ## Documentation Map
 
 - [Getting Started](tutorials/getting-started.md) covers installation, ASSET, and the basic mission workflow.
+- [Release Notes](release-notes.md) explain what changed and how to upgrade existing mission scripts.
 - [Feature Guide](feature-guide.md) maps common needs to APIs, tutorials, and executable examples.
 - [Analysis Propagation](tutorials/propagation.md) collects two-body, relative, ROE, and CR3BP propagators.
 - [Development Environment](tutorials/development-environment.md) gives the supported isolated ASSET setup.
