@@ -6,7 +6,7 @@
     ('family', 'Earth–Moon periodic orbit families', 'CR3BP', 'Continue a family of L1 Lyapunov orbits.')
   ] %}
     <a href="{{ ('examples/' ~ key ~ '/') | url }}">
-      <img loading="lazy" src="{{ missions[key].image | url }}" alt="">
+      <img loading="lazy" src="{{ (missions[key].card or missions[key].image) | url }}" alt="">
       <span class="kicker">{{ model }} ↗</span>
       <strong>{{ title }}</strong>
       <span>{{ caption }}</span>

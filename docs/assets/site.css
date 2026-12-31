@@ -125,14 +125,7 @@
   .md-header__button.md-logo img { width: 1.55rem; height: 1.55rem; }
 }
 
-/* Force-model guides on the home page */
 #perturbations { scroll-margin-top: 5rem; }
-.forces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-top: 1.5rem; }
-.forces a { border-top: 1px solid #347793; color: #b5c5da; font-size: .78rem; }
-.forces strong { display: block; margin: .8rem 0 .35rem; color: var(--cyan); font-size: .88rem; }
-@media (max-width: 45rem) {
-  .forces { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* Keep the emblem and wordmark together from phone to desktop. */
 .landing .intro > div { container-type: inline-size; }

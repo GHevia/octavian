@@ -105,11 +105,28 @@ def family(env, output):
     ]
 
 
-def preview(key, curves):
-    """Equal scale orthographic projections. The relative origin is the chief."""
+def preview(key, curves, *, card=False):
+    """Orthographic previews, with a perspective close-up for the rendezvous card."""
     earth = key in {"raising", "hohmann", "hero"}
     points = [rows[:, :2] if earth else rows[:, [1, 0]] for rows, _ in curves]
-    if key == "rendezvous":
+    if card:
+        # A pinhole camera near the arrival ellipse brings both coasts into view.
+        # Positions and the camera are in chief-centered RIC metres.
+        eye = np.array([1000.0, 100.0, 0.0])
+        forward = np.array([0.0, -1700.0, 0.0]) - eye
+        forward /= np.linalg.norm(forward)
+        up = np.array([0.0, 0.0, 1.0])
+        axes = np.column_stack((np.cross(forward, up), up))
+
+        def perspective(position):
+            offset = position - eye
+            depth = offset @ forward
+            if np.any(depth <= 0):
+                raise ValueError("Safety-ellipse trajectory behind the card camera")
+            return (offset @ axes) / depth[..., None]
+
+        points = [perspective(rows[:, :3]) for rows, _ in curves]
+    elif key == "rendezvous":
         # Look obliquely across the orbital plane so cross-track motion is visible.
         eye = np.array([0.65, 0.5, -1.0])
         horizontal = np.cross([1, 0, 0], eye)
@@ -117,14 +134,15 @@ def preview(key, curves):
         vertical = np.cross(eye / np.linalg.norm(eye), horizontal)
         camera = np.column_stack((horizontal, vertical))
         points = [rows[:, :3] @ camera for rows, _ in curves]
-    bounds = np.vstack(points + [np.zeros((1, 2))] if key == "rendezvous" else points)
+    origin = perspective(np.zeros(3)) if card else np.zeros(2)
+    bounds = np.vstack([*points, origin] if key == "rendezvous" else points)
     center = (bounds.max(0) + bounds.min(0)) / 2
     scale = min(850 / np.ptp(bounds[:, 0]), 524 / np.ptp(bounds[:, 1]))
 
     def project(p):
         return (p - center) * [scale, -scale] + [480, 300]
 
-    x, y = project(np.zeros(2))
+    x, y = project(origin)
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">']
     if earth:
         svg.extend(
@@ -150,7 +168,8 @@ def preview(key, curves):
             f'<circle cx="{x}" cy="{y}" r="15" fill="white" stroke="#699ed9" stroke-width="4"/>'
         )
     svg.append("</svg>")
-    (ASSETS / "screenshots" / f"{key}.svg").write_text("\n".join(svg) + "\n", encoding="utf-8")
+    filename = f"{key}-card.svg" if card else f"{key}.svg"
+    (ASSETS / "screenshots" / filename).write_text("\n".join(svg) + "\n", encoding="utf-8")
 
 
 def main(key, script, output):
@@ -162,6 +181,8 @@ def main(key, script, output):
     else:
         curves = earth_centered(key, env, output)
     preview(key, curves)
+    if key == "rendezvous":
+        preview(key, curves, card=True)
     (ASSETS / "plots" / output).write_bytes(Path(output).read_bytes())
 
 

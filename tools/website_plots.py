@@ -48,9 +48,11 @@ def on_page_context(context, config, **kwargs):
     missions = {}
     for key, (script, filename) in EXAMPLES.items():
         image = f"assets/screenshots/{key}.png"
+        card = f"assets/screenshots/{key}-card.svg"
         plot = f"assets/plots/{filename}"
         missions[key] = {
             "image": image if (root / image).exists() else image.replace(".png", ".svg"),
+            "card": card if (root / card).exists() else None,
             "plot": plot if (root / plot).exists() else None,
             "source": f"{config.repo_url}/blob/dev/examples/{script}",
         }

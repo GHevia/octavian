@@ -88,8 +88,13 @@ drawn at a radius of 6,378,137 m using the same scale as the trajectories.
 | `hero.png` | `composable/earth_centered/leo_to_geo.py` | Home hero and showcase | ECI XY with Earth and both endpoints | 1920 × 1200 | `traj_leo_to_geo.html` |
 | `hohmann.png` | `quick/01_two_impulse_free_time.py` | Python example, card and showcase | ECI XY, both circular references | 1280 × 800 | `traj_quick_hohmann_transfer.html` |
 | `raising.png` | `composable/earth_centered/11_low_thrust_orbit_raise.py` | Card and showcase | ECI XY, full spiral | 1280 × 800 | `traj_composable_low_thrust_orbit_raise.html` |
-| `rendezvous.png` | `composable/relative/23_safety_ellipse_transfer.py` | Card and showcase | Oblique 3D, both ellipses and chief visible | 1280 × 800 | `traj_safety_ellipse_transfer.html` |
+| `rendezvous.png` | `composable/relative/23_safety_ellipse_transfer.py` | Showcase | Oblique 3D, both ellipses and chief visible | 1280 × 800 | `traj_safety_ellipse_transfer.html` |
 | `family.png` | `composable/cislunar/34_jacobi_targeted_periodic_orbit_family.py` | Card and showcase | Synodic XY around L1 | 1280 × 800 | `traj_L1_periodic_orbit_family.html` |
+
+The rendezvous card uses `rendezvous-card.svg`, a perspective view from near
+the arrival ellipse. The closer ellipse appears larger in this view. Use the
+showcase projection for an equal-scale comparison. Regenerating the
+rendezvous example updates both views from the same RIC history.
 
 ## Refresh trajectory plots
 
