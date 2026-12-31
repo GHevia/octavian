@@ -1,4 +1,7 @@
-"""Minimum-time equatorial LEO to GEO demonstration with illustrative propulsion."""
+"""Earth-centered example 11f: minimum-time LEO to GEO spiral with illustrative propulsion.
+
+Run: python examples/composable/earth_centered/11f_leo_to_geo.py
+"""
 
 from __future__ import annotations
 

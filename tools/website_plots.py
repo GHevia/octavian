@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLOTS = ROOT / "docs/assets/plots"
 EXAMPLES = {
-    "hero": ("composable/earth_centered/leo_to_geo.py", "traj_leo_to_geo.html"),
+    "hero": ("composable/earth_centered/11f_leo_to_geo.py", "traj_leo_to_geo.html"),
     "hohmann": ("quick/01_two_impulse_free_time.py", "traj_quick_hohmann_transfer.html"),
     "rendezvous": (
         "composable/relative/23_safety_ellipse_transfer.py",

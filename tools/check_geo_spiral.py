@@ -43,7 +43,7 @@ def replay(rows, mu, thrust, isp, steps):
 
 if __name__ == "__main__":
     script = (
-        Path(__file__).resolve().parents[1] / "examples/composable/earth_centered/leo_to_geo.py"
+        Path(__file__).resolve().parents[1] / "examples/composable/earth_centered/11f_leo_to_geo.py"
     )
     case = runpy.run_path(str(script))
     rows = case["solution"].trajectory_guess().rows

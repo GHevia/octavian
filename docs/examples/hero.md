@@ -27,7 +27,7 @@ solution for these assumptions.
 
 ## Mission code
 
-The [complete Python script](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/leo_to_geo.py)
+The [complete Python script](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/11f_leo_to_geo.py)
 uses an initial tangential spiral as a guess. The optimizer chooses thrust
 direction and throttle. The final solve reuses the earlier state and control history.
 
@@ -44,7 +44,7 @@ After [setting up ASSET](../tutorials/getting-started.md), run the following
 from the repository root and open `traj_leo_to_geo.html`.
 
 ```bash
-conda run -n octavian-dev python examples/composable/earth_centered/leo_to_geo.py
+conda run -n octavian-dev python examples/composable/earth_centered/11f_leo_to_geo.py
 ```
 
 ## Check the trajectory independently
