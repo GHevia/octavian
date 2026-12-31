@@ -2,7 +2,6 @@
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,10 +10,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLOTS = ROOT / "docs/assets/plots"
 EXAMPLES = {
+    "hero": ("composable/earth_centered/leo_to_geo.py", "traj_leo_to_geo.html"),
     "hohmann": ("quick/01_two_impulse_free_time.py", "traj_quick_hohmann_transfer.html"),
     "rendezvous": (
-        "composable/relative/16_cwh_relative_rendezvous.py",
-        "traj_composable_cwh_relative_rendezvous.html",
+        "composable/relative/23_safety_ellipse_transfer.py",
+        "traj_safety_ellipse_transfer.html",
     ),
     "raising": (
         "composable/earth_centered/11_low_thrust_orbit_raise.py",
@@ -36,12 +36,11 @@ def main():
         script, output = EXAMPLES[key]
         with tempfile.TemporaryDirectory() as directory:
             subprocess.run(
-                [sys.executable, ROOT / "examples" / script],
+                [sys.executable, ROOT / "tools/render_trajectory.py", key, script, output],
                 cwd=directory,
                 env=dict(os.environ, PYTHONNOUSERSITE="1", PYTHONPATH=str(ROOT), MPLBACKEND="Agg"),
                 check=True,
             )
-            shutil.copyfile(Path(directory) / output, PLOTS / output)
 
 
 def on_page_context(context, config, **kwargs):
@@ -56,8 +55,7 @@ def on_page_context(context, config, **kwargs):
             "source": f"{config.repo_url}/blob/dev/examples/{script}",
         }
     context["missions"] = missions
-    hero = "assets/screenshots/hero.png"
-    context["hero"] = hero if (root / hero).exists() else missions["family"]["image"]
+    context["hero"] = missions["hero"]["image"]
 
 
 def on_post_build(config):

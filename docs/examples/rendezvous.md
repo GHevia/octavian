@@ -3,37 +3,56 @@ template: showcase.html
 mission: rendezvous
 ---
 
-# Relative rendezvous
+# Relative rendezvous between safety ellipses
 
-A deputy starts 1 km behind a chief in a circular Earth orbit at 400 km altitude. Match position and velocity with two impulses over 1,200–2,400 s. The linear Clohessy–Wiltshire–Hill equations assume small separations. The rotating chief frame uses radial, in-track and cross-track axes, with state in metres and m/s.
+A deputy changes formation around a chief spacecraft. Follow the **gold**
+departure ellipse to the first impulse, the **cyan** transfer to the second
+impulse, then the **green** arrival ellipse. The deputy stays offset from the
+chief. The static projection shows in-track distance horizontally and radial
+distance vertically. Rotate the 3D plot to inspect cross-track separation.
 
 <!-- trajectory -->
 
-## Example run
+## Dynamics and results
 
-The minimum-Δv run reached the **2,400 s** time bound with a total Δv of **0.729835 m/s**. Compare its path with the fixed 1,800 s reference.
+The example converts two sets of D’Amico relative orbital elements into
+Cartesian targets. The chief starts with a 7,000 km semi-major axis,
+eccentricity 0.001 and inclination 40°. Octavian propagates both vehicles
+in Earth-centered inertial coordinates with J2 and solar gravity. It reports
+the relative motion in the rotating radial, in-track and cross-track frame
+in metres and m/s.
+
+The minimum-Δv solution coasted for **120 s** and transferred for
+**1,789.866 s**. The two impulses totaled **4.642139 m/s**.
+The additional 5,000 s of motion on either side show the natural drift
+from the solved states. The arcs need not close under perturbations.
+The term *safety ellipse* describes the formation geometry. This example
+does not certify collision avoidance.
 
 ## Mission code
 
-This excerpt uses the definitions in the [complete Python script](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/16_cwh_relative_rendezvous.py).
+The [complete Python script](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/23_safety_ellipse_transfer.py)
+sets the relative boundary conditions and combines a free initial coast
+with an impulsive transfer.
 
 ```python
-dynamics = Dynamics.cwh(
-    chief_orbit_radius_m=EARTH.mean_radius_m + 400_000,
-    central_body=EARTH, chief_name="Chief",
-    reference_length_m=1_000.0,
+dynamics = Dynamics.relative(
+    chief_name="Chief",
+    chief_initial_state_eci=chief_eci,
+    propagation_mode="coupled_eci",
+    perturbations=Perturbations(j2=True, sun=True),
+    third_body_table_step_s=300.0,
+    third_body_table_margin_s=600.0,
 )
-initial_relative_state = state([0, -1000, 0], [0, 0, 0])
 ```
 
 ## Reproduce locally
 
-Follow the [ASSET environment setup](../tutorials/getting-started.md).
-From the repository root run
+After [setting up ASSET](../tutorials/getting-started.md), run the following
+from the repository root and open `traj_safety_ellipse_transfer.html`.
 
 ```bash
-conda run -n octavian-dev python examples/composable/relative/16_cwh_relative_rendezvous.py
+conda run -n octavian-dev python examples/composable/relative/23_safety_ellipse_transfer.py
 ```
 
-Open `traj_composable_cwh_relative_rendezvous.html` in your browser. Compare the printed summary with the
-values above. Solver versions and tolerances can affect the last digits.
+For a transfer to zero separation, see the [CWH example](composable.md#16-cwh-relative-rendezvous).

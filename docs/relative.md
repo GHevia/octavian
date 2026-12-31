@@ -2,8 +2,8 @@
 
 Describe the deputy in the chief's radial, in-track and cross-track frame.
 For small separations about a circular chief orbit, start with the
-[linear CWH rendezvous](examples/rendezvous.md). Compare it with the
-[nonlinear and coupled models](tutorials/propagation.md#coupled-relative-propagation)
+[linear CWH rendezvous](examples/composable.md#16-cwh-relative-rendezvous). Compare it with the
+[safety-ellipse transfer](examples/rendezvous.md) and the [nonlinear and coupled models](tutorials/propagation.md#coupled-relative-propagation)
 when the linear assumptions become restrictive.
 
 ## Build a proximity operation

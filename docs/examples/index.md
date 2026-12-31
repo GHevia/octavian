@@ -55,6 +55,7 @@ trajectory stay in CR3BP distance, velocity, and time units.
 | Use finite chemical burns and J2 | `examples/composable/earth_centered/08_chemical_burn_j2.py` | Mass depletion, finite thrust, J2. |
 | Compare impulses with finite burns | `examples/composable/earth_centered/09_impulse_vs_chemical_burn.py` | Model-fidelity comparison. |
 | Add ephemeris third bodies | `examples/composable/earth_centered/10_sun_moon_perturbations.py` | 8×8 Earth harmonics, BSP-driven Sun/Moon gravity, and epoch handling. |
+| [Spiral from LEO to GEO](hero.md) | `examples/composable/earth_centered/leo_to_geo.py` | Minimum time, mass depletion, mesh refinement. |
 | Raise an orbit with low thrust | `examples/composable/earth_centered/11_low_thrust_orbit_raise.py` | Low-thrust seed, throttle, propellant objective. |
 | Raise an orbit and change its plane | `examples/composable/earth_centered/11b_low_thrust_plane_change.py` | Equinoctial Q-law seed, inclination target, throttle/firing coloring. |
 | Continue low thrust with perturbations | `examples/composable/earth_centered/11c_low_thrust_perturbation_continuation.py` | Reuse solved mass/control histories through J2, 8×8 gravity, and Sun/Moon stages. |

@@ -2,7 +2,7 @@
   {% for key, title, model, caption in [
     ('hohmann', 'Hohmann transfer', 'Two-body', 'Connect two circular orbits with two impulses.'),
     ('raising', 'Low-thrust orbit raising', 'Finite thrust', 'Spiral outward with a 100 mN electric thruster.'),
-    ('rendezvous', 'Relative rendezvous', 'CWH', 'Close a one-kilometre gap in the chief frame.'),
+    ('rendezvous', 'Relative rendezvous', 'Coupled ECI', 'Transfer between two safety ellipses around a chief spacecraft.'),
     ('family', 'Earth–Moon periodic orbit families', 'CR3BP', 'Continue a family of L1 Lyapunov orbits.')
   ] %}
     <a href="{{ ('examples/' ~ key ~ '/') | url }}">

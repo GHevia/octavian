@@ -60,6 +60,7 @@ nav:
           - GitHub Pages: publishing.md
   - Examples:
       - examples/index.md
+      - LEO to GEO spiral: examples/hero.md
       - Hohmann transfer: examples/hohmann.md
       - Low-thrust orbit raising: examples/raising.md
       - Relative rendezvous: examples/rendezvous.md

@@ -11,7 +11,7 @@ Raise a spacecraft from a circular orbit of radius 7,000 km to a circular orbit 
 
 ## Example run
 
-The run used **0.626338 kg** of propellant in **130,041.217 s**. The final eccentricity was approximately 1.89 × 10⁻⁸.
+The website uses 800 LGL7 segments. This run used **0.626353 kg** of propellant in **130,063.039 s**. The original 200-segment LGL5 example used 0.626338 kg in 130,041.217 s. The different meshes give slightly different numerical solutions.
 
 ## Mission code
 
@@ -35,5 +35,6 @@ From the repository root run
 conda run -n octavian-dev python examples/composable/earth_centered/11_low_thrust_orbit_raise.py
 ```
 
-Open `traj_composable_low_thrust_orbit_raise.html` in your browser. Compare the printed summary with the
-values above. Solver versions and tolerances can affect the last digits.
+Open `traj_composable_low_thrust_orbit_raise.html` for the original mesh.
+To reproduce the denser website version run
+`conda run -n octavian-dev python tools/website_plots.py raising`.
