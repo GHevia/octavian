@@ -27,7 +27,8 @@ recovery returned `CONVERGED`. Both terminal element checks passed on the
 returned trajectory. The run did not establish a minimum flight time.
 
 The plots show the solver trajectory. A separate [replay with a hard throttle
-limit](#check-the-trajectory-independently) ended 17.35 km from its endpoint.
+limit](#check-the-trajectory-independently) ended 17.35 km from its endpoint,
+which is within the default relative tolerance at GEO.
 
 ## Mission code
 
