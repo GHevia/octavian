@@ -5,8 +5,9 @@ mission: hero
 
 # LEO to GEO spiral
 
-Start on a circular equatorial orbit of radius 7,000 km. Minimize flight time
-to a prograde circular orbit at the geostationary radius of 42,164 km.
+Start on a circular equatorial orbit of radius 7,000 km. The objective is
+to minimize flight time to a prograde circular orbit at the geostationary
+radius of 42,164 km within a 15–90 hour window.
 Arrival longitude is free. The plot uses Earth-centered inertial coordinates
 in metres. The white endpoints in the static view mark departure and arrival.
 
@@ -14,16 +15,20 @@ in metres. The white endpoints in the static view mark departure and arrival.
 
 ## Model and results
 
-This illustrative vehicle carries 8 kg of propellant on a 20 kg dry bus.
-The model assumes up to **1.8 N** at 1,800 s specific impulse, two-body Earth
+This illustrative vehicle carries 10 kg of propellant on a 20 kg dry bus.
+The model assumes up to **1 N** at 2,000 s specific impulse, two-body Earth
 gravity and continuous access to power. It does not model eclipses, power
 limits, perturbations or station keeping.
 
-The optimizer converged on a **71,540.712 s** transfer (about 19.87 hours)
-using **7.295 kg** of propellant over approximately **4.74 revolutions**.
-The final solve used 500 LGL7 segments. Its flight time differed by about
-0.002 s from the converged 250-segment run. This is a local numerical
-solution for these assumptions.
+ASSET returned a **feasible transfer** lasting **133,626.806 s** (37.12 hours)
+with **6.813 kg** of propellant used over **9.91 revolutions**. On the final
+500-segment LGL7 mesh, optimization returned `ACCEPTABLE` and feasibility
+recovery returned `CONVERGED`. Both terminal element checks passed on the
+returned trajectory. The run did not establish a minimum flight time.
+
+The plots show the solver trajectory. A separate [replay with a hard throttle
+limit](#check-the-trajectory-independently) ended 17.35 km from its endpoint,
+which is within the default relative tolerance at GEO.
 
 ## Mission code
 
@@ -54,9 +59,16 @@ the solve and replay the controls using fixed-step fourth-order Runge–Kutta.
 The check fits a cubic through the four control nodes in each LGL7 segment,
 caps throttle at one and integrates the two-body equations with mass depletion.
 
-In this run the peak interpolated throttle was 1.000009775 before clipping.
-At 128 steps per segment the terminal position differed from the optimizer
-by **5.246 m** and velocity by **0.000541 m/s**. At 64 steps the position
-difference was also 5.246 m to three decimals. These differences measure
-numerical agreement within the same physical model. They do not estimate
-real-world navigation accuracy.
+The interpolated throttle peaked at **101.84%** before clipping. With the
+100% cap enforced, the replay produced these differences from the solver’s
+terminal state.
+
+| Integration steps per segment | Position difference | Velocity difference |
+| --- | ---: | ---: |
+| 64 | 17,352.35 m | 1.41035 m/s |
+| 128 | 17,352.04 m | 1.41033 m/s |
+
+Doubling the integration resolution changed the position difference by
+about 0.31 m. The discrepancy persists under this control interpolation
+and throttle limit. Passing the solver’s terminal checks alone does not
+establish that the replayed thrust commands reach the target.

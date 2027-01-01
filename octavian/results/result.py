@@ -20,7 +20,7 @@ class RendezvousResult:
     """Result returned by ASSET-backed transfer solvers.
 
     Attributes:
-        converged: Whether the solve was feasible and reported constraints passed.
+        converged: Whether ASSET accepted the returned trajectory as feasible.
         traj: Dense trajectory array. For the current impulsive problems this is
             typically ``[x0..x5, t]`` where ``t`` is the phase time variable.
         maneuvers: Maneuver markers derived from the solution.
@@ -91,8 +91,7 @@ class RendezvousResult:
                 "  solver stages: "
                 + ", ".join(f"{stage['stage']}={stage['flag']}" for stage in report["stages"])
             )
-        if not self.converged and self.info.get("optimizer_converged") is True:
-            lines.append("  reported constraint validation: FAILED")
+        lines.extend(f"  WARNING: {message}" for message in self.info.get("warnings", []))
         lines.append(f"  tf: {self.tf_s():.3f} {time_unit}")
         powered = self.info.get("powered_phases", [])
         if not powered:

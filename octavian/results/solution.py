@@ -85,7 +85,7 @@ class Solution:
 
     @property
     def feasible(self) -> bool:
-        """Whether the returned trajectory passed solver and constraint checks."""
+        """Whether ASSET returned a feasible or acceptable trajectory."""
         return self.ok
 
     @property

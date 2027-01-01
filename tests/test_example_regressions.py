@@ -564,3 +564,41 @@ def test_terminal_orbital_element_targets_are_satisfied(terminal_burn: bool) -> 
     assert all(row["satisfied"] for row in report)
     assert len(result.maneuvers) == (2 if terminal_burn else 1)
     assert np.isfinite(result.total_dv_mps())
+
+
+@pytest.mark.parametrize("flag", ["CONVERGED", "ACCEPTABLE"])
+def test_constraint_discrepancy_warns_without_retrying_an_accepted_solve(monkeypatch, flag):
+    from octavian.solvers import composable
+
+    solve = composable.solve_problem
+
+    def solve_with_flag(compiled):
+        report = solve(compiled)
+        assert report.optimality_converged
+        report.stages[-1]["flag"] = flag
+        return report
+
+    row = {
+        "phase": "transfer",
+        "where": "Back",
+        "constraint": "semi_major_axis",
+        "target": 42164000.0,
+        "actual": 42164015.109,
+        "error": 15.109,
+        "satisfied": False,
+    }
+    monkeypatch.setattr(composable, "solve_problem", solve_with_flag)
+    monkeypatch.setattr("octavian.results.extraction._constraint_report", lambda *_: [row])
+    with pytest.warns(RuntimeWarning) as emitted:
+        solution = _quick01_mission().solve()
+    assert solution.ok and solution.feasible
+    assert solution.optimality_converged == (flag == "CONVERGED")
+    assert [attempt.status for attempt in solution.attempts] == ["ok"]
+    info = solution.result.info
+    assert not info["reported_constraints_satisfied"]
+    assert info["constraint_report"] == [row]
+    assert info["warnings"] == [str(w.message) for w in emitted]
+    summary = solution.summary()
+    assert "WARNING" in summary and "semi_major_axis" in summary and "error=15.109" in summary
+    assert "NOT CONVERGED" not in summary
+    assert ("OPTIMALITY CONVERGED" in summary) == (flag == "CONVERGED")

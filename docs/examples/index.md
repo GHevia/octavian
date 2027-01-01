@@ -60,7 +60,7 @@ trajectory stay in CR3BP distance, velocity, and time units.
 | Continue low thrust with perturbations | `examples/composable/earth_centered/11c_low_thrust_perturbation_continuation.py` | Reuse solved mass/control histories through J2, 8×8 gravity, and Sun/Moon stages. |
 | Target a circular equatorial orbit | `examples/composable/earth_centered/11d_circular_equatorial_target.py` | Exact e=0 and i=0 targets, FPA, speed, and z/vz alternatives. |
 | Propagate mean J2 elements | `examples/composable/earth_centered/11e_mean_element_propagation.py` | Paired osculating transforms, secular propagation, and numerical model comparison. |
-| [Spiral from LEO to GEO](hero.md) | `examples/composable/earth_centered/11f_leo_to_geo.py` | Minimum time, mass depletion, mesh refinement. |
+| [Spiral from LEO to GEO](hero.md) | `examples/composable/earth_centered/11f_leo_to_geo.py` | Minimum-time objective, mass depletion, mesh refinement. |
 | Choose thrust frames and attitude coordinates | `examples/composable/earth_centered/12_thrust_frames_and_attitude.py` | Free vector, fixed direction, Euler angles, slew limits. |
 | Add cannonball drag and SRP | `examples/composable/earth_centered/13_cannonball_drag_srp.py` | J2, exponential atmosphere, cannonball properties, BSP Sun. |
 

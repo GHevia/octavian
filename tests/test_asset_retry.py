@@ -133,6 +133,15 @@ def test_failed_optimization_and_feasibility_recovery_have_separate_statuses():
     np.testing.assert_array_equal(report.optimization_phases[0]["costates"], [[-1, 0], [-1, 1]])
 
 
+def test_acceptable_recovery_is_feasible_without_optimality():
+    ocp = _FakeOCP([])
+    flags = iter([Flag.CONVERGED, Flag.NOTCONVERGED, Flag.ACCEPTABLE])
+    ocp.solve = lambda: next(flags)
+    report = solve_with_standard_sequence(ocp)
+    assert report.feasible and not report.optimality_converged
+    assert [row["flag"] for row in report.stages] == ["CONVERGED", "NOTCONVERGED", "ACCEPTABLE"]
+
+
 def test_truthy_diverging_flag_is_not_success():
     ocp = _FakeOCP([])
     ocp.final_result = Flag.DIVERGING
