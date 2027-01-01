@@ -59,7 +59,7 @@ orbit_raise = Phase(
     final_state=terminal_seed_anchor,
     tof_bounds_s=(15.0 * 3_600.0, 90.0 * 3_600.0),
     initial_guess=guesses.low_thrust_spiral(
-        throttle=0.87,
+        throttle=0.60,
         steps_per_orbit=360,
     ),
     constraints=[
@@ -73,7 +73,7 @@ orbit_raise = Phase(
 mission = Mission(
     name="LEO to GEO – 1 N spiral",
     phases=[orbit_raise],
-    objectives=[objectives.minimize_total_time(weight=0.01)],
+    objectives=[objectives.minimize_propellant()],
     mesh_nsegs_transfer=250,
     solver_options=SolverOptions(
         print_level=0,
