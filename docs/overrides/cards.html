@@ -1,13 +1,20 @@
 <div class="missions">
-  {% for key, title, model, caption in [
-    ('hohmann', 'Hohmann transfer', 'Two-body', 'Connect two circular orbits with two impulses.'),
-    ('raising', 'Low-thrust orbit raising', 'Finite thrust', 'Spiral outward with a 100 mN electric thruster.'),
-    ('rendezvous', 'Relative rendezvous', 'Coupled ECI', 'Transfer between two safety ellipses around a chief spacecraft.'),
-    ('family', 'Earth–Moon periodic orbit families', 'CR3BP', 'Continue a family of L1 Lyapunov orbits.')
-  ] %}
-    <a href="{{ ('examples/' ~ key ~ '/') | url }}">
+  {% for key, categories, title, model, caption in [
+    ('hohmann', 'impulse', 'Hohmann transfer', 'Two impulses', 'Connect two circular Earth orbits and compare the solve with the analytical transfer.'),
+    ('hero', 'powered', 'LEO to GEO spiral', 'Continuous thrust', 'Steer a 1 N thruster from low Earth orbit to geostationary radius.'),
+    ('rendezvous', 'relative impulse', 'Safety ellipse transfer', 'Coupled ECI', 'Move a deputy between two formations under J2 and solar gravity.'),
+    ('libration', 'moon impulse', 'L1 to L2 transfer', 'Earth–Moon CR3BP', 'Choose departure and insertion impulses between two Lyapunov orbits.'),
+    ('waypoint', 'relative impulse', 'Three-burn rendezvous', 'Clohessy–Wiltshire', 'Fly through a waypoint before stopping 100 m behind the chief.'),
+    ('chemical', 'powered', 'Chemical transfer with J2', 'Finite burns', 'Match a terminal state with two powered arcs separated by a coast.'),
+    ('gravity', 'dynamics analysis', 'Gravity beyond J2', 'EGM2008', 'Measure how higher harmonics shift the propagated position over two orbits.'),
+    ('family', 'moon analysis', 'L1 periodic orbit family', 'Earth–Moon CR3BP', 'Follow the change in orbit shape as the Jacobi constant decreases.'),
+    ('raising', 'powered', 'Low-thrust orbit raising', 'Electric propulsion', 'Minimize propellant for a 1,000 km increase in circular orbit radius.'),
+    ('drift', 'relative dynamics', 'Formation drift', 'Relative elements', 'Track six hours of relative motion with solar gravity and Earth oblateness.'),
+    ('trade', 'analysis impulse', 'Δv versus flight time', 'Weighted objective', 'Solve the same transfer twice to measure the cost of an earlier arrival.')
+  ] if not featured or key in ['hohmann', 'rendezvous', 'libration', 'gravity'] %}
+    <a data-categories="{{ categories }}" href="{{ ('examples/' ~ key ~ '/') | url }}">
       <img loading="lazy" src="{{ (missions[key].card or missions[key].image) | url }}" alt="">
-      <span class="kicker">{{ model }} ↗</span>
+      <small>{{ model }}</small>
       <strong>{{ title }}</strong>
       <span>{{ caption }}</span>
     </a>

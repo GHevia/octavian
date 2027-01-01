@@ -1,5 +1,7 @@
 # Analysis Propagation
 
+See the [gravity comparison](../examples/gravity.md) and [formation drift](../examples/drift.md) for propagated histories.
+
 Optimization missions are built with `Mission` and `Phase`. For propagation
 and initial-condition studies that do not need a solve, start with the
 `octavian.propagate` namespace:
@@ -13,7 +15,7 @@ model is selected.
 
 ## Inertial Propagation With Optional Perturbations
 
-`propagate.inertial` is the Earth-centered counterpart to `propagate.cr3bp`:
+[`propagate.inertial`](../api.md#octavian.propagate.inertial) is the Earth-centered counterpart to `propagate.cr3bp`:
 it takes a Cartesian initial state and output times and returns `[r, v, t]`
 rows in SI units. It integrates Cartesian equations directly, including for
 circular and equatorial states. No solver or mission is needed.
@@ -290,7 +292,7 @@ The umbrella namespace is additive. Existing imports such as
 from the domain-specific module layout.
 
 The complete executable overview is
-`examples/quick/08_propagation_models.py`.
+[08 propagation models](https://github.com/GHevia/octavian/blob/dev/examples/quick/08_propagation_models.py).
 
 ## Native Two-Body Integration
 

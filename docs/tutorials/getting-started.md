@@ -1,107 +1,96 @@
 # Getting Started
 
-This tutorial takes a new user from installation to a solved trajectory and an
-inspectable Plotly output file.
+Choose one installation path. The first transfer needs the visualization
+extra and a working ASSET native runtime. Python 3.12 is the version used
+by the project environment.
 
-## Create an Environment
+## Standard PyPI installation
 
-For solver-backed workflows, use Octavian's supported conda environment. ASSET
-is a compiled extension, so the environment keeps Python, ASSET, and its native
-runtime libraries together.
-
-```powershell
-conda env create --file environment.yml
-conda run --name octavian-dev python -m pip install --no-user -e ".[dev]"
-conda run --name octavian-dev python -m octavian.diagnostics
-```
-
-The diagnostic must report that both `asset` and `asset_asrl` are loaded from
-the `octavian-dev` prefix. See [Development Environment](development-environment.md)
-for updates, daily commands, and the dependency tiers.
-
-For a standard package install on macOS or Linux where ASSET already imports
-correctly, a normal virtual environment is also supported:
+In a fresh virtual environment, install [Octavian with plotting support](https://pypi.org/project/octavian/).
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
 python -m pip install "octavian[viz]"
+python -c "import asset_asrl, octavian; print(asset_asrl.__file__)"
 ```
 
-Octavian declares `asset_asrl` as a runtime dependency because the optimization
-backends use ASSET. If your platform cannot install ASSET from PyPI, install
-ASSET using its platform-specific instructions, then install Octavian in that
-same environment.
+On Windows PowerShell, replace the activation command with
+`.\.venv\Scripts\Activate.ps1`. If ASSET reports a missing shared library
+or DLL, use the Conda environment below before solving.
 
-Check that ASSET imports before running solver-backed examples:
+## Supported Conda environment for ASSET
+
+Download [environment.yml](https://github.com/GHevia/octavian/blob/dev/environment.yml)
+or use the file in the repository root. It pins Python and ASSET and
+disables packages from the user site.
 
 ```bash
-python -c "import asset_asrl; print(asset_asrl.__file__)"
+conda env create --file environment.yml
+conda activate octavian-dev
+python -m pip install --no-user "octavian[viz]"
+python -m octavian.diagnostics
 ```
 
-If that command reports a missing shared library or DLL, Python found the
-package but the native ASSET runtime is not loadable in the active environment.
-Fix the ASSET installation first, then rerun the Octavian example.
+Check that ASSET loads from the active environment. Keep it active while
+running the script.
 
-The `dev` extra adds pytest, ruff, MkDocs, mkdocstrings, YAML, and visualization
-dependencies.
+## Developer and contributor installation
+
+Use a checkout for the repository examples, native builds or tests.
+Skip environment creation if you already created `octavian-dev`.
+
+```bash
+git clone https://github.com/GHevia/octavian.git
+cd octavian
+conda env create --file environment.yml
+conda activate octavian-dev
+python -m pip install --no-user -e ".[dev]"
+python -m octavian.diagnostics
+```
+
+See the [development guide](development-environment.md) for updates and
+[contribution instructions](https://github.com/GHevia/octavian/blob/dev/CONTRIBUTING.md).
 
 ## Run a First Transfer
 
-The quickest path is the high-level two-burn rendezvous helper:
+Save this complete script as `first_transfer.py`. It defines two circular
+orbits in an Earth-centered inertial frame. Positions are in metres and
+velocities in metres per second. The [two-burn helper](../api.md#octavian.quick.two_burn_rendezvous)
+chooses the impulses and flight time.
 
-```bash
-python examples/quick/01_two_impulse_free_time.py
+```python
+from math import sqrt
+
+from octavian import state, two_burn_rendezvous
+from octavian.viz.plotly import save_trajectory_html
+
+mu = 3.986004418e14
+r1, r2 = 7_000e3, 12_000e3
+start = state([r1, 0, 0], [0, sqrt(mu / r1), 0])
+end = state([-r2, 0, 0], [0, -sqrt(mu / r2), 0])
+mission = two_burn_rendezvous(
+    start, end, mu_m3ps2=mu,
+    tf_bounds_s=(3000, 7000), nrevs_to_try=(0,),
+    nsegs=60, lambert_grid_size=60,
+)
+sol = mission.solve()
+print(sol.summary())
+if not sol.ok:
+    raise RuntimeError("Check the solver summary before plotting.")
+save_trajectory_html(
+    sol.traj, "first_transfer.html",
+    maneuvers=sol.result.maneuvers, title=mission.name,
+)
 ```
 
-That script builds a Hohmann-like transfer between circular orbits, solves it,
-prints a short summary, and writes:
-
-```text
-traj_quick_hohmann_transfer.html
-```
-
-Open the HTML file in a browser to inspect the trajectory and maneuver markers.
-
-Screenshot placeholder: add a trajectory image at
-`docs/assets/screenshots/quick-01-hohmann-transfer.png`.
+Run `python first_transfer.py` in a writable directory. Open
+`first_transfer.html` in a browser and rotate the view to inspect both burns.
+The [Hohmann example](../examples/hohmann.md) gives a reference duration of
+about **4,608 s** and total Δv of **1,751 m/s**. The repository script also
+plots the departure and arrival orbits.
 
 ## What the Script Does
-
-The example starts by defining the central-body gravitational parameter and two
-circular boundary states:
-
-```python
-MU = 3.986004418e14
-R_INITIAL_M = 7_000e3
-R_FINAL_M = 12_000e3
-
-initial_state = state(
-    r_m=[R_INITIAL_M, 0.0, 0.0],
-    v_mps=[0.0, float(np.sqrt(MU / R_INITIAL_M)), 0.0],
-)
-target_state = state(
-    r_m=[-R_FINAL_M, 0.0, 0.0],
-    v_mps=[0.0, -float(np.sqrt(MU / R_FINAL_M)), 0.0],
-)
-```
-
-Then it asks Octavian to solve a two-impulse transfer:
-
-```python
-mission = two_burn_rendezvous(
-    initial_state,
-    target_state,
-    mu_m3ps2=MU,
-    tf_bounds_s=(3_000.0, 7_000.0),
-    nsegs=60,
-    lambert_grid_size=60,
-    nrevs_to_try=(0,),
-    solver_options=SolverOptions(print_level=3),
-    name="Quick: Hohmann transfer between circular orbits",
-)
-```
 
 The important flags are:
 
@@ -111,23 +100,9 @@ The important flags are:
 | `tf_bounds_s` | Lower and upper bounds on final transfer time. |
 | `nsegs` | Mesh resolution for the transfer phase. Higher values give the optimizer more transcription points. |
 | `lambert_grid_size` | Number of Lambert time-of-flight guesses used to seed the solve. |
-| `nrevs_to_try` | Revolution counts included in the Lambert seed search. `(0,)` keeps this first example single-revolution. |
+| `nrevs_to_try` | Revolution counts included in the Lambert seed search. `(0,)` keeps this first example on the zero-revolution branch. |
 | `solver_options` | Backend solver settings such as print level and line-search behavior. |
 | `name` | Human-readable label used in summaries and plots. |
-
-Finally, it solves and writes an HTML trajectory:
-
-```python
-sol = mission.solve()
-print(sol.summary())
-
-save_trajectory_html(
-    sol.result.traj,
-    "traj_quick_hohmann_transfer.html",
-    maneuvers=sol.result.maneuvers,
-    title=mission.name,
-)
-```
 
 For a static image, import the Matplotlib helper just like the HTML helper:
 
@@ -151,7 +126,7 @@ JPEG output, and diagnostic panels.
 
 ## Prefer A Literal Config File?
 
-The same mission is available as a schema-versioned JSON example:
+In a checkout, the same mission is available as a schema-versioned JSON example:
 
 ```bash
 python -m octavian.config examples/config/01_two_impulse_transfer.json

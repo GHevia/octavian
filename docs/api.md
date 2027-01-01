@@ -1,5 +1,7 @@
 # API Reference
 
+Start with a [complete transfer](tutorials/getting-started.md#run-a-first-transfer), [mission concepts](concepts.md) or the [example gallery](examples/index.md).
+
 The API reference is generated from source docstrings with `mkdocstrings`.
 
 ## Mission And Execution

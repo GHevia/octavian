@@ -3,29 +3,28 @@
 <div class="landing">
   <section class="intro split">
     <div>
-      <span class="kicker">Open-source Python toolkit</span>
       <h1><img src="{{ config.theme.logo | url }}" alt=""><span>{{ config.site_name }}</span></h1>
       <p class="tagline">{{ config.site_description }}</p>
-      <p>Design missions in Python, optimize maneuvers with ASSET and explore the resulting trajectories in 3D.</p>
+      <p>Compose phases, constraints, objectives and dynamics in a readable mission script. Optimize with ASSET, propagate the trajectory and export the results.</p>
       <div class="actions">
         <a href="{{ 'tutorials/getting-started/' | url }}">Get Started →</a>
         <a href="{{ 'examples/' | url }}">Explore Examples</a>
-        <a href="{{ config.repo_url }}">GitHub ↗</a>
       </div>
     </div>
     <a class="orbit" href="{{ 'examples/hero/' | url }}">
       <img fetchpriority="high" src="{{ hero | url }}" alt="Equatorial spiral from low Earth orbit to geostationary orbit">
-      <span>LEO → GEO &nbsp; / &nbsp; 1 N spiral ↗</span>
+      <span>LEO → GEO · Explore the interactive spiral →</span>
     </a>
   </section>
   <section class="install">
-    <span class="kicker">Install</span>
-    <code>pip install octavian</code>
-    <button class="md-clipboard" type="button" data-clipboard-text="pip install octavian" aria-label="Copy installation command"></button>
+
+    <code>pip install 'octavian[viz]'</code>
+    <button class="md-clipboard" type="button" data-clipboard-text="pip install 'octavian[viz]'" aria-label="Copy installation command"></button>
     <a href="{{ 'tutorials/getting-started/' | url }}">Installation guide &amp; ASSET requirements →</a>
   </section>
   <section>
     <h2>Capabilities</h2>
+    <p>Use the same workflow for Earth orbits, relative motion and Earth–Moon transfers.</p>
     <div class="capabilities" id="perturbations">
       {% for title, path in [
         ('Impulsive trajectory optimization', 'examples/hohmann/'),
@@ -38,7 +37,7 @@
         ('Solar and lunar gravity', 'tutorials/propagation/#inertial-propagation-with-optional-perturbations'),
         ('Drag and solar radiation pressure', 'tutorials/cannonball-forces/')
       ] %}
-      <a href="{{ path | url }}"><span>0{{ loop.index }}</span>{{ title }}</a>
+      <a href="{{ path | url }}">{{ title }}</a>
       {% endfor %}
     </div>
   </section>
@@ -56,6 +55,7 @@
   </section>
   <section>
     <h2>Featured examples</h2>
+    {% set featured = true %}
     {% include "cards.html" %}
     <a href="{{ 'examples/' | url }}">Browse all examples →</a>
   </section>
@@ -64,10 +64,11 @@
     <p>Report issues on GitHub or follow the contribution guide to set up a development environment, run tests and submit a pull request.</p>
     <div class="resources">
       <a href="{{ config.repo_url }}">GitHub</a>
-      <a href="https://pypi.org/project/octavian/">PyPI</a>
+      <a href="https://pypi.org/project/octavian/">PyPI · {{ project.version }}</a>
       <a href="{{ config.repo_url }}/blob/dev/CONTRIBUTING.md">Contribute</a>
-      <a href="{{ config.repo_url }}/blob/dev/LICENSE">MIT license</a>
-      <a href="{{ 'tutorials/development-environment/' | url }}">Dependencies</a>
+      <a href="{{ config.repo_url }}/blob/dev/LICENSE">{{ project.license.text }} license</a>
+      <a href="{{ 'tutorials/development-environment/' | url }}">Python {{ project["requires-python"] }}</a>
+      <a href="{{ 'validation/' | url }}">Validation and limitations</a>
       <a href="{{ 'release-notes/' | url }}">Release notes</a>
     </div>
   </section>

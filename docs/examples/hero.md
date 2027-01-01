@@ -5,8 +5,7 @@ mission: hero
 
 # LEO to GEO spiral
 
-Start on a circular equatorial orbit of radius 7,000 km. The objective is
-to minimize flight time to a prograde circular orbit at the geostationary
+Start on a circular equatorial orbit of radius 7,000 km. The reference run used a minimum-time objective, targeting a prograde circular orbit at the geostationary
 radius of 42,164 km within a 15–90 hour window.
 Arrival longitude is free. The plot uses Earth-centered inertial coordinates
 in metres. The white endpoints in the static view mark departure and arrival.
@@ -14,6 +13,8 @@ in metres. The white endpoints in the static view mark departure and arrival.
 <!-- trajectory -->
 
 ## Model and results
+
+These numbers and the replay below refer to the time-weighted [reference script at 61f7a0c](https://github.com/GHevia/octavian/blob/61f7a0c8bd332674f6fefe4aa8dc6457e17fdc12/examples/composable/earth_centered/11f_leo_to_geo.py). Check the objective before comparing another run.
 
 This illustrative vehicle carries 10 kg of propellant on a 20 kg dry bus.
 The model assumes up to **1 N** at 2,000 s specific impulse, two-body Earth
@@ -26,13 +27,13 @@ with **6.813 kg** of propellant used over **9.91 revolutions**. On the final
 recovery returned `CONVERGED`. Both terminal element checks passed on the
 returned trajectory. The run did not establish a minimum flight time.
 
-The plots show the solver trajectory. A separate [replay with a hard throttle
+A separate [replay with a hard throttle
 limit](#check-the-trajectory-independently) ended 17.35 km from its endpoint,
 which is within the default relative tolerance at GEO.
 
 ## Mission code
 
-The [complete Python script](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/11f_leo_to_geo.py)
+The [complete Python script](https://github.com/GHevia/octavian/blob/61f7a0c8bd332674f6fefe4aa8dc6457e17fdc12/examples/composable/earth_centered/11f_leo_to_geo.py)
 uses an initial tangential spiral as a guess. The optimizer chooses thrust
 direction and throttle. The final solve reuses the earlier state and control history.
 
@@ -45,8 +46,8 @@ solution = mission.solve()
 
 ## Reproduce locally
 
-After [setting up ASSET](../tutorials/getting-started.md), run the following
-from the repository root and open `traj_leo_to_geo.html`.
+After [setting up ASSET](../tutorials/getting-started.md#developer-and-contributor-installation), run the following
+from the reference checkout and open `traj_leo_to_geo.html`.
 
 ```bash
 conda run -n octavian-dev python examples/composable/earth_centered/11f_leo_to_geo.py

@@ -94,13 +94,13 @@ body-fixed frame transformations need separate features.
 
 Examples:
 
-- `examples/composable/earth_centered/08_chemical_burn_j2.py`: C++ degree
+- [08 chemical burn j2](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/08_chemical_burn_j2.py): C++ degree
   2/order 0 J2-only finite burns and coast.
-- `examples/composable/earth_centered/10_sun_moon_perturbations.py`: optimized
+- [10 sun moon perturbations](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/10_sun_moon_perturbations.py): optimized
   transfer with 8×8 EGM2008 and Sun/Moon gravity.
-- `examples/composable/earth_centered/14_high_fidelity_propagation.py`: six-hour
+- [14 high fidelity propagation](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/14_high_fidelity_propagation.py): six-hour
   propagation through the short public API.
-- `examples/composable/earth_centered/15_spherical_harmonics.py`: direct ASSET
+- [15 spherical harmonics](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/15_spherical_harmonics.py): direct ASSET
   integration of point-mass, J2, and 8×8 EGM2008, saving PNG/CSV outputs.
 
 Developer timing comparisons live in

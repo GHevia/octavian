@@ -1,64 +1,89 @@
-// Runs inside each exported Plotly document, including the full-window view.
+// Only published exports load this file. The original numerical arrays stay intact.
 const graph = document.querySelector(".plotly-graph-div");
 if (window.Plotly && graph?.layout) {
-  const compact = matchMedia("(max-width: 600px)");
-  // Strengthen dashed comparison trajectories without changing their data.
-  const dashed = graph.data.flatMap((trace, i) =>
-    trace.line?.dash && trace.line.dash !== "solid" ? [i] : []
-  );
-  if (dashed.length) Plotly.restyle(graph, {"line.width": 6, opacity: 1}, dashed);
-
-  // Fit the long chief-frame path and expose the inner turns of equatorial spirals.
-  const relative = graph.data.some(t => t.name === "Chief");
+  const has = name => graph.data.some(t => t.name === name);
   const earth = graph.data.some(t => t.type === "surface" && t.name === "Earth");
-  const outline = graph.data.findIndex(t => ["Trajectory outline", "Relative trajectory"].includes(t.name));
-  if (outline >= 0) Plotly.restyle(graph, {visible: false}, [outline]);
-  if (relative) {
-    const chief = graph.data.findIndex(t => t.name === "Chief");
-    Plotly.restyle(graph, {"marker.size": 10, "marker.symbol": "circle"}, [chief]);
-    Plotly.relayout(graph, {
-      "legend.orientation": "h", "legend.y": -0.02,
-    });
-  }
-  if (earth) {
-    const transfer = graph.data.findIndex(t => t.name === "Transfer");
-    const spiral = location.pathname.endsWith("traj_composable_low_thrust_orbit_raise.html");
-    if (spiral) Plotly.restyle(graph, {"line.width": 1.35}, [transfer]);
-    Plotly.relayout(graph, {
-      "scene.xaxis.title.text": "ECI X (m)", "scene.yaxis.title.text": "ECI Y (m)",
-      "scene.zaxis.title.text": "ECI Z (m)",
-      "scene.zaxis.showticklabels": false,
-    });
-  }
-
-  const title = graph.layout.title.text;
-  const toggle = document.createElement("button");
-  toggle.style.cssText = "position:fixed;top:5px;left:5px;padding:6px 12px";
-  document.body.append(toggle);
-
-  function legend(visible) {
-    toggle.textContent = visible ? "Hide legend" : "Show legend";
-    Plotly.relayout(graph, {showlegend: visible});
-  }
-
-  function layout() {
-    toggle.hidden = !compact.matches;
-    const portrait = Math.max(1, (innerHeight - 40) / innerWidth);
-    if (relative) {
-      Plotly.relayout(graph, {"scene.camera": {
-        eye: {x: 1.5 * portrait, y: 1.15 * portrait, z: -2.3 * portrait}, up: {x: 1, y: 0, z: 0}
-      }});
-    } else if (earth) {
-      const distance = location.pathname.endsWith("traj_leo_to_geo.html") ? 2.8 : 1.85;
-      Plotly.relayout(graph, {"scene.camera": {
-        eye: {x: 0, y: -0.15, z: distance * portrait}, up: {x: 0, y: 1, z: 0}
-      }});
+  const relative = has("Chief");
+  const compact = matchMedia("(max-width: 600px), (max-height: 400px)");
+  const dark = "#090a0c";
+  const style = {
+    paper_bgcolor: dark, plot_bgcolor: dark,
+    font: {family: "system-ui, sans-serif", color: "#dce2eb", size: 12},
+    "title.text": "", autosize: true,
+    "legend.orientation": "h", "legend.y": -0.04, "legend.x": 0,
+    "legend.font.size": 11, "legend.bgcolor": dark,
+    margin: graph.layout.scene ? {l: 0, r: 0, t: 38, b: 0} : {l: 64, r: 12, t: 42, b: 55}
+  };
+  if (graph.layout.scene) {
+    style["scene.bgcolor"] = dark;
+    style["scene.aspectmode"] = "data";
+    for (const axis of "xyz") {
+      const key = "scene." + axis + "axis.";
+      style[key + "backgroundcolor"] = dark;
+      style[key + "gridcolor"] = "#292d35";
+      style[key + "zerolinecolor"] = "#47505c";
+      style[key + "nticks"] = 4;
+      if (earth) style[key + "title.text"] = "ECI " + axis.toUpperCase() + " (m)";
     }
-    Plotly.relayout(graph, {"title.text": compact.matches ? "" : title});
-    legend(!compact.matches);
+    if (earth || has("L1")) style["scene.zaxis.visible"] = false;
+    // A flat synodic solution has zero Z extent. Give Plotly a finite depth
+    // in canonical distance units to keep the family visible.
+    if (has("L1")) {
+      const depth = 0.2;
+      style["scene.zaxis.range"] = [-depth, depth];
+    }
+  } else {
+    style["xaxis.gridcolor"] = style["yaxis.gridcolor"] = "#292d35";
   }
 
-  toggle.onclick = () => legend(!graph.layout.showlegend);
-  compact.addEventListener("change", layout);
+  const lines = graph.data.filter(t => t.mode === "lines");
+  const colors = {rendezvous: "#64e2fa", departure_burn: "#ffbc65", arrival_burn: "#66e3ae",
+    coast: "#64e2fa", initial_coast: "#ffbc65", transfer_1: "#64e2fa", transfer_2: "#66e3ae",
+    "Relative trajectory": "#64e2fa"};
+  graph.data.forEach((t, i) => {
+    if (t.mode !== "lines") return;
+    if (t.name === "Trajectory outline" || (t.name === "Relative trajectory" && lines.length > 1)) {
+      Plotly.restyle(graph, {visible: false}, [i]);
+    }
+    if (graph.layout.scene && t.line?.dash === "dash") {
+      Plotly.restyle(graph, {"line.width": 5, opacity: 1}, [i]);
+    }
+    if (colors[t.name]) Plotly.restyle(graph, {"line.color": colors[t.name]}, [i]);
+    if (t.name === "Transfer" && location.pathname.includes("low_thrust")) {
+      Plotly.restyle(graph, {"line.width": 1.35}, [i]);
+    }
+  });
+
+  const toggle = document.createElement("button");
+  toggle.style.cssText = "position:fixed;top:32px;left:5px;padding:5px 9px;background:#13161b;color:#e8eaef;border:1px solid #47505c;cursor:pointer";
+  document.body.append(toggle);
+  function layout(legend = !compact.matches) {
+    toggle.hidden = !compact.matches;
+    toggle.textContent = legend ? "Hide legend" : "Show legend";
+    style.showlegend = legend;
+    let scale = Math.max(1, (innerHeight - 40) / innerWidth);
+    if (compact.matches) scale *= 1.1;
+    if (relative) {
+      // Long in-track excursions need more standoff than the safety ellipses.
+      if (has("transfer_1")) scale *= 1.9;
+      if (lines.length === 1) scale *= 2.2;
+      style["scene.camera"] = {
+        eye: {x: 1.5 * scale, y: 1.15 * scale, z: -2.3 * scale}, up: {x: 1, y: 0, z: 0}
+      };
+    } else if (earth || has("L1")) {
+      const distance = has("L1") ? 2.55 :
+        location.pathname.includes("leo_to_geo") ? 2.8 : 1.95;
+      style["scene.camera"] = {
+        eye: {x: 0, y: -0.15, z: distance * scale}, up: {x: 0, y: 1, z: 0}
+      };
+    }
+    Plotly.relayout(graph, {...style});
+  }
+  toggle.onclick = () => layout(!graph.layout.showlegend);
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => layout(), 120);
+  });
   layout();
 }

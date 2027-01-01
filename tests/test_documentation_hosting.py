@@ -125,3 +125,37 @@ def test_plot_renderers_accept_feasibility_without_optimality(kind, monkeypatch)
     solution.ok = False
     with pytest.raises(RuntimeError, match="infeasible"):
         render(env, "test.html")
+
+
+def test_gallery_matches_the_asset_manifest():
+    from tools.website_plots import EXAMPLES
+
+    docs = ROOT / "docs"
+    cards = (docs / "overrides/cards.html").read_text(encoding="utf-8")
+    manifest = (docs / "publishing.md").read_text(encoding="utf-8")
+    assert set(re.findall(r"^    \('([a-z]+)',", cards, re.M)) == set(EXAMPLES)
+    for key, (script, filename) in EXAMPLES.items():
+        assert (docs / "assets/plots" / filename).is_file()
+        assert script in manifest and filename in manifest and f"{key}.svg" in manifest
+
+
+def test_published_plot_uses_local_runtime(tmp_path):
+    from types import SimpleNamespace
+
+    from tools.website_plots import on_post_build
+
+    plots = tmp_path / "assets/plots"
+    plots.mkdir(parents=True)
+    plot = plots / "gravity.html"
+    plot.write_text(
+        '<head></head><body><script src="https://cdn.plot.ly/plotly-4.min.js"></script></body>',
+        encoding="utf-8",
+    )
+    config = SimpleNamespace(site_dir=tmp_path)
+    on_post_build(config)
+    content = plot.read_text(encoding="utf-8")
+    assert "cdn.plot.ly" not in content
+    assert "../plotly.min.js" in content and "../plot-layout.js" in content
+    assert (plots.parent / "plotly.min.js").is_file()
+    on_post_build(config)
+    assert plot.read_text(encoding="utf-8") == content

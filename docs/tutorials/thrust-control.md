@@ -147,7 +147,7 @@ For powered Euler phases, `phase_control_trajectories` contains
 powered phase for reproducible output.
 
 See
-`examples/composable/earth_centered/12_thrust_frames_and_attitude.py`
+[12 thrust frames and attitude](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/12_thrust_frames_and_attitude.py)
 for a complete executable mission.
 
 ## Low-thrust Q-law guesses and firing plots
@@ -411,7 +411,7 @@ for throttle. Explicit coast phases have zero thrust. These plots show the
 sampled/interpolated solved control, not an independently validated switching
 schedule.
 
-See `examples/composable/earth_centered/11b_low_thrust_plane_change.py` for a
+See [11b low thrust plane change](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/11b_low_thrust_plane_change.py) for a
 100 mN, 23 kg small-satellite orbit raise from 7,000 to 7,200 km with a
 two-degree inclination change, reference orbits, and both throttle and firing
 views. Semi-major axis, circularity, and inclination are equality targets, while arrival

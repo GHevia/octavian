@@ -10,6 +10,15 @@ theme:
   name: material
   custom_dir: docs/overrides
   font: false
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Use dark documentation
+    - scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Use light documentation
   features: [navigation.tabs, navigation.indexes, content.code.copy, search.highlight]
   logo: assets/octavian_logo.PNG
   favicon: assets/octavian_logo.PNG
@@ -68,11 +77,19 @@ nav:
       - Low-thrust orbit raising: examples/raising.md
       - Relative rendezvous: examples/rendezvous.md
       - Earth–Moon periodic orbit families: examples/family.md
+      - Chemical burn with J2: examples/chemical.md
+      - Three-burn rendezvous: examples/waypoint.md
+      - L1 to L2 transfer: examples/libration.md
+      - Relative drift: examples/drift.md
+      - Gravity comparison: examples/gravity.md
+      - Time trade study: examples/trade.md
+      - Example Capability Index: examples/capabilities.md
       - Quick API: examples/quick.md
       - Composable API: examples/composable.md
       - Cislunar design guide: examples/cislunar.md
   - API Reference: api.md
   - About:
+      - Validation and limitations: validation.md
       - Project overview: overview.md
       - Project principles: project-principles.md
       - Release notes: release-notes.md

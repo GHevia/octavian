@@ -60,7 +60,7 @@ example 05 uses its raw-maneuver filename).
 
 ## 01: Single-Phase Terminal Delta-v Objective
 
-Path: `examples/composable/earth_centered/01_single_phase_terminal_dv_objective.py`
+Path: [01 single phase terminal dv objective](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/01_single_phase_terminal_dv_objective.py)
 
 Run:
 
@@ -93,11 +93,9 @@ Expected outputs:
 - `traj_composable_hohmann_terminal_dv_objective.html`
 - `traj_composable_hohmann_terminal_dv_objective.png` (XY projection)
 
-Screenshot placeholder: `docs/assets/screenshots/composable-01-terminal-dv.png`.
-
 ## 02: Precoast With Continuous Link
 
-Path: `examples/composable/earth_centered/02_precoast_continuous_link.py`
+Path: [02 precoast continuous link](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/02_precoast_continuous_link.py)
 
 Run:
 
@@ -123,11 +121,9 @@ Important choices:
 
 Expected output: `traj_composable_precoast_continuous_link.html`.
 
-Screenshot placeholder: `docs/assets/screenshots/composable-02-continuous-link.png`.
-
 ## 03: Precoast With Impulsive Link
 
-Path: `examples/composable/earth_centered/03_precoast_impulsive_link.py`
+Path: [03 precoast impulsive link](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/03_precoast_impulsive_link.py)
 
 Run:
 
@@ -152,11 +148,9 @@ Important choices:
 
 Expected output: `traj_composable_precoast_impulsive_link.html`.
 
-Screenshot placeholder: `docs/assets/screenshots/composable-03-impulsive-link.png`.
-
 ## 04: Hard Terminal Velocity Versus Objective
 
-Path: `examples/composable/earth_centered/04_terminal_velocity_hard_vs_objective.py`
+Path: [04 terminal velocity hard vs objective](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/04_terminal_velocity_hard_vs_objective.py)
 
 Run:
 
@@ -185,14 +179,9 @@ Expected output:
 - `traj_composable_terminal_velocity_hard.html`.
 - `traj_composable_terminal_velocity_objective.html`.
 
-Screenshot placeholders:
-
-- `docs/assets/screenshots/composable-04-hard-terminal-velocity.png`.
-- `docs/assets/screenshots/composable-04-objective-terminal-velocity.png`.
-
 ## 05: Plotting Maneuver Markers
 
-Path: `examples/composable/earth_centered/05_plot_with_maneuvers.py`
+Path: [05 plot with maneuvers](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/05_plot_with_maneuvers.py)
 
 Run:
 
@@ -219,14 +208,9 @@ Expected output:
 - `traj_plot_maneuvers_raw.html`.
 - `traj_plot_maneuvers_snapped.html`.
 
-Screenshot placeholders:
-
-- `docs/assets/screenshots/composable-05-maneuvers-raw.png`.
-- `docs/assets/screenshots/composable-05-maneuvers-snapped.png`.
-
 ## 06: Precoast Plus Two Transfers With Three Burns
 
-Path: `examples/composable/earth_centered/06_precoast_impulsive_link_3burn.py`
+Path: [06 precoast impulsive link 3burn](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/06_precoast_impulsive_link_3burn.py)
 
 Run:
 
@@ -252,11 +236,9 @@ Important choices:
 
 Expected output: `traj_composable_precoast_impulsive_link_3burn.html`.
 
-Screenshot placeholder: `docs/assets/screenshots/composable-06-three-burn.png`.
-
 ## 07: Terminal Orbital-Element Constraints
 
-Path: `examples/composable/earth_centered/07_terminal_orbital_elements.py`
+Path: [07 terminal orbital elements](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/07_terminal_orbital_elements.py)
 
 Run:
 
@@ -288,11 +270,9 @@ change during optimization.
 Expected outputs: `traj_composable_terminal_orbital_elements.html` and
 `traj_composable_terminal_orbital_elements.png`.
 
-Screenshot placeholder: `docs/assets/screenshots/composable-07-orbital-elements.png`.
-
 ## 08: Chemical Burn With J2
 
-Path: `examples/composable/earth_centered/08_chemical_burn_j2.py`
+Path: [08 chemical burn j2](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/08_chemical_burn_j2.py)
 
 Run:
 
@@ -319,11 +299,9 @@ DE440 Sun/Moon ephemeris in `ECI_TOD` into ASSET interpolation tables.
 
 Expected output: `traj_composable_chemical_burn_j2.html`.
 
-Screenshot placeholder: `docs/assets/screenshots/composable-08-chemical-j2.png`.
-
 ## 09: Impulsive Reference Versus Chemical Burn
 
-Path: `examples/composable/earth_centered/09_impulse_vs_chemical_burn.py`
+Path: [09 impulse vs chemical burn](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/09_impulse_vs_chemical_burn.py)
 
 Run:
 
@@ -366,14 +344,9 @@ The chemical-transfer HTML and PNG overlay the Lambert reference as a dashed
 curve at the same total flight time, allowing both paths to be compared in a
 common frame. Their close overlap is expected for this short-burn case.
 
-Screenshot placeholders:
-
-- `docs/assets/screenshots/composable-09-impulse-reference.png`.
-- `docs/assets/screenshots/composable-09-chemical-reference.png`.
-
 ## 10: 8×8 Earth Gravity, Moon, And Sun
 
-Path: `examples/composable/earth_centered/10_sun_moon_perturbations.py`
+Path: [10 sun moon perturbations](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/10_sun_moon_perturbations.py)
 
 Run:
 
@@ -398,11 +371,9 @@ Important choices:
 
 Expected output: `traj_composable_sun_moon_perturbations.html`.
 
-Screenshot placeholder: `docs/assets/screenshots/composable-10-sun-moon-perturbations.png`.
-
 ## 11: Low-Thrust Orbit Raise
 
-Path: `examples/composable/earth_centered/11_low_thrust_orbit_raise.py`
+Path: [11 low thrust orbit raise](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/11_low_thrust_orbit_raise.py)
 
 This example demonstrates a dynamics-integrated spiral seed, free terminal
 orbital phase, propellant optimization, and inertial diagnostics for Cartesian
@@ -414,7 +385,7 @@ uses the nonsingular FPA/circular-speed formulation.
 
 ## 11c: Low-Thrust Perturbation Continuation
 
-Path: `examples/composable/earth_centered/11c_low_thrust_perturbation_continuation.py`
+Path: [11c low thrust perturbation continuation](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/11c_low_thrust_perturbation_continuation.py)
 
 Solve a 100 mN orbit raise and 2° plane change in two-body dynamics, then reuse
 the full solution through J2, 8×8 EGM2008, and 8×8 plus Sun/Moon stages.
@@ -440,7 +411,7 @@ Expected output:
 
 ## 12: Thrust Frames And Kinematic Attitude
 
-Path: `examples/composable/earth_centered/12_thrust_frames_and_attitude.py`
+Path: [12 thrust frames and attitude](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/12_thrust_frames_and_attitude.py)
 
 This finite-thrust arc expresses yaw, pitch, and roll relative to the
 spacecraft RIC frame. The body +X axis supplies the thrust direction while the
@@ -459,7 +430,7 @@ Expected output:
 
 ## 13: Inertial Cannonball Drag And SRP
 
-Path: `examples/composable/earth_centered/13_cannonball_drag_srp.py`
+Path: [13 cannonball drag srp](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/13_cannonball_drag_srp.py)
 
 This example propagates a nominal two-body quarter orbit, then uses that
 endpoint as an ASSET recapture target under Earth J2, a co-rotating
@@ -474,7 +445,7 @@ Expected outputs:
 
 ## 14: High-Fidelity Propagation
 
-Path: `examples/composable/earth_centered/14_high_fidelity_propagation.py`
+Path: [14 high fidelity propagation](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/14_high_fidelity_propagation.py)
 
 Propagate six hours with C++ 8×8 EGM2008 and Sun/Moon gravity using
 `propagate.inertial`. No optimization setup is needed. The script explicitly
@@ -485,7 +456,7 @@ drag, SRP, or a full terrestrial frame transform.
 
 ## 15: Compare Earth Gravity Models
 
-Path: `examples/composable/earth_centered/15_spherical_harmonics.py`
+Path: [15 spherical harmonics](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/15_spherical_harmonics.py)
 
 Use the public `TwoBodyECI` and `PerturbedECI` ASSET ODEs directly to compare
 point-mass, J2-only, and 8×8 EGM2008 propagation. The figure and CSV show how
@@ -494,7 +465,7 @@ packaged field through 200×200.
 
 ## 16: CWH Relative Rendezvous
 
-Path: `examples/composable/relative/16_cwh_relative_rendezvous.py`
+Path: [16 cwh relative rendezvous](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/16_cwh_relative_rendezvous.py)
 
 Run:
 
@@ -527,7 +498,7 @@ comparison with the free-time optimized transfer.
 
 ## 17: CWH Safety Corridor
 
-Path: `examples/composable/relative/17_cwh_safety_corridor.py`
+Path: [17 cwh safety corridor](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/17_cwh_safety_corridor.py)
 
 Run:
 
@@ -549,7 +520,7 @@ it afterward.
 
 ## 18: Relative Representations
 
-Path: `examples/composable/relative/18_relative_representations.py`
+Path: [18 relative representations](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/18_relative_representations.py)
 
 This optimizer-free example builds a chief ECI state and deputy RIC state,
 converts RIC to absolute ECI and back, and moves between D'Amico and classical
@@ -559,7 +530,7 @@ representation layer used by both CWH and nonlinear missions.
 
 ## 19: Nonlinear Relative Rendezvous
 
-Path: `examples/composable/relative/19_nonlinear_relative_rendezvous.py`
+Path: [19 nonlinear relative rendezvous](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/19_nonlinear_relative_rendezvous.py)
 
 `Dynamics.relative(..., propagation_mode="coupled_eci")` propagates chief and deputy as two exact
 central-gravity states. CWH supplies only the initial guess. Public boundary
@@ -573,7 +544,7 @@ Expected outputs:
 
 ## 20: Perturbed Relative Solar Geometry
 
-Path: `examples/composable/relative/20_perturbed_relative_solar.py`
+Path: [20 perturbed relative solar](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/20_perturbed_relative_solar.py)
 
 This extends example 19 with differential J2 and solar gravity. The
 solar-phase constraint uses the SPICE BSP at `Mission.initial_epoch`; it is
@@ -588,7 +559,7 @@ line. The diagnostics file includes solar phase angle over time.
 
 ## 21: Exact RIC Formulations
 
-Path: `examples/composable/relative/21_exact_ric_formulations.py`
+Path: [21 exact ric formulations](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/21_exact_ric_formulations.py)
 
 This optimizer-free comparison propagates the exact six-state circular-chief
 RIC equations and an independent coupled chief/deputy two-body model. It also
@@ -599,7 +570,7 @@ supports eccentric chiefs.
 
 ## 22: Native D'Amico Free-Time Target
 
-Path: `examples/composable/relative/22_damico_free_time_target.py`
+Path: [22 damico free time target](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/22_damico_free_time_target.py)
 
 This phase propagates D'Amico relative orbital elements directly. A six-element
 Front constraint fixes the initial orbit, while a scalar `delta_lambda` Back
@@ -617,7 +588,7 @@ Expected outputs:
 
 ## 23: Safety-Ellipse ROE Transfer
 
-Path: `examples/composable/relative/23_safety_ellipse_transfer.py`
+Path: [23 safety ellipse transfer](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/23_safety_ellipse_transfer.py)
 
 This example defines both boundary orbits with D'Amico relative orbital
 elements and converts them to RIC seed/target states at nominal chief epochs.
@@ -641,7 +612,7 @@ Expected outputs:
 
 ## 24: Relative Finite Burn–Coast–Burn
 
-Path: `examples/composable/relative/24_relative_finite_burn_coast.py`
+Path: [24 relative finite burn coast](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/24_relative_finite_burn_coast.py)
 
 This example composes two exact deputy finite burns around a five-minute
 relative coast. `Dynamics.relative(..., propagation_mode="coupled_eci")`
@@ -656,7 +627,7 @@ Expected outputs:
 
 ## 25: Relative Three-Burn Transfer
 
-Path: `examples/composable/relative/25_relative_three_burn_transfer.py`
+Path: [25 relative three burn transfer](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/25_relative_three_burn_transfer.py)
 
 This example exposes the phase topology used for a three-burn design: an
 initial natural coast, a departure impulse, a free intermediate impulse at a
@@ -675,7 +646,7 @@ Expected outputs:
 
 ## 26: Perturbed Relative-Element Propagation
 
-Path: `examples/composable/relative/26_perturbed_relative_element_propagation.py`
+Path: [26 perturbed relative element propagation](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/26_perturbed_relative_element_propagation.py)
 
 This optimizer-free example starts from D'Amico relative orbital elements and
 compares analytical two-body drift with numerical J2 and solar propagation.
@@ -693,7 +664,7 @@ Expected outputs:
 
 ## 27: Differential Cannonball Drag And SRP
 
-Path: `examples/composable/relative/27_cannonball_drag_srp.py`
+Path: [27 cannonball drag srp](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/27_cannonball_drag_srp.py)
 
 This optimizer-free example assigns different drag and optical properties to
 the chief and deputy, then propagates D'Amico initial conditions with J2,
@@ -712,7 +683,7 @@ Expected outputs:
 
 ## 28: Classical Relative-Element Targeting
 
-Path: `examples/composable/relative/28_classical_relative_elements.py`
+Path: [28 classical relative elements](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/28_classical_relative_elements.py)
 
 This is example 22's classical-difference counterpart. The optimizer
 propagates `[Δa, Δe, Δi, ΔΩ, Δω, ΔM]` as its native layout, fixes all six
@@ -726,7 +697,7 @@ Expected outputs:
 
 ## 29: Earth–Moon CR3BP
 
-Path: `examples/composable/cislunar/29_earth_moon_cr3bp.py`
+Path: [29 earth moon cr3bp](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/29_earth_moon_cr3bp.py)
 
 This example builds the dimensional Earth–Moon CR3BP system, propagates near
 L1, reports Jacobi drift, converts the terminal state to Earth-centered
@@ -739,7 +710,7 @@ Expected output:
 
 ## 30: Canonical L1 Periodic Orbit
 
-Path: `examples/composable/cislunar/30_canonical_periodic_orbit.py`
+Path: [30 canonical periodic orbit](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/30_canonical_periodic_orbit.py)
 
 This example starts from a conventional nondimensional L1 planar Lyapunov
 seed and selects `Dynamics.cr3bp(dimensional=False)`, so ASSET evaluates the
@@ -757,7 +728,7 @@ Expected outputs:
 
 ## 31: Transfer Between Periodic Orbits
 
-Path: `examples/composable/cislunar/31_periodic_orbit_transfer.py`
+Path: [31 periodic orbit transfer](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/31_periodic_orbit_transfer.py)
 
 The mission is an explicit three-phase L1 coast, free-time transfer, and L2
 coast. Impulsive links create the departure and insertion maneuvers, and the
@@ -771,7 +742,7 @@ Expected outputs:
 
 ## 32: Perturbed Inertial Recapture
 
-Path: `examples/composable/cislunar/32_high_fidelity_recapture.py`
+Path: [32 high fidelity recapture](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/32_high_fidelity_recapture.py)
 
 This example samples the BSP Moon throughout the nominal arc and embeds the
 CR3BP solution in its three-dimensional rotating/pulsating geometry. The
@@ -787,7 +758,7 @@ Expected outputs:
 
 ## 33: Jacobi-Targeted Periodic Orbit
 
-Path: `examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py`
+Path: [33 jacobi targeted periodic orbit](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py)
 
 This example selects an L1 planar Lyapunov family member by canonical Jacobi
 constant instead of fixing its initial x coordinate. Direct ASSET front/back
@@ -802,7 +773,7 @@ Expected outputs:
 
 ## 34: Jacobi-Targeted L1 Family
 
-Path: `examples/composable/cislunar/34_jacobi_targeted_periodic_orbit_family.py`
+Path: [34 jacobi targeted periodic orbit family](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/34_jacobi_targeted_periodic_orbit_family.py)
 
 This continuation example traces neighboring planar L1 Lyapunov orbits. Each
 target uses the preceding solved history through `guesses.trajectory(...)`,

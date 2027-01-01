@@ -1,16 +1,23 @@
 {% extends "main.html" %}
 {% block content %}
-<h1>Examples</h1>
-<p>Explore the <a href="{{ 'examples/hero/' | url }}">LEO to GEO spiral</a> or browse the <a href="{{ 'examples/quick/' | url }}">Quick API</a> and <a href="{{ 'examples/composable/' | url }}">Composable API</a> guides.</p>
-{% include "cards.html" %}
-<h2>Browse by topic</h2>
-<div class="topics">
-  <a href="#earth-centered-composable-missions">Earth-centered trajectories</a>
-  <a href="#quick-missions">Impulsive optimization</a>
-  <a href="#finite-and-low-thrust">Finite and low-thrust optimization</a>
-  <a href="#relative-motion-composable-missions">Relative motion</a>
-  <a href="#cislunar-composable-missions">Cislunar trajectories</a>
-  <a href="#configuration-and-output">Propagation and analysis</a>
+<div class="landing gallery">
+  <h1>Trajectory gallery</h1>
+  <p>Explore interactive results, inspect the mission code and reproduce each run.</p>
+  <div class="resources">
+    <a href="{{ 'examples/capabilities/' | url }}">Example Capability Index →</a>
+    <a href="{{ 'examples/quick/' | url }}">Quick API</a>
+    <a href="{{ 'examples/composable/' | url }}">Composable API</a>
+  </div>
+  <div class="filters" role="group" aria-label="Filter examples" hidden>
+    {% for key, label in [
+      ('all', 'All examples'), ('impulse', 'Impulsive optimization'),
+      ('powered', 'Finite burns and low thrust'), ('relative', 'Relative motion'),
+      ('moon', 'Cislunar design'), ('dynamics', 'Dynamics and propagation'),
+      ('analysis', 'Analysis and visualization')
+    ] %}
+    <button type="button" data-filter="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+  {% include "cards.html" %}
 </div>
-{{ page.content }}
 {% endblock %}

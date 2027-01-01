@@ -105,10 +105,10 @@ def family(env, output):
     ]
 
 
-def preview(key, curves, *, card=False):
+def preview(key, curves, *, card=False, burns=()):
     """Orthographic previews, with a perspective close-up for the rendezvous card."""
-    earth = key in {"raising", "hohmann", "hero"}
-    points = [rows[:, :2] if earth else rows[:, [1, 0]] for rows, _ in curves]
+    earth = key in {"raising", "hohmann", "hero", "chemical", "trade"}
+    points = [rows[:, :2] if earth or key == "libration" else rows[:, [1, 0]] for rows, _ in curves]
     if card:
         # A pinhole camera near the arrival ellipse brings both coasts into view.
         # Positions and the camera are in chief-centered RIC metres.
@@ -135,7 +135,7 @@ def preview(key, curves, *, card=False):
         camera = np.column_stack((horizontal, vertical))
         points = [rows[:, :3] @ camera for rows, _ in curves]
     origin = perspective(np.zeros(3)) if card else np.zeros(2)
-    bounds = np.vstack([*points, origin] if key == "rendezvous" else points)
+    bounds = np.vstack([*points, origin] if key in {"rendezvous", "waypoint", "drift"} else points)
     center = (bounds.max(0) + bounds.min(0)) / 2
     scale = min(850 / np.ptp(bounds[:, 0]), 524 / np.ptp(bounds[:, 1]))
 
@@ -163,7 +163,12 @@ def preview(key, curves, *, card=False):
         if color == CYAN:
             for a, b in coords[[0, -1]]:
                 svg.append(f'<circle cx="{a:.2f}" cy="{b:.2f}" r="6" fill="white"/>')
-    if key == "rendezvous":
+            for t in burns:
+                a, b = coords[np.argmin(abs(curves[-1][0][:, 6] - t))]
+                svg.append(
+                    f'<circle cx="{a:.2f}" cy="{b:.2f}" r="10" stroke="{GOLD}" stroke-width="3"/>'
+                )
+    if key in {"rendezvous", "waypoint", "drift"}:
         svg.append(
             f'<circle cx="{x}" cy="{y}" r="15" fill="white" stroke="#699ed9" stroke-width="4"/>'
         )
@@ -172,15 +177,100 @@ def preview(key, curves, *, card=False):
     (ASSETS / "screenshots" / filename).write_text("\n".join(svg) + "\n", encoding="utf-8")
 
 
+def gravity_comparison(env, output):
+    """Plot differences because the three orbit paths nearly coincide."""
+    import matplotlib.pyplot as plt
+    import plotly.graph_objects as go
+
+    chart = go.Figure()
+    with plt.style.context("dark_background"), plt.rc_context({"svg.hashsalt": "gravity"}):
+        fig, ax = plt.subplots(figsize=(8, 5))
+        for i, color in enumerate([GOLD, GREEN, "#ba9df6", CYAN]):
+            label = ["X", "Y", "Z", "Magnitude"][i]
+            values = env["extra_position_m"][:, i] if i < 3 else env["extra_distance_m"]
+            chart.add_scatter(
+                x=env["minutes"], y=values, name=label, line_color=color, mode="lines"
+            )
+            ax.plot(env["minutes"], values, color=color, label=label, linewidth=2)
+        ax.set(xlabel="Elapsed time (min)", ylabel="8×8 minus J2 (m)")
+        ax.grid(alpha=0.15)
+        ax.legend(frameon=False, ncols=2)
+        fig.tight_layout()
+        fig.savefig(ASSETS / "screenshots/gravity.svg", transparent=True, metadata={"Date": None})
+        plt.close(fig)
+    chart.update_layout(
+        xaxis_title="Elapsed time (min)", yaxis_title="8×8 minus J2 (m)", template="plotly_dark"
+    )
+    chart.write_html(output, include_plotlyjs="cdn")
+
+
+def synodic_transfer(env, output):
+    """Use the example's focused XY view for a planar trajectory."""
+    import plotly.graph_objects as go
+
+    chart = go.Figure()
+    for ref in env["reference_orbits"]:
+        x, y = ref["traj"][:, :2].T / 1000
+        chart.add_scatter(
+            x=x, y=y, name=ref["name"], mode="lines", line=dict(color=ref["color"], dash="dash")
+        )
+    solution = env["solution"]
+    path = solution.traj
+    x, y = path[:, :2].T / 1000
+    chart.add_scatter(x=x, y=y, mode="lines", name="Transfer", line_color=CYAN)
+    burns = [np.argmin(abs(path[:, 6] - m.t_s)) for m in solution.result.maneuvers]
+    for points, label, color in [([0, -1], "Endpoints", "white"), (burns, "Impulses", GOLD)]:
+        chart.add_scatter(
+            x=x[points], y=y[points], mode="markers", name=label, marker=dict(color=color, size=9)
+        )
+    chart.update_layout(
+        template="plotly_dark",
+        xaxis_title="Synodic X (km)",
+        yaxis_title="Synodic Y (km)",
+        yaxis_scaleanchor="x",
+    )
+    chart.write_html(output, include_plotlyjs="cdn")
+
+
+def transfer_preview(key, env, output):
+    solution = env["sol"] if key == "trade" else env["solution"]
+    if not solution.ok:
+        raise RuntimeError(solution.summary())
+    path = solution.traj
+    refs = env.get("reference_trajectories", [])
+    if key == "libration":
+        refs = env["reference_orbits"]
+        synodic_transfer(env, output)
+    if key in {"trade", "chemical"}:
+        save_trajectory_html(
+            path,
+            output,
+            title=env["mission"].name,
+            reference_trajectories=refs,
+            phase_segments=solution.result.info.get("phase_segments", []),
+            maneuvers=solution.result.maneuvers,
+            use_earth_texture=False,
+        )
+    curves = [(ref["traj"], ref["color"]) for ref in refs] + [(path, CYAN)]
+    preview(key, curves, burns=[m.t_s for m in solution.result.maneuvers])
+
+
 def main(key, script, output):
     env = runpy.run_path(str(ROOT / "examples" / script))
-    if key == "family":
+    if key == "gravity":
+        gravity_comparison(env, output)
+    elif key in {"waypoint", "libration", "chemical", "trade"}:
+        transfer_preview(key, env, output)
+    elif key == "drift":
+        preview(key, [(env["perturbed_ric"], CYAN)])
+    elif key == "family":
         curves = family(env, output)
     elif key == "rendezvous":
         curves = relative(env, output)
     else:
         curves = earth_centered(key, env, output)
-    preview(key, curves)
+    if key in {"hero", "hohmann", "raising", "family", "rendezvous"}:
+        preview(key, curves)
     if key == "rendezvous":
         preview(key, curves, card=True)
     (ASSETS / "plots" / output).write_bytes(Path(output).read_bytes())

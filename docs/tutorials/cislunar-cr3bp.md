@@ -244,17 +244,17 @@ reference periodic orbits, color phase segments, and mark maneuvers.
 
 Run the executable progression:
 
-- `examples/composable/cislunar/29_earth_moon_cr3bp.py` — dimensional
+- [29 earth moon cr3bp](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/29_earth_moon_cr3bp.py) — dimensional
   propagation, invariant check, frame conversion, and focused plotting;
-- `examples/composable/cislunar/30_canonical_periodic_orbit.py` — canonical
+- [30 canonical periodic orbit](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/30_canonical_periodic_orbit.py) — canonical
   L1 periodic-orbit correction;
-- `examples/composable/cislunar/31_periodic_orbit_transfer.py` — L1-to-L2
+- [31 periodic orbit transfer](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/31_periodic_orbit_transfer.py) — L1-to-L2
   coast/impulse/transfer/impulse/coast mission;
-- `examples/composable/cislunar/32_high_fidelity_recapture.py` — BSP-aligned
+- [32 high fidelity recapture](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/32_high_fidelity_recapture.py) — BSP-aligned
   handoff to inertial J2, Sun/Moon, and SRP dynamics.
-- `examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py` —
+- [33 jacobi targeted periodic orbit](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py) —
   periodic-orbit correction with a canonical Jacobi family target.
-- `examples/composable/cislunar/34_jacobi_targeted_periodic_orbit_family.py` —
+- [34 jacobi targeted periodic orbit family](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/34_jacobi_targeted_periodic_orbit_family.py) —
   robust Jacobi continuation across neighboring L1 Lyapunov members.
 
 The [cislunar example guide](../examples/cislunar.md) explains the design

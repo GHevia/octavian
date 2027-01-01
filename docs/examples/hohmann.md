@@ -13,6 +13,8 @@ Transfer between circular Earth orbits of radii 7,000 and 12,000 km. The endpoin
 
 The transfer took **4,607.511 s**. Departure and arrival impulses of 934.978 and 816.124 m/s gave a total Δv of **1,751.102 m/s**.
 
+The [analytical regression](../validation.md#analytical-verification) checks this geometry against the half-period and endpoint speeds of a two-body transfer ellipse. Finite burn durations and perturbations are excluded.
+
 ## Mission code
 
 This excerpt uses the definitions in the [complete Python script](https://github.com/GHevia/octavian/blob/dev/examples/quick/01_two_impulse_free_time.py).
@@ -27,7 +29,7 @@ solution = mission.solve()
 
 ## Reproduce locally
 
-Follow the [ASSET environment setup](../tutorials/getting-started.md).
+Follow the [ASSET environment setup](../tutorials/getting-started.md#developer-and-contributor-installation).
 From the repository root run
 
 ```bash

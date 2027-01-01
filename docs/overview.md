@@ -41,7 +41,7 @@ optimization, then inspect summaries and Plotly trajectory views.
 - [Project Principles](project-principles.md) explains the design philosophy behind the API.
 - [Quick API Examples](examples/quick.md) documents the high-level helper scripts.
 - [Composable API Examples](examples/composable.md) documents each lower-level mission-building example.
-- [Example Capability Index](examples/index.md) maps design tasks across every regime to executable scripts.
+- [Example Capability Index](examples/capabilities.md) maps design tasks across every regime to executable scripts.
 - [Cislunar Design Guide](examples/cislunar.md) builds from CR3BP propagation through periodic orbits, transfers, and perturbed-model recapture.
 - [GitHub Pages](publishing.md) explains how this site is deployed.
 - [Output And Visualization](tutorials/output-files.md) covers ephemeris files,

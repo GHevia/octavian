@@ -11,4 +11,4 @@ when the linear assumptions become restrictive.
 - [Optimize a CWH transfer](tutorials/mission-patterns.md#pattern-12-optimize-relative-motion-with-cwh).
 - [Constrain safety and lighting geometry](tutorials/mission-patterns.md#pattern-13-add-relative-safety-and-lighting-geometry).
 - [Link finite burns and coasts](tutorials/mission-patterns.md#pattern-14-compose-relative-finite-burns-and-coasts).
-- [Browse relative mission scripts](examples/index.md#relative-motion-composable-missions).
+- [Browse relative mission scripts](examples/capabilities.md#relative-motion-composable-missions).

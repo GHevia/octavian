@@ -85,7 +85,7 @@ Frame-specific functions follow the Plotly naming pattern:
 `trajectory_figure`, `relative_trajectory_figure`,
 `cr3bp_trajectory_figure`, and `trajectory_diagnostics_figure`, with matching
 `save_*_image` and `show_*` helpers. The complete standalone workflow is
-`examples/outputs/02_matplotlib_plots.py`. Planar image output also appears in
+[02 matplotlib plots](https://github.com/GHevia/octavian/blob/dev/examples/outputs/02_matplotlib_plots.py). Planar image output also appears in
 the Hohmann transfer, CWH rendezvous, canonical L1 orbit, and L1 orbit-family
 composable examples.
 
@@ -148,14 +148,14 @@ without a display. Saving an image closes its figure and does not open a GUI.
 
 | Example | Static trajectory output | View and purpose |
 | --- | --- | --- |
-| `examples/quick/01_two_impulse_free_time.py` | `traj_quick_hohmann_transfer.png` | ECI XY: equatorial Hohmann transfer with departure/arrival burns. |
-| `examples/composable/earth_centered/01_single_phase_terminal_dv_objective.py` | `traj_composable_hohmann_terminal_dv_objective.png` | ECI XY: Hohmann transfer between full circular reference orbits. |
-| `examples/composable/earth_centered/09_impulse_vs_chemical_burn.py` | `traj_composable_chemical_reference.png` | ECI XY: finite chemical burns and the corresponding impulsive Lambert transfer. |
-| `examples/composable/relative/16_cwh_relative_rendezvous.py` | `traj_composable_cwh_relative_rendezvous.png` | RIC XY: optimized rendezvous and a fixed-time analytical reference. |
-| `examples/composable/earth_centered/07_terminal_orbital_elements.py` | `traj_composable_terminal_orbital_elements.png` | 3D ECI: inclined two-impulse transfer with the one-impulse solution as a reference. |
-| `examples/composable/relative/23_safety_ellipse_transfer.py` | `traj_safety_ellipse_transfer.png` | 3D RIC: cross-track separation, surrounding coasts, phase colors, and burns. |
-| `examples/composable/cislunar/31_periodic_orbit_transfer.py` | `traj_L1_to_L2_periodic_orbits.png` | Synodic XY in km: planar transfer with both reference Lyapunov orbits and burns. |
-| `examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py` | `traj_jacobi_targeted_L1_periodic_orbit.png` | Synodic XY in DU: the Jacobi-selected planar Lyapunov orbit. |
+| [01 two impulse free time](https://github.com/GHevia/octavian/blob/dev/examples/quick/01_two_impulse_free_time.py) | `traj_quick_hohmann_transfer.png` | ECI XY: equatorial Hohmann transfer with departure/arrival burns. |
+| [01 single phase terminal dv objective](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/01_single_phase_terminal_dv_objective.py) | `traj_composable_hohmann_terminal_dv_objective.png` | ECI XY: Hohmann transfer between full circular reference orbits. |
+| [09 impulse vs chemical burn](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/09_impulse_vs_chemical_burn.py) | `traj_composable_chemical_reference.png` | ECI XY: finite chemical burns and the corresponding impulsive Lambert transfer. |
+| [16 cwh relative rendezvous](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/16_cwh_relative_rendezvous.py) | `traj_composable_cwh_relative_rendezvous.png` | RIC XY: optimized rendezvous and a fixed-time analytical reference. |
+| [07 terminal orbital elements](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/07_terminal_orbital_elements.py) | `traj_composable_terminal_orbital_elements.png` | 3D ECI: inclined two-impulse transfer with the one-impulse solution as a reference. |
+| [23 safety ellipse transfer](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/23_safety_ellipse_transfer.py) | `traj_safety_ellipse_transfer.png` | 3D RIC: cross-track separation, surrounding coasts, phase colors, and burns. |
+| [31 periodic orbit transfer](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/31_periodic_orbit_transfer.py) | `traj_L1_to_L2_periodic_orbits.png` | Synodic XY in km: planar transfer with both reference Lyapunov orbits and burns. |
+| [33 jacobi targeted periodic orbit](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py) | `traj_jacobi_targeted_L1_periodic_orbit.png` | Synodic XY in DU: the Jacobi-selected planar Lyapunov orbit. |
 
 Choose the projection from the physical geometry: XY preserves a planar orbit's
 shape without an artificial viewing angle, while 3D reveals inclination and
@@ -263,4 +263,4 @@ Earth (`399`), Moon (`301`), and Sun (`10`) center IDs are inferred from normal
 Octavian solution metadata. Custom centers require `center_id=`.
 
 The complete executable workflow is
-`examples/outputs/01_ephemeris_files.py` in the repository.
+[01 ephemeris files](https://github.com/GHevia/octavian/blob/dev/examples/outputs/01_ephemeris_files.py) in the repository.

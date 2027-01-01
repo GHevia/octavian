@@ -106,7 +106,7 @@ history = propagate_relative_orbital_elements(
 ```
 
 See
-`examples/composable/relative/27_cannonball_drag_srp.py` for osculating D'Amico
+[27 cannonball drag srp](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/27_cannonball_drag_srp.py) for osculating D'Amico
 elements, RIC reconstruction, and plots.
 
 ## Atmosphere Model

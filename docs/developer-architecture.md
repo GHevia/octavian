@@ -9,7 +9,7 @@ the optimizer runs. Paths below are relative to `octavian/` unless specified.
 
 ## Follow a solve from an example
 
-Open `examples/composable/earth_centered/08_chemical_burn_j2.py`. This example
+Open [08 chemical burn j2](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/08_chemical_burn_j2.py). This example
 has a departure burn, a coast and an arrival burn. Follow the final state
 constraint, the gravity field and the propellant objective through the same solve.
 
@@ -95,7 +95,7 @@ accepting convergence.
 
 ## Choosing an initial guess
 
-Open `examples/quick/01_two_impulse_free_time.py`. The call to
+Open [01 two impulse free time](https://github.com/GHevia/octavian/blob/dev/examples/quick/01_two_impulse_free_time.py). The call to
 `two_burn_rendezvous` in `quick.py` delegates to `builders/rendezvous.py`.
 Inspect `mission.phases` immediately. Both endpoint constraints and both
 impulse variables are already present. A precoast adds a predecessor and an

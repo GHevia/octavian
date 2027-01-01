@@ -33,7 +33,7 @@ and duration bounds for every coast and transfer.
 
 ## 01: Hohmann Transfer Between Circular Orbits
 
-Path: `examples/quick/01_two_impulse_free_time.py`
+Path: [01 two impulse free time](https://github.com/GHevia/octavian/blob/dev/examples/quick/01_two_impulse_free_time.py)
 
 Run:
 
@@ -69,7 +69,7 @@ Expected output:
 
 ## 02: Precoast Plus Circular-Orbit Transfer
 
-Path: `examples/quick/02_two_impulse_precoast_impulsive_link.py`
+Path: [02 two impulse precoast impulsive link](https://github.com/GHevia/octavian/blob/dev/examples/quick/02_two_impulse_precoast_impulsive_link.py)
 
 Run:
 
@@ -99,11 +99,9 @@ Expected output:
 - Printed solution summary.
 - `traj_quick_precoast_circular_transfer.html`.
 
-Screenshot placeholder: `docs/assets/screenshots/quick-02-precoast-circular-transfer.png`.
-
 ## 03: Delta-v Versus Time Trade
 
-Path: `examples/quick/03_time_tradeoff.py`
+Path: [03 time tradeoff](https://github.com/GHevia/octavian/blob/dev/examples/quick/03_time_tradeoff.py)
 
 Run:
 
@@ -133,14 +131,9 @@ Expected output:
 - `traj_quick_time_tradeoff_dv_only.html`.
 - `traj_quick_time_tradeoff_dv_plus_time.html`.
 
-Screenshot placeholders:
-
-- `docs/assets/screenshots/quick-03-dv-only.png`.
-- `docs/assets/screenshots/quick-03-dv-plus-time.png`.
-
 ## 04: Batch Target-Radius Sweep
 
-Path: `examples/quick/04_batch_targets.py`
+Path: [04 batch targets](https://github.com/GHevia/octavian/blob/dev/examples/quick/04_batch_targets.py)
 
 Run:
 
@@ -179,11 +172,9 @@ time limit to manufacture a seed. A zero pre-coast lower bound is also valid;
 seeding uses the solver's positive minimum pre-coast duration (0.0001 s by
 default) so the initial phase has strictly increasing sample times.
 
-Screenshot placeholder: `docs/assets/screenshots/quick-04-batch-best.png`.
-
 ## 05: Idealized Sun-Centered Transfer
 
-Path: `examples/quick/05_sun_centered_transfer.py`
+Path: [05 sun centered transfer](https://github.com/GHevia/octavian/blob/dev/examples/quick/05_sun_centered_transfer.py)
 
 Run:
 
@@ -203,7 +194,7 @@ arcs.
 
 ## 06: Relative Hop
 
-Path: `examples/quick/06_relative_hop.py`
+Path: [06 relative hop](https://github.com/GHevia/octavian/blob/dev/examples/quick/06_relative_hop.py)
 
 Run:
 
@@ -230,7 +221,7 @@ Expected outputs:
 
 ## 07: Chained Relative Transfers
 
-Path: `examples/quick/07_relative_transfer_chain.py`
+Path: [07 relative transfer chain](https://github.com/GHevia/octavian/blob/dev/examples/quick/07_relative_transfer_chain.py)
 
 Run:
 

@@ -5,14 +5,14 @@ The key objects map to different parts of the optimization workflow.
 
 ## Mission
 
-A `Mission` is the top-level problem definition. It owns phases, objectives,
-solver options, and seed-search settings. Calling `mission.solve()` validates
+A [`Mission`](api.md#octavian.mission.Mission) is the top-level problem definition. It owns phases, objectives,
+solver options, and seed-search settings. Calling [`mission.solve()`](api.md#octavian.mission.Mission.solve) validates
 the mission, selects the backend, builds solver-compatible structures, and
 returns a `Solution`.
 
 ## Phase
 
-A `Phase` describes one segment of flight. Current examples use coast,
+A [`Phase`](api.md#octavian.phase.Phase) describes one segment of flight. Current examples use coast,
 rendezvous, relative-coast, and finite-thrust phases.
 
 Common phase inputs:
