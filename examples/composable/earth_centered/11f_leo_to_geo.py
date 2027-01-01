@@ -32,9 +32,9 @@ spacecraft = Spacecraft(
     thrusters=[
         Thruster(
             name="main",
-            thrust_N=1.8,
-            isp_s=1_800.0,
-            propellant_mass_kg=8.0,
+            thrust_N=1.0,
+            isp_s=2_000.0,
+            propellant_mass_kg=10.0,
         )
     ],
 )
@@ -57,7 +57,7 @@ orbit_raise = Phase(
     # This Cartesian state chooses scaling and the spiral target radius. The
     # terminal constraints below leave orbital phase free.
     final_state=terminal_seed_anchor,
-    tof_bounds_s=(15.0 * 3_600.0, 24.0 * 3_600.0),
+    tof_bounds_s=(15.0 * 3_600.0, 90.0 * 3_600.0),
     initial_guess=guesses.low_thrust_spiral(
         throttle=0.87,
         steps_per_orbit=360,
@@ -71,7 +71,7 @@ orbit_raise = Phase(
 )
 
 mission = Mission(
-    name="LEO to GEO – minimum time",
+    name="LEO to GEO – 1 N spiral",
     phases=[orbit_raise],
     objectives=[objectives.minimize_total_time(weight=0.01)],
     mesh_nsegs_transfer=250,

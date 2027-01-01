@@ -86,3 +86,42 @@ def test_dense_preview_preserves_states_and_velocity():
     np.testing.assert_allclose(samples[:, 3], 3 * samples[:, 6] ** 2)
     with pytest.raises(ValueError):
         dense(rows[::-1])
+
+
+@pytest.mark.parametrize("kind", ["hero", "rendezvous"])
+def test_plot_renderers_accept_feasibility_without_optimality(kind, monkeypatch):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from tools import render_trajectory as renderer
+
+    rows = np.zeros((2, 7))
+    rows[:, 6] = [0, 1]
+    solution = SimpleNamespace(
+        ok=True,
+        optimality_converged=False,
+        traj=rows,
+        result=SimpleNamespace(maneuvers=[]),
+        summary=lambda: "infeasible",
+    )
+    env = {"solution": solution, "mission": SimpleNamespace(name="test")}
+    if kind == "rendezvous":
+        env.update(
+            pre_coast_traj=rows,
+            post_coast_traj=rows,
+            transfer_plot_traj=rows,
+            plot_maneuvers=[SimpleNamespace(t_s=0)],
+            plot_phase_segments=[{} for _ in range(4)],
+        )
+        monkeypatch.setattr(renderer, "save_relative_trajectory_html", lambda *args, **kwargs: None)
+        render = renderer.relative
+    else:
+        from functools import partial
+
+        monkeypatch.setattr(renderer, "save_trajectory_html", lambda *args, **kwargs: None)
+        render = partial(renderer.earth_centered, kind)
+    assert render(env, "test.html")
+    solution.ok = False
+    with pytest.raises(RuntimeError, match="infeasible"):
+        render(env, "test.html")

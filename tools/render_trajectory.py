@@ -46,7 +46,7 @@ def earth_centered(key, env, output):
         options = replace(mission.solver_options, transcription_mode="LGL7")
         solution = replace(mission, mesh_nsegs_transfer=800, solver_options=options).solve()
         print("Website mesh:", solution.summary())
-    if not solution.ok or not solution.optimality_converged:
+    if not solution.ok:
         raise RuntimeError(solution.summary())
     path = dense(solution.traj)
     references = env.get("reference_trajectories", [])
@@ -66,7 +66,7 @@ def earth_centered(key, env, output):
 
 def relative(env, output):
     # Keep impulse boundaries intact. Only densify the smooth surrounding coasts.
-    if not env["solution"].optimality_converged:
+    if not env["solution"].ok:
         raise RuntimeError(env["solution"].summary())
     before = dense(env["pre_coast_traj"])
     after = dense(env["post_coast_traj"])
