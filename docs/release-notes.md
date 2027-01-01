@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.5.1
+
+ASSET trajectories with a final `CONVERGED` or `ACCEPTABLE` status now
+remain available when a physical constraint check warns. A successful
+feasibility recovery still leaves optimality unconverged.
+Check [the solution diagnostics](concepts.md#solution) before using a
+trajectory that requires strict physical tolerances or converged optimality.
+
 ## 0.5.0
 
 Quick transfers, hand-built missions and configuration files now use one

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -43,14 +44,26 @@ def extract_result(compiled: CompiledMission, report: AssetSolveReport) -> Rende
     if trajectory is None:
         raise RuntimeError("Public phase trajectories have incompatible columns")
     constraints = _constraint_report(histories, context)
-    satisfied = _constraints_satisfied(constraints)
+    violations = [row for row in constraints if not row.get("satisfied", False)]
+    diagnostics = []
+    if report.feasible:
+        if not report.optimality_converged:
+            diagnostics.append("ASSET returned a feasible trajectory, but optimality did not converge.")
+        for row in violations:
+            message = (
+                "Post-solve constraint check outside tolerance for "
+                f"{row.get('phase', '?')} {row.get('where', '?')} {row.get('constraint', '?')} "
+                f"(target={row.get('target')}, actual={row.get('actual')}, error={row.get('error')})."
+            )
+            diagnostics.append(message)
     info = {
         "backend": "asset_composable",
         "transcription_mode": compiled.transcription_mode,
         "optimizer_converged": report.optimality_converged,
         "solve_report": report.to_dict(),
         "optimization_phases": list(report.optimization_phases),
-        "reported_constraints_satisfied": satisfied,
+        "reported_constraints_satisfied": not violations,
+        "warnings": diagnostics,
         "constraint_report": constraints,
         "nphases": len(built),
         "r_unit_m": context.scaling.length_m,
@@ -69,7 +82,7 @@ def extract_result(compiled: CompiledMission, report: AssetSolveReport) -> Rende
     # Keep the original single-phase seed keys for callers of the older API.
     info.update(guess_info.get(0, {}))
     result = RendezvousResult(
-        converged=report.feasible and satisfied,
+        converged=report.feasible,
         asset_phases=tuple(build.asset_phase for build in built),
         asset_odes=tuple(build.ode for build in built),
         traj=trajectory,
@@ -82,6 +95,8 @@ def extract_result(compiled: CompiledMission, report: AssetSolveReport) -> Rende
         info["t1_sol_s"] = info["phase_segments"][0]["t_end_s"]
     if "seed_total_dv_mps" in info:
         info["tf_sol_s"] = result.tf_s()
+    for message in diagnostics:
+        warnings.warn(message, RuntimeWarning, stacklevel=2)
     return result
 
 
@@ -390,15 +405,3 @@ def _unit_vector_interpolator(
         return values.reshape((*query.shape, 3))
 
     return at
-
-
-def _validated_convergence(
-    optimizer_converged: bool,
-    constraint_report: Sequence[dict[str, object]],
-) -> bool:
-    """Require both backend convergence and satisfied reported constraints."""
-    return bool(optimizer_converged) and _constraints_satisfied(constraint_report)
-
-
-def _constraints_satisfied(rows: Sequence[dict[str, object]]) -> bool:
-    return all(bool(row.get("satisfied", False)) for row in rows)

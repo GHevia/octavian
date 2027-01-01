@@ -314,10 +314,17 @@ report:
 - reference-frame and solver-scaling metadata.
 - dynamics-model metadata for relative trajectories.
 
-Composable results are marked converged only when the optimizer succeeds and
-every generated constraint-report row is satisfied. If the backend terminates
-successfully with an errant reported constraint, the summary says
-`NOT CONVERGED` and identifies the failed row.
+ASSET's final `CONVERGED` or `ACCEPTABLE` status sets `solution.ok` and
+`solution.feasible` to true. Only a fully converged optimization sets
+`solution.optimality_converged` to true. A feasibility recovery can return
+a usable trajectory without establishing optimality.
+
+Octavian emits a `RuntimeWarning` when an accepted trajectory misses a
+post-solve check or lacks converged optimality. These warnings appear in
+`solution.summary()` and `solution.result.info["warnings"]`. They do not
+trigger retries or `raise_on_fail`. Review `info["constraint_report"]`
+for the actual values and residuals. To require every reported constraint
+to pass, check `solution.result.info["reported_constraints_satisfied"]`.
 
 Plotly helpers turn the trajectory and maneuvers into inspectable HTML files.
 `save_relative_trajectory_html(...)` labels R, I, and C explicitly, places the

@@ -6,7 +6,6 @@ import pytest
 from octavian.mission import Mission
 from octavian.models import Dynamics, RetryPolicy, RunPlan, SolveConfig, Stage
 from octavian.phase import Phase, state
-from octavian.results.extraction import _validated_convergence
 from octavian.runner import MissionRunner
 from octavian.solution import Solution
 from octavian.solvers import SolverOptions
@@ -70,31 +69,6 @@ def test_runner_scales_rendezvous_stage_mesh(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_legacy_rendezvous_import_path_still_exports_result_type() -> None:
     assert LegacyRendezvousResult is RendezvousResult
-
-
-def test_reported_constraint_failure_overrides_optimizer_convergence() -> None:
-    report = [
-        {
-            "constraint": "jacobi_constant",
-            "target": 3.16,
-            "actual": 3.15,
-            "satisfied": False,
-        }
-    ]
-
-    assert _validated_convergence(True, report) is False
-    result = RendezvousResult(
-        converged=False,
-        traj=np.zeros((2, 7)),
-        info={
-            "optimizer_converged": True,
-            "constraint_report": report,
-        },
-    )
-    summary = result.summary()
-    assert "Octavian result: NOT CONVERGED" in summary
-    assert "reported constraint validation: FAILED" in summary
-    assert "ok=False" in summary
 
 
 def test_runner_retries_failed_rendezvous_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
