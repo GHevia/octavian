@@ -7,7 +7,9 @@ returns the state history without running an optimizer. Use a
 or flight times.
 
 See the [gravity comparison](../examples/gravity.md) and [formation drift](../examples/drift.md)
-for two ways to interpret the resulting histories.
+for two ways to interpret the resulting histories. The
+[Orekit comparisons through Actium](../validation.md#cross-tool-comparisons)
+show how closely the propagators agree when they use the same force model.
 
 ## Available models
 

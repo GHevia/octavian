@@ -15,6 +15,9 @@ The initial Earth-centered inertial position is (7000, 0, 200) km and velocity i
 
 At **11,212.16 s** the separation reached **1,896.95 m**, the maximum among the sampled points. This measures sensitivity to the retained gravity terms. Neither history serves as ground truth.
 
+For a comparison using the same gravity model in two independent implementations,
+see [Octavian and Orekit through Actium](../validation.md#perturbations-and-earth-gravity).
+
 ## Mission code
 
 This excerpt uses the definitions in the [complete executable script](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/15_spherical_harmonics.py). See [gravity propagation](../tutorials/spherical-harmonics.md) for the model and API.
