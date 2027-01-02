@@ -71,7 +71,8 @@ uniform Earth rotation. All runs met the 1 mm position tolerance.
 ### Solar and lunar gravity
 
 We tested the Sun and Moon separately and together, with J2 as a separate
-Earth gravity case. Octavian used a 5 s RK4 step. The solar and lunar
+Earth gravity case. Octavian used a **1 s RK4 integration step** and
+sampled the trajectory every 180 s. The solar and lunar
 cases used a true-of-date frame starting at 00:00 UTC on 1 January 2026
 and [this Orekit data revision](https://gitlab.orekit.org/orekit/orekit-data/-/tree/baf158744d38ec76cf94e2d396280d545b9f0ba2).
 The J2 case used EME2000.
@@ -83,10 +84,10 @@ Both columns report the largest sampled difference.
 
 | Perturbation | Position | Perturbing acceleration at matched positions |
 | --- | ---: | ---: |
-| Sun | 3.389 mm | 6.45 × 10⁻¹⁵ m/s² |
-| Moon | 3.379 mm | 5.32 × 10⁻¹⁵ m/s² |
-| Sun and Moon | 3.377 mm | 5.37 × 10⁻¹⁵ m/s² |
-| J2 | 3.399 mm | 7.83 × 10⁻¹⁵ m/s² |
+| Sun | 8.22 µm | 6.45 × 10⁻¹⁵ m/s² |
+| Moon | 23.37 µm | 5.32 × 10⁻¹⁵ m/s² |
+| Sun and Moon | 18.77 µm | 5.37 × 10⁻¹⁵ m/s² |
+| J2 | 3.96 µm | 7.83 × 10⁻¹⁵ m/s² |
 
 All four propagated histories met the limits of 0.1 m in position,
 10⁻⁴ m/s in velocity and 10⁻⁶ m/s² in acceleration.
