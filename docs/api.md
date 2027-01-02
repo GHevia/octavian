@@ -18,11 +18,18 @@ hide: [navigation]
 | Task | Python objects | Worked example |
 | --- | --- | --- |
 | Set up a transfer | [`state`](#octavian.quick.state), [`two_burn_rendezvous`](#octavian.quick.two_burn_rendezvous) | [First transfer](tutorials/getting-started.md#run-a-first-transfer) |
+| Plan a relative transfer | [`relative_hop`](#octavian.quick.relative_hop), [`relative_transfer_chain`](#octavian.quick.relative_transfer_chain) | [Relative motion](relative.md) |
+| Load a mission file | [`load_mission`](#octavian.config.load_mission), [`mission_from_dict`](#octavian.config.mission_from_dict) | [JSON and YAML](tutorials/config-files.md) |
 | Connect flight segments | [`Phase`](#octavian.phase.Phase), [`Mission`](#octavian.mission.Mission), [`links`](#octavian.links) | [Phase linking](tutorials/mission-patterns.md#pattern-4-explicit-phase-linking) |
 | Define the vehicle and forces | [`Spacecraft`](#octavian.spacecraft.Spacecraft), [`Dynamics`](#octavian.models.Dynamics), [`Perturbations`](#octavian.models.Perturbations) | [Chemical transfer](examples/chemical.md) |
 | Set targets and costs | [`constraints`](#octavian.constraints), [`variables`](#octavian.variables), [`objectives`](#octavian.objectives) | [Orbit raising](examples/raising.md) |
 | Propagate a state | [`propagate.inertial`](#octavian.propagate.inertial), [`propagate.relative`](#octavian.propagate.relative) | [Formation drift](examples/drift.md) |
+| Include Earth gravity harmonics | [`SphericalHarmonics.earth`](#octavian.gravity.SphericalHarmonics.earth) | [Gravity comparison](examples/gravity.md) |
 | Solve and inspect | [`SolverOptions`](#octavian.solvers.options.SolverOptions), [`Mission.solve`](#octavian.mission.Mission.solve), [`Solution`](#octavian.results.solution.Solution) | [Plot and export](tutorials/output-files.md) |
+
+For a name shared by several objects, type the object as well. For example,
+[`solve`](#octavian.solvers.preconfigured.solve) opens the function you import from Octavian,
+while [`Mission.solve`](#octavian.mission.Mission.solve) opens the method on a mission.
 
 The definitions below come from the Python docstrings. A symbol's heading links to its
 permanent address. Expand **Source code** to inspect its implementation.
@@ -42,6 +49,10 @@ permanent address. Expand **Source code** to inspect its implementation.
 ## Mission building blocks
 
 ::: octavian.phase
+
+::: octavian.time
+
+::: octavian.types
 
 ::: octavian.constraints
 
@@ -84,6 +95,8 @@ covers extra states, independent controls and phase continuity.
 ::: octavian.coordinates.scaling
 
 ## Relative motion
+
+::: octavian.relative.model
 
 ::: octavian.relative.cwh
 

@@ -3,37 +3,43 @@ const finder = document.querySelector("#api-finder");
 const query = finder.querySelector("input");
 const matches = finder.querySelector("#api-matches");
 const statusLine = finder.querySelector("[role=status]");
+const publicNames = JSON.parse(document.querySelector("#api-exports").textContent);
 const symbols = Array.from(document.querySelectorAll('.doc-heading[id^="octavian."]'), heading => {
   const path = heading.id;
   const name = path.split(".").pop();
   const module = heading.closest(".doc-object").classList.contains("doc-module");
-  return {path, name, module, heading};
+  return {path, name, module, heading, exported: publicNames[path]};
 });
 
-function rank({path, name, module}, term) {
+function rank({path, name, module, exported}, input, term) {
+  if (path === input) return 0;
   const full = path.toLowerCase();
   const short = name.toLowerCase();
-  // A class and its module often differ only by case (Phase and phase).
-  if (full === term) return 0;
-  if (short === term) return module ? 2 : 1;
-  if (full.endsWith("." + term)) return 3;
-  if (short.startsWith(term)) return 4;
-  if (short.includes(term)) return 5;
-  if (full.includes(term)) return 6;
+  const alias = exported?.toLowerCase();
+  // Keep Python's case distinction (State vs state) and prefer the public
+  // class over a similarly named module for unqualified searches.
+  if (alias === term && (exported === input || input === term)) return 1;
+  if (!module && (name === input || path.endsWith("." + input))) return 2;
+  if (alias === term) return 3;
+  if (short === term) return module ? 5 : 4;
+  if (full.endsWith("." + term)) return 6;
+  if (short.startsWith(term) || alias?.startsWith(term)) return 7;
+  if (short.includes(term) || alias?.includes(term)) return 8;
+  if (full.includes(term)) return 9;
   return Infinity;
 }
 
 function findSymbols() {
-  const input = query.value.trim().replace(/\(\)$/, "").replace(/\s+/g, "_");
-  // Accept public imports such as octavian.Phase and octavian.Mission.solve
-  // as well as the full module paths emitted by mkdocstrings.
-  const exactPath = symbols.some(symbol => symbol.path === input);
-  const term = (exactPath ? input : input.replace(/^octavian\./i, "")).toLowerCase();
+  const raw = query.value.trim().replace(/\(\)$/, "").replace(/\s+/g, "_");
+  // Accept both public imports and the module paths emitted by mkdocstrings.
+  const exactPath = symbols.some(symbol => symbol.path === raw);
+  const input = exactPath ? raw : raw.replace(/^octavian\./i, "");
+  const term = input.toLowerCase();
   matches.replaceChildren();
   statusLine.textContent = "";
   if (!term) return;
 
-  const hits = symbols.map(symbol => ({symbol, score: rank(symbol, term)}))
+  const hits = symbols.map(symbol => ({symbol, score: rank(symbol, input, term)}))
     .filter(hit => Number.isFinite(hit.score))
     .sort((a, b) => a.score - b.score || a.symbol.path.localeCompare(b.symbol.path));
   statusLine.textContent = hits.length
@@ -43,7 +49,7 @@ function findSymbols() {
     const link = document.createElement("a");
     link.href = "#" + symbol.path;
     const name = document.createElement("strong");
-    name.textContent = symbol.name;
+    name.textContent = symbol.exported || symbol.name;
     const path = document.createElement("span");
     path.textContent = symbol.path;
     link.append(name, path);

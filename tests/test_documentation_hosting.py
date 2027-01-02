@@ -163,9 +163,12 @@ def test_published_plot_uses_local_runtime(tmp_path):
 
 def test_api_navigation_and_downloadable_tutorial(tmp_path):
     """Check the rendered destinations the API finder and first-run guide use."""
+    import inspect
     import json
     import subprocess
     import sys
+
+    import octavian
 
     pytest.importorskip("mkdocs")
     subprocess.run(
@@ -175,13 +178,24 @@ def test_api_navigation_and_downloadable_tutorial(tmp_path):
     )
     reference = (tmp_path / "api/index.html").read_text(encoding="utf-8")
     assert 'id="api-query"' in reference and "assets/api-search.js" in reference
-    # Both the module and class must be searchable even though the sidebar
-    # stops at modules. Keep the class link in the common definitions table.
-    for symbol in ("octavian.phase", "octavian.phase.Phase", "octavian.mission.Mission.solve"):
-        assert f'id="{symbol}" class="doc doc-heading"' in reference
-    assert 'href="#octavian.phase.Phase"' in reference
+    # Every public class and function, including aliases, needs a real
+    # destination even when mkdocstrings uses a re-exporting module.
+    metadata = re.search(r'id="api-exports" type="application/json">(.*?)</script>', reference)
+    assert metadata
+    exports = json.loads(metadata[1])
+    for name in octavian.__all__:
+        obj = getattr(octavian, name)
+        if inspect.isroutine(obj) or inspect.isclass(obj):
+            assert name in exports.values(), name
+    assert exports["octavian.quick.state"] == "state"
+    assert exports["octavian.solvers.preconfigured.solve"] == "solve"
+    assert exports["octavian.study.grid"] == "study_grid"
     index = json.loads((tmp_path / "search/search_index.json").read_text(encoding="utf-8"))
-    assert any(item["location"] == "api/#octavian.phase.Phase" for item in index["docs"])
+    locations = {item["location"] for item in index["docs"]}
+    for symbol in (*exports, "octavian.phase", "octavian.mission.Mission.solve"):
+        assert f'id="{symbol}" class="doc doc-heading"' in reference
+        assert f"api/#{symbol}" in locations
+    assert 'href="#octavian.phase.Phase"' in reference
 
     guide = (tmp_path / "tutorials/getting-started/index.html").read_text(encoding="utf-8")
     assert "assets/first_transfer.py" in guide and "first_transfer.html" in guide
