@@ -54,64 +54,50 @@ a new geometry.
 ## Propagation validation against Orekit {#cross-tool-comparisons}
 
 Octavian’s orbit propagation has been validated against Orekit for
-selected two-body, J2, solar and lunar gravity, and EGM2008 cases.
-All 22 regression cases passed their position, velocity and acceleration
-tolerances. The runs used Octavian 0.5.1 and Orekit-JPype 13.1.8.0.
+[Earth’s spherical harmonics](#perturbations-and-earth-gravity), J2 and
+[solar and lunar gravity](#solar-and-lunar-gravity). These tests compared
+six-hour trajectories at 180 s intervals, starting from identical Cartesian
+states with matching frames and gravitational parameters.
 
-Each comparison starts from the same Cartesian state and uses matching
-frames, gravitational parameters and sample times. We report the largest
-Euclidean distance between the two positions at those times. This measures
-agreement between independent implementations. It does not establish
-accuracy against flight data or the optimality of a maneuver.
+### Earth’s spherical harmonics {#perturbations-and-earth-gravity}
 
-### Two-body propagation
+The largest sampled position difference was **0.327 mm** across
+[12 EGM2008 comparisons](tutorials/spherical-harmonics.md#recorded-six-hour-egm2008-result).
+The tests covered inclined and near-polar low Earth orbits at 20×20,
+100×100 and 200×200, each with two integration tolerance settings.
+Octavian and Orekit read the same coefficients independently and used
+uniform Earth rotation. All runs met the 1 mm position tolerance.
 
-For each orbit, we compared Octavian’s Cartesian two-body solution with
-Orekit’s analytical and numerical propagators in the EME2000 frame.
-All six cases stayed within 1 mm in position, 1 µm/s in velocity and
-10⁻⁹ m/s² in acceleration.
+### Solar and lunar gravity
 
-| Orbit | Duration | Orekit analytical | Orekit numerical |
-| --- | ---: | ---: | ---: |
-| Circular LEO | 5,400 s | 3.84 × 10⁻⁹ m | 6.32 × 10⁻⁶ m |
-| Inclined eccentric LEO | 6,000 s | 1.09 × 10⁻⁸ m | 7.53 × 10⁻⁶ m |
-| Circular GEO | 43,200 s | 7.23 × 10⁻⁸ m | 1.05 × 10⁻⁸ m |
+We tested the Sun and Moon separately and together, with J2 as a separate
+Earth gravity case. Octavian used a 5 s RK4 step. The solar and lunar
+cases used a true-of-date frame starting at 00:00 UTC on 1 January 2026
+and [this Orekit data revision](https://gitlab.orekit.org/orekit/orekit-data/-/tree/baf158744d38ec76cf94e2d396280d545b9f0ba2).
+The J2 case used EME2000.
 
-### Perturbations and Earth gravity
+The position column shows how far the propagated trajectories diverged.
+To isolate the force equations from integration and ephemeris differences,
+we also evaluated both models at identical spacecraft and body positions.
+Both columns report the largest sampled difference.
 
-The following studies each sampled six hours of flight at 180 s intervals.
+| Perturbation | Position | Perturbing acceleration at matched positions |
+| --- | ---: | ---: |
+| Sun | 3.389 mm | 6.45 × 10⁻¹⁵ m/s² |
+| Moon | 3.379 mm | 5.32 × 10⁻¹⁵ m/s² |
+| Sun and Moon | 3.377 mm | 5.37 × 10⁻¹⁵ m/s² |
+| J2 | 3.399 mm | 7.83 × 10⁻¹⁵ m/s² |
 
-- **J2 and third-body gravity.** The largest position differences were
-  **3.399 mm** for J2, **3.389 mm** for the Sun, **3.379 mm** for the Moon
-  and **3.377 mm** for the Sun and Moon together. Octavian used a 5 s RK4
-  step. The J2 run used EME2000. The solar and lunar runs used a matching
-  true-of-date frame starting at 00:00 UTC on 1 January 2026 and
-  [this Orekit data revision](https://gitlab.orekit.org/orekit/orekit-data/-/tree/baf158744d38ec76cf94e2d396280d545b9f0ba2).
-  The four cases used limits of 0.1 m, 10⁻⁴ m/s and 10⁻⁶ m/s².
-- **Rotating EGM2008 gravity.** The largest position difference across
-  [12 comparisons](tutorials/spherical-harmonics.md#recorded-six-hour-egm2008-result)
-  was **0.327 mm**. These runs covered inclined and near-polar low Earth
-  orbits, three degree/order settings and two integration tolerances.
-  Both models used uniform Earth rotation and read the same coefficients
-  independently.
+All four propagated histories met the limits of 0.1 m in position,
+10⁻⁴ m/s in velocity and 10⁻⁶ m/s² in acceleration.
 
-### Check a two-body orbit yourself {#reproduce-the-comparisons}
+### Scope of the comparisons
 
-With [Octavian installed](tutorials/getting-started.md), save
-[check_orekit.py](assets/check_orekit.py){download="check_orekit.py"} and the
-[Orekit reference positions](assets/orekit-two-body.csv){download="orekit-two-body.csv"} in the same
-folder. Run `python check_orekit.py` there. The reference file contains
-121 positions from Orekit’s Keplerian propagator over six hours, so you
-can run this check offline.
-
-This additional example uses [`propagate.two_body`](api.md#octavian.propagate.two_body)
-with an EME2000 initial state in metres and metres per second. The maximum
-position difference in our run was **1.40 × 10⁻⁷ m**. The last digits can
-vary across platforms. The script checks against the 1 mm position tolerance.
-
-```python
---8<-- "docs/assets/check_orekit.py"
-```
+Six additional two-body checks against Orekit’s analytical and numerical
+propagators covered circular and eccentric low Earth orbits and circular
+geostationary orbit. All 22 cases passed their respective tolerances with
+Octavian 0.5.1 and Orekit-JPype 13.1.8.0. Agreement between implementations
+does not establish accuracy against flight data or the optimality of a maneuver.
 
 ### Comparing exported trajectories
 

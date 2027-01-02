@@ -283,7 +283,7 @@ settings, over all 121 samples:
 The reference used Orekit-JPype 13.1.8.0. These differences apply to the
 specified orbits, force models and integrator settings. See the
 [other Orekit comparisons](../validation.md#cross-tool-comparisons)
-for two-body motion, J2 and solar and lunar gravity.
+for solar and lunar gravity and J2.
 
 ## Python and C++ backends
 

@@ -203,7 +203,5 @@ def test_api_navigation_and_downloadable_tutorial(tmp_path):
     assert script.read_bytes() == (ROOT / "docs/assets/first_transfer.py").read_bytes()
 
     validation = (tmp_path / "validation/index.html").read_text(encoding="utf-8")
-    for filename in ("check_orekit.py", "orekit-two-body.csv"):
-        assert f'download="{filename}"' in validation
-        assert (tmp_path / "assets" / filename).is_file()
-    subprocess.run([sys.executable, str(tmp_path / "assets/check_orekit.py")], check=True)
+    assert 'id="cross-tool-comparisons"' in validation
+    assert 'href="../tutorials/spherical-harmonics/#recorded-six-hour-egm2008-result"' in validation
