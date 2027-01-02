@@ -51,29 +51,25 @@ The suite checks selected solutions, including maneuver timing and terminal
 elements. Read the tolerances in each test before applying a result to
 a new geometry.
 
-## Comparing Octavian with Orekit through Actium {#cross-tool-comparisons}
+## Propagation validation against Orekit {#cross-tool-comparisons}
 
-[Actium](https://github.com/GHevia/actium) runs Orekit independently of
-Octavian. The comparison scripts give both propagators the same initial
-state, gravitational parameter, frame and output times. They compare the
-resulting position, velocity and acceleration vectors at each sample.
+Octavian’s orbit propagation has been validated against Orekit for
+selected two-body, J2, solar and lunar gravity, and EGM2008 cases.
+All 22 regression cases passed their position, velocity and acceleration
+tolerances. The runs used Octavian 0.5.1 and Orekit-JPype 13.1.8.0.
 
-These checks measure agreement between implementations for selected
-force models. They cannot establish accuracy against tracking data or
-confirm that an optimized trajectory is optimal.
+Each comparison starts from the same Cartesian state and uses matching
+frames, gravitational parameters and sample times. We report the largest
+Euclidean distance between the two positions at those times. This measures
+agreement between independent implementations. It does not establish
+accuracy against flight data or the optimality of a maneuver.
 
 ### Two-body propagation
 
-The [six-hour example](https://github.com/GHevia/actium/blob/d6e560dec70dfda71ef9aa70875c93c33755fe94/validation/validate_octavian.py)
-compares [`propagate.two_body`](api.md#octavian.propagate.two_body) with
-Orekit’s Keplerian propagator at 121 times in EME2000. The largest
-position difference was **1.40 × 10⁻⁷ m**.
-
-A [separate regression](https://github.com/GHevia/actium/blob/d6e560dec70dfda71ef9aa70875c93c33755fe94/validation/regression/two_body.py)
-compared Octavian’s Cartesian two-body propagation with both analytical and
-numerical Orekit propagation. All six comparisons passed the script’s limits
-of 1 mm in position, 1 µm/s in velocity and 10⁻⁹ m/s² in acceleration.
-The table gives the largest sampled position difference for each orbit.
+For each orbit, we compared Octavian’s Cartesian two-body solution with
+Orekit’s analytical and numerical propagators in the EME2000 frame.
+All six cases stayed within 1 mm in position, 1 µm/s in velocity and
+10⁻⁹ m/s² in acceleration.
 
 | Orbit | Duration | Orekit analytical | Orekit numerical |
 | --- | ---: | ---: | ---: |
@@ -81,42 +77,41 @@ The table gives the largest sampled position difference for each orbit.
 | Inclined eccentric LEO | 6,000 s | 1.09 × 10⁻⁸ m | 7.53 × 10⁻⁶ m |
 | Circular GEO | 43,200 s | 7.23 × 10⁻⁸ m | 1.05 × 10⁻⁸ m |
 
-Both runs used [Octavian 0.5.1](https://github.com/GHevia/octavian/tree/dd6666a1a9d976c29acaa70c77e4b075227a257e),
-[Actium 0.3.0](https://github.com/GHevia/actium/tree/d6e560dec70dfda71ef9aa70875c93c33755fe94)
-and Orekit-JPype 13.1.8.0.
-
 ### Perturbations and Earth gravity
 
-Actium also reports two six-hour studies with 121 samples per trajectory.
+The following studies each sampled six hours of flight at 180 s intervals.
 
-- **J2 and third-body gravity.** The [four recorded cases](https://github.com/GHevia/actium/blob/d6e560dec70dfda71ef9aa70875c93c33755fe94/validation/README.md#j2-sun-and-moon)
-  tested J2, the Sun, the Moon and the Sun and Moon together. Maximum
-  position differences ranged from **3.376 to 3.400 mm** with a 5 s
-  Octavian RK4 step. Repeating the force calculation at identical spacecraft
-  and body positions helps separate force-law differences from ephemeris
-  and integration effects.
-- **Rotating EGM2008 gravity.** All [12 harmonic comparisons](tutorials/spherical-harmonics.md#recorded-six-hour-egm2008-result)
-  passed across inclined and near-polar LEO, three degree/order settings
-  and two tolerance settings. The largest sampled position difference was
-  **0.327 mm**. Both models used uniform Earth rotation and the same
-  coefficient file, read independently.
+- **J2 and third-body gravity.** The largest position differences were
+  **3.399 mm** for J2, **3.389 mm** for the Sun, **3.379 mm** for the Moon
+  and **3.377 mm** for the Sun and Moon together. Octavian used a 5 s RK4
+  step. The J2 run used EME2000. The solar and lunar runs used a matching
+  true-of-date frame starting at 00:00 UTC on 1 January 2026 and
+  [this Orekit data revision](https://gitlab.orekit.org/orekit/orekit-data/-/tree/baf158744d38ec76cf94e2d396280d545b9f0ba2).
+  The four cases used limits of 0.1 m, 10⁻⁴ m/s and 10⁻⁶ m/s².
+- **Rotating EGM2008 gravity.** The largest position difference across
+  [12 comparisons](tutorials/spherical-harmonics.md#recorded-six-hour-egm2008-result)
+  was **0.327 mm**. These runs covered inclined and near-polar low Earth
+  orbits, three degree/order settings and two integration tolerances.
+  Both models used uniform Earth rotation and read the same coefficients
+  independently.
 
-### Reproduce the comparisons
+### Check a two-body orbit yourself {#reproduce-the-comparisons}
 
-Follow [Actium’s setup guide](https://github.com/GHevia/actium/blob/d6e560dec70dfda71ef9aa70875c93c33755fe94/README.md#octavian-validation)
-to install both projects in the same environment. From the Actium checkout,
-run the two-body comparisons. They require Java and no external ephemeris data.
+With [Octavian installed](tutorials/getting-started.md), save
+[check_orekit.py](assets/check_orekit.py){download="check_orekit.py"} and the
+[Orekit reference positions](assets/orekit-two-body.csv){download="orekit-two-body.csv"} in the same
+folder. Run `python check_orekit.py` there. The reference file contains
+121 positions from Orekit’s Keplerian propagator over six hours, so you
+can run this check offline.
 
-```bash
-python validation/validate_octavian.py
-python validation/regression/two_body.py --details-csv validation/results/two_body_differences.csv
+This additional example uses [`propagate.two_body`](api.md#octavian.propagate.two_body)
+with an EME2000 initial state in metres and metres per second. The maximum
+position difference in our run was **1.40 × 10⁻⁷ m**. The last digits can
+vary across platforms. The script checks against the 1 mm position tolerance.
+
+```python
+--8<-- "docs/assets/check_orekit.py"
 ```
-
-The first command saves a plot and CSV in `validation/results/two_body/`.
-The second writes the sampled differences for all six comparisons.
-[Actium’s regression guide](https://github.com/GHevia/actium/blob/d6e560dec70dfda71ef9aa70875c93c33755fe94/validation/README.md)
-gives the commands, reference data and tolerances for the perturbation
-and gravity studies. Sun and Moon cases require the Orekit data archive.
 
 ### Comparing exported trajectories
 

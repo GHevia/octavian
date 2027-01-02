@@ -235,8 +235,8 @@ orientation is uniform rotation about Z, not a full Earth orientation model.
 ### Degree and order limits
 
 Custom coefficient arrays have no hard-coded maximum degree or order. Arrays of shape `(N+1, N+1)` support
-maximum degree N, with order M ≤ N. Synthetic regression coverage reaches 100×100; the separate Actium/Orekit
-campaign validates measured EGM2008 fields through 200×200. Higher degrees need
+maximum degree N, with order M ≤ N. Synthetic regression tests reach 100×100.
+[Comparisons with Orekit](#recorded-six-hour-egm2008-result) cover EGM2008 through 200×200. Higher degrees need
 their own accuracy and performance validation. For full
 order, degrees 2…N contain `(N+1)**2 - 4` potentially nonzero real coefficients
 (C plus S): 437 at 20×20, 2,597 at 50×50, and 10,197 at 100×100. The arrays also
@@ -245,40 +245,28 @@ add physical detail. Work scales approximately quadratically for the native
 square-field recurrence; the Python ASSET expression tree becomes expensive
 around 10×10.
 
-## Independent validation through Actium/Orekit
+## Gravity validation against Orekit
 
-The independent [Actium repository](https://github.com/GHevia/actium) provides
-[`validation/validate_spherical_harmonics.py`](https://github.com/GHevia/actium/blob/main/validation/validate_spherical_harmonics.py).
-Its installable reference package never imports Octavian. Orekit independently
-parses the same ICGEM coefficient file and evaluates Holmes–Featherstone gravity;
-the bridge then compares Octavian/ASSET and Orekit numerical propagation.
+Octavian and Orekit independently read the same EGM2008 coefficient file.
+The checks compared every selected coefficient, Earth’s gravitational
+parameter and the reference radius before propagating either orbit.
+Octavian evaluated the field with its Cartesian recurrence and integrated
+with ASSET. Orekit used the Holmes–Featherstone gravity model.
 
-Run in the Octavian development environment after installing the Actium checkout
-and Java 11+ (or Actium's `jdk` extra):
+The two tests answer different questions.
 
-```bash
-git clone https://github.com/GHevia/actium.git ../actium
-PYTHONNOUSERSITE=1 conda run -n octavian-dev python -m pip install -e "../actium[dev,jdk]"
-PYTHONNOUSERSITE=1 conda run -n octavian-dev python ../actium/validation/validate_spherical_harmonics.py
-```
+- **Do the force equations agree?** Evaluate both models at identical
+  positions and times, including points near the poles and at high altitude.
+  The limit for the acceleration difference was 10⁻¹¹ m/s².
+- **How far do the trajectories diverge?** Propagate an inclined and a
+  near-polar low Earth orbit for six hours, then compare the state histories
+  every 180 seconds. Repeat with tighter integration tolerances. The limits
+  were 1 mm in position, 1 µm/s in velocity and 10⁻⁹ m/s² in acceleration.
 
-The introductory script compares one 200×200 orbit in five sequential steps.
-The detailed campaign in `validation/regression/spherical_harmonics.py` chooses
-20×20, 100×100, and 200×200, six hours and 121
-identical samples for inclined and near-polar LEO, with two tolerance settings.
-It verifies every coefficient and both constants via independent readers,
-evaluates forces at identical states (including near-pole and high-altitude
-points), and compares position/velocity/acceleration histories. Tolerance
-sensitivity is recorded for each integrator. CSV, PNG, and JSON reports are
-written under Actium's `validation/results/spherical_harmonics` before any
-nonzero failure exit. Gates are 1 mm, 1 µm/s, 1e-9 m/s² history acceleration,
-and 1e-11 m/s² same-state force disagreement.
-
-Both engines use identical uniform Z rotation and point mass plus static
-EGM2008 only. This validates the implemented gravity/EOM and integration; it
-does not claim equivalence to a full high-fidelity ITRF/tides/drag/SRP model.
-See [Actium’s validation guide](https://github.com/GHevia/actium/blob/main/validation/README.md)
-and the generated `summary.json` for measured results.
+Both models used point-mass gravity plus a static EGM2008 field rotating
+uniformly about the Z axis at 7.292115 × 10⁻⁵ rad/s. The rotation angle was
+0.4 rad at 1,234 s. The comparison excluded tides, time-varying Earth
+orientation, drag, radiation pressure and third-body gravity.
 
 ### Recorded six-hour EGM2008 result
 
@@ -292,10 +280,10 @@ settings, over all 121 samples:
 | 100×100 | 2.085e-04 | 3.112e-07 | 2.805e-10 | 2.187e-16 |
 | 200×200 | 3.267e-04 | 4.007e-07 | 4.284e-10 | 4.165e-16 |
 
-These bounds apply to the documented matched-physics campaign, not arbitrary
-missions or full Earth-orientation models. The recorded reference uses
-Orekit-JPype 13.1.8.0. See Actium’s `validation/results/spherical_harmonics/summary.json` for every case and convergence metrics.
-
+The reference used Orekit-JPype 13.1.8.0. These differences apply to the
+specified orbits, force models and integrator settings. See the
+[other Orekit comparisons](../validation.md#cross-tool-comparisons)
+for two-body motion, J2 and solar and lunar gravity.
 
 ## Python and C++ backends
 
