@@ -1,14 +1,20 @@
-# Cannonball Drag And Solar Radiation Pressure
+# Cannonball drag and solar radiation pressure
 
-Octavian provides first-order drag and solar-radiation-pressure (SRP) models
-for preliminary mission design. The same force implementation is used by
+A cannonball model represents the spacecraft with a constant projected area
+and a coefficient for each force. Use it to estimate atmospheric drag or
+solar radiation pressure (SRP) when you do not need to resolve individual
+surfaces. The [differential motion example](#differential-relative-motion)
+shows why even two nearby spacecraft can respond differently.
+
+The same first-order model applies to
 inertial coasts, finite burns, exact coupled relative motion, and numerical
 relative-element propagation.
 
-## Configure The Spacecraft And Environment
+## Configure the spacecraft and environment
 
-Spacecraft geometry belongs on `Spacecraft`; force selection belongs on
-`Perturbations`:
+Set the areas and coefficients on [`Cannonball`](../api.md#octavian.forces.Cannonball)
+for each spacecraft. Select the forces to include with
+[`Perturbations`](../api.md#octavian.models.Perturbations).
 
 ```python
 from octavian import Cannonball, Perturbations, Spacecraft
@@ -32,7 +38,7 @@ the spacecraft's initial mass. Mass-carrying coasts and finite burns use the
 instantaneous propagated mass, so drag and SRP naturally increase as
 propellant is consumed.
 
-## Inertial Coast Or Burn
+## Inertial coast or burn
 
 Attach the force model to ordinary Earth-centered dynamics:
 
@@ -58,7 +64,7 @@ SRP reads the Earth-centered Sun state from Octavian's bundled SPICE BSP. Set
 Sun but does not silently enable solar third-body gravity; add `sun=True` when
 both effects are desired.
 
-## Differential Relative Motion
+## Differential relative motion
 
 Exact relative dynamics can use distinct chief and deputy properties:
 
@@ -109,7 +115,7 @@ See
 [27 cannonball drag srp](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/27_cannonball_drag_srp.py) for osculating D'Amico
 elements, RIC reconstruction, and plots.
 
-## Atmosphere Model
+## Atmosphere model
 
 The default Earth model is a co-rotating, single-scale-height exponential
 atmosphere:
@@ -159,7 +165,7 @@ dynamics:
 
 Set `mission.initial_epoch` in the same config whenever SRP is enabled.
 
-## Fidelity Boundary
+## Assumptions and limitations {#fidelity-boundary}
 
 These models intentionally omit:
 

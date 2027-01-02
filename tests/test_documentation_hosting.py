@@ -159,3 +159,31 @@ def test_published_plot_uses_local_runtime(tmp_path):
     assert (plots.parent / "plotly.min.js").is_file()
     on_post_build(config)
     assert plot.read_text(encoding="utf-8") == content
+
+
+def test_api_navigation_and_downloadable_tutorial(tmp_path):
+    """Check the rendered destinations the API finder and first-run guide use."""
+    import json
+    import subprocess
+    import sys
+
+    pytest.importorskip("mkdocs")
+    subprocess.run(
+        [sys.executable, "-m", "mkdocs", "build", "--strict", "--site-dir", str(tmp_path)],
+        cwd=ROOT,
+        check=True,
+    )
+    reference = (tmp_path / "api/index.html").read_text(encoding="utf-8")
+    assert 'id="api-query"' in reference and "assets/api-search.js" in reference
+    # Both the module and class must be searchable even though the sidebar
+    # stops at modules. Keep the class link in the common definitions table.
+    for symbol in ("octavian.phase", "octavian.phase.Phase", "octavian.mission.Mission.solve"):
+        assert f'id="{symbol}" class="doc doc-heading"' in reference
+    assert 'href="#octavian.phase.Phase"' in reference
+    index = json.loads((tmp_path / "search/search_index.json").read_text(encoding="utf-8"))
+    assert any(item["location"] == "api/#octavian.phase.Phase" for item in index["docs"])
+
+    guide = (tmp_path / "tutorials/getting-started/index.html").read_text(encoding="utf-8")
+    assert "assets/first_transfer.py" in guide and "first_transfer.html" in guide
+    script = tmp_path / "assets/first_transfer.py"
+    assert script.read_bytes() == (ROOT / "docs/assets/first_transfer.py").read_bytes()

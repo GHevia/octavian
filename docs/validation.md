@@ -23,7 +23,7 @@ such as tracking data with a documented uncertainty model.
 The [GEO replay](examples/hero.md#check-the-trajectory-independently)
 integrates the solved controls using a separate fourth-order Runge–Kutta
 implementation. With throttle capped at unity, the endpoint misses the solver
-state by about **17.35 km**. Interpolated throttle reached 101.84% before
+state by about **15.86 km** in the propellant run. Interpolated throttle reached 103.64% before
 clipping. This discrepancy matters when translating collocation controls
 into commands. Inspect the [replay script](https://github.com/GHevia/octavian/blob/dev/tools/check_geo_spiral.py)
 for assumptions about control interpolation and mass depletion.
@@ -53,9 +53,15 @@ a new geometry.
 
 ## Cross-tool comparisons
 
+The [six-hour Actium/Orekit comparison](tutorials/spherical-harmonics.md#recorded-six-hour-egm2008-result)
+checked Octavian against independent propagation under matched point-mass
+and rotating EGM2008 gravity. It covered two orbit geometries, three
+truncation degrees and two tolerance settings. The recorded results apply
+to those force models and orientation assumptions. They do not measure
+agreement with flight data.
+
 The [ephemeris tests](https://github.com/GHevia/octavian/blob/dev/tests/test_ephemeris_exports.py)
-cover data exchange. This page makes no claim of trajectory agreement with
-an external mission-design tool or flight data. For a comparison, align
+cover data exchange. For a new comparison, align
 epochs, time scales, frames, constants, forces and maneuver conventions
 before differencing the [exported histories](tutorials/output-files.md).
 

@@ -1,10 +1,33 @@
+---
+template: api.html
+hide: [navigation]
+---
+
 # API Reference
 
-Start with a [complete transfer](tutorials/getting-started.md#run-a-first-transfer), [mission concepts](concepts.md) or the [example gallery](examples/index.md).
+<form id="api-finder" role="search" aria-label="API symbols" hidden>
+  <label for="api-query">Find an API symbol</label>
+  <input type="search" id="api-query" placeholder="Phase, Mission.solve, propagate.inertial…" autocomplete="off" spellcheck="false" aria-describedby="api-hint">
+  <div id="api-hint">Press Enter to open the first definition. Use the site search for tutorials and examples.</div>
+  <div role="status"></div>
+  <div id="api-matches"></div>
+</form>
 
-The API reference is generated from source docstrings with `mkdocstrings`.
+## Common definitions
 
-## Mission And Execution
+| Task | Python objects | Worked example |
+| --- | --- | --- |
+| Set up a transfer | [`state`](#octavian.quick.state), [`two_burn_rendezvous`](#octavian.quick.two_burn_rendezvous) | [First transfer](tutorials/getting-started.md#run-a-first-transfer) |
+| Connect flight segments | [`Phase`](#octavian.phase.Phase), [`Mission`](#octavian.mission.Mission), [`links`](#octavian.links) | [Phase linking](tutorials/mission-patterns.md#pattern-4-explicit-phase-linking) |
+| Define the vehicle and forces | [`Spacecraft`](#octavian.spacecraft.Spacecraft), [`Dynamics`](#octavian.models.Dynamics), [`Perturbations`](#octavian.models.Perturbations) | [Chemical transfer](examples/chemical.md) |
+| Set targets and costs | [`constraints`](#octavian.constraints), [`variables`](#octavian.variables), [`objectives`](#octavian.objectives) | [Orbit raising](examples/raising.md) |
+| Propagate a state | [`propagate.inertial`](#octavian.propagate.inertial), [`propagate.relative`](#octavian.propagate.relative) | [Formation drift](examples/drift.md) |
+| Solve and inspect | [`SolverOptions`](#octavian.solvers.options.SolverOptions), [`Mission.solve`](#octavian.mission.Mission.solve), [`Solution`](#octavian.results.solution.Solution) | [Plot and export](tutorials/output-files.md) |
+
+The definitions below come from the Python docstrings. A symbol's heading links to its
+permanent address. Expand **Source code** to inspect its implementation.
+
+## Mission and execution
 
 ::: octavian.mission
 
@@ -16,7 +39,7 @@ The API reference is generated from source docstrings with `mkdocstrings`.
 
 ::: octavian.config
 
-## Mission Building Blocks
+## Mission building blocks
 
 ::: octavian.phase
 
@@ -52,11 +75,15 @@ covers extra states, independent controls and phase continuity.
 
 ::: octavian.dynamics
 
+## Frames, state layouts and scaling
+
 ::: octavian.coordinates.frames
 
 ::: octavian.coordinates.layouts
 
 ::: octavian.coordinates.scaling
+
+## Relative motion
 
 ::: octavian.relative.cwh
 
@@ -68,9 +95,13 @@ covers extra states, independent controls and phase continuity.
 
 ::: octavian.relative.solar
 
+## Propagation and mean elements
+
 ::: octavian.propagate
 
 ::: octavian.astro.mean_elements
+
+## Cislunar dynamics
 
 ::: octavian.cislunar.model
 
@@ -82,7 +113,7 @@ covers extra states, independent controls and phase continuity.
 
 ::: octavian.cislunar.dynamics
 
-## Quick Builders And Specs
+## Quick builders and specifications {#quick-builders-and-specs}
 
 ::: octavian.quick
 
@@ -94,7 +125,7 @@ covers extra states, independent controls and phase continuity.
 
 ::: octavian.solvers.preconfigured
 
-## Astrodynamics Helpers
+## Astrodynamics helpers
 
 ::: octavian.astro.kepler
 
@@ -106,7 +137,7 @@ covers extra states, independent controls and phase continuity.
 
 ::: octavian.data.ephemeris
 
-## Output, Visualization, And Studies
+## Output, visualization, and studies
 
 ::: octavian.exports.ephemeris
 

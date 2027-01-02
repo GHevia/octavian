@@ -1,19 +1,32 @@
 # Concepts
 
-Octavian keeps the user-facing mission script close to the engineering intent.
-The key objects map to different parts of the optimization workflow.
+Consider the [chemical transfer](examples/chemical.md). The engine fires,
+the spacecraft coasts, and the engine fires again. Each interval is a
+**phase**. The **mission** collects the phases, the conditions they must
+satisfy and the cost the optimizer should minimize.
+
+Read the sections below in that order, or jump to [choosing dynamics](#dynamics-and-perturbations)
+or [interpreting the result](#solution). The [mission patterns](tutorials/mission-patterns.md)
+show how the pieces fit together in Python.
 
 ## Mission
 
 A [`Mission`](api.md#octavian.mission.Mission) is the top-level problem definition. It owns phases, objectives,
 solver options, and seed-search settings. Calling [`mission.solve()`](api.md#octavian.mission.Mission.solve) validates
 the mission, selects the backend, builds solver-compatible structures, and
-returns a `Solution`.
+returns a [`Solution`](api.md#octavian.results.solution.Solution).
 
 ## Phase
 
-A [`Phase`](api.md#octavian.phase.Phase) describes one segment of flight. Current examples use coast,
-rendezvous, relative-coast, and finite-thrust phases.
+A [`Phase`](api.md#octavian.phase.Phase) describes one segment of flight. For example, the
+[three-burn rendezvous](examples/waypoint.md) uses three coasting phases.
+The impulses occur at their boundaries.
+
+**A starting guess and a requirement have different jobs.** A phase's
+`initial_state` and `final_state` help construct a starting trajectory.
+Use [constraints](constraints.md) to specify which parts of those states
+the solver must match. The start of a phase is called `Front`, and the
+end is called `Back`. A `Path` condition applies along the arc.
 
 Common phase inputs:
 
@@ -21,15 +34,14 @@ Common phase inputs:
   chemical-specific spelling `chemical_burn`.
 - `spacecraft`: mass and thruster configuration.
 - `dynamics`: gravity and perturbation configuration.
-- `tof_bounds_s`: allowed time-of-flight bounds.
+- `tof_bounds_s`: bounds on the phase end time, or on the duration when `tof_is_relative=True`.
 - `constraints`: fixed states, path constraints, or terminal orbital elements.
 - `variables`: decision variables such as impulsive delta-v.
 - `previous` and `link`: phase ordering and boundary semantics.
 
 ## Constraints
 
-Constraints encode requirements the solver should satisfy. The current examples
-show:
+[Constraints](api.md#octavian.constraints) describe the allowed trajectories. The following conditions are common.
 
 - Full Cartesian boundary states.
 - Minimum-radius path constraints.
@@ -42,28 +54,28 @@ show:
 
 ## Variables
 
-Variables expose degrees of freedom. The most common user-facing variable is
-`ImpulsiveDeltaV`, which lets the compiler relax velocity at a phase boundary
-and charge the velocity jump in the objective.
+A variable gives the optimizer a choice. For example,
+[`ImpulsiveDeltaV`](api.md#octavian.variables.ImpulsiveDeltaV) allows a velocity jump
+at a phase boundary. The total Δv objective includes the magnitude of that jump.
 
 ## Links
 
 Links define what happens at a phase boundary.
 
-`links.continuous()` keeps position, velocity, and time continuous.
+[`links.continuous()`](api.md#octavian.links.continuous) keeps position, velocity, and time continuous.
 
-`links.impulsive()` keeps position and time continuous while allowing velocity
+[`links.impulsive()`](api.md#octavian.links.impulsive) keeps position and time continuous while allowing velocity
 to jump. That jump becomes an impulsive maneuver when an appropriate
 `ImpulsiveDeltaV` variable is declared.
 
 ## Objectives
 
-Objectives define what the optimizer minimizes. Use total delta-v for declared
+[Objectives](api.md#octavian.objectives) rank feasible trajectories. Use total delta-v for declared
 impulsive maneuvers, propellant for finite-thrust phases, and total time for
 time-of-flight trade studies. Propellant is evaluated once at the final
 powered mass state, so a burn-coast-burn chain is not double-counted.
 
-## Dynamics And Perturbations
+## Dynamics and perturbations
 
 `Dynamics` configures the gravitational parameter, central-body radius, J2
 coefficient, reference frame, characteristic scaling, and perturbation flags.
@@ -90,7 +102,7 @@ Sun-centered support currently means idealized heliocentric two-body dynamics.
 It does not yet generate planetary ephemeris states or model sphere-of-influence
 departure and arrival transitions.
 
-### Powered Phases
+### Powered phases
 
 `mode="finite_thrust"` selects the propulsion-neutral powered equations of
 motion: Cartesian position and velocity, spacecraft mass, and a three-component
@@ -119,9 +131,10 @@ The spiral seed is intended for near-circular, approximately coplanar orbit
 raising or lowering. It is not an analytical solution and does not constrain
 the optimized steering law. Use terminal orbital-element constraints so final
 orbital phase remains free. Highly eccentric transfers, large plane changes,
-and interplanetary low-thrust arcs will need additional seed families.
+and interplanetary arcs may need a different guess. For a change in
+orbital plane, see the [Q-law example](tutorials/thrust-control.md#low-thrust-q-law-guesses-and-firing-plots).
 
-### Relative Motion
+### Relative motion
 
 Relative states use the chief's RIC/RTN/LVLH axes: R is radial, I is in-track,
 and C is cross-track. Two dynamics levels are deliberately separate:
@@ -272,9 +285,9 @@ The rotating-frame trajectory plot gives each primary and requested Lagrange
 point its own legend item. Diagnostics report synodic state, range to each
 primary, speed, and Jacobi conservation.
 
-## Frames, Layouts, And Scaling
+## Frames, layouts, and scaling
 
-Every `Dynamics` declaration carries a `CoordinateFrame`; existing missions
+Every `Dynamics` declaration carries a `CoordinateFrame`. Inertial Earth missions
 default to Earth-centered inertial coordinates. Solver results preserve that
 metadata through `solution.frame`, so trajectory consumers do not have to infer
 an origin or orientation from array shape.
@@ -284,12 +297,12 @@ controls. Public trajectories remain `[R, V, t]`, while powered phases can carry
 mass and thrust controls without spreading raw column numbers through compiler
 passes.
 
-Octavian still accepts and returns SI values. `SolverScaling` only declares the
+Public inputs and outputs use SI by default. [Canonical CR3BP](tutorials/cislunar-cr3bp.md#dimensional-and-canonical-states) is an explicit exception. `SolverScaling` only declares the
 characteristic units used to condition the optimization problem. Automatic
 endpoint-derived scaling remains the default, and the selected units are
 available through `solution.scaling`.
 
-## Spacecraft And Thrusters
+## Spacecraft and thrusters
 
 `Spacecraft` and `Thruster` hold mass and propulsion configuration. Impulsive
 examples only need a lightweight thruster placeholder. Finite-burn examples
@@ -347,9 +360,9 @@ and geometry panels. These functions save PNG or JPEG files; the matching
 `projection="xy"`, `"xz"`, or `"yz"` to render an equal-scale 2D plane with
 labels appropriate to the solution frame.
 
-## Documentation Contract
+## Documentation for contributors {#documentation-contract}
 
-Octavian treats docs and examples as part of the product surface. If a new
-capability changes how users configure, solve, or inspect missions, the same PR
-should update the relevant tutorial, example guide, and API docstrings. A
-feature that exists only in code is not complete enough for users to rely on.
+When changing how a mission is configured, solved or inspected, update
+the tutorial, example guide and API docstrings in the same pull request.
+See the [developer architecture guide](developer-architecture.md) for the
+path from a mission declaration to a result.

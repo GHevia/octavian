@@ -19,7 +19,7 @@ theme:
       toggle:
         icon: material/weather-sunny
         name: Use light documentation
-  features: [navigation.tabs, navigation.indexes, content.code.copy, search.highlight]
+  features: [navigation.tabs, navigation.indexes, navigation.top, content.code.copy, search.highlight]
   logo: assets/octavian_logo.PNG
   favicon: assets/octavian_logo.PNG
 
@@ -29,17 +29,22 @@ plugins:
       handlers:
         python:
           options:
-            docstring_style: numpy
+            docstring_style: auto
+            heading_level: 3
             show_source: true
             show_root_heading: true
             show_signature_annotations: true
 
 hooks:
   - tools/website_plots.py
+  - tools/website_api.py
 extra_css: [assets/site.css]
 extra_javascript:
   - assets/plots.js
 markdown_extensions:
+  - attr_list
+  - pymdownx.snippets:
+      check_paths: true
   - pymdownx.highlight
   - pymdownx.superfences
   - pymdownx.arithmatex:
@@ -56,13 +61,13 @@ nav:
           - Concepts: concepts.md
       - Mission construction:
           - Mission patterns: tutorials/mission-patterns.md
+          - Constraints and objectives: constraints.md
           - JSON and YAML missions: tutorials/config-files.md
           - Thrust direction and attitude: tutorials/thrust-control.md
       - Dynamics and propagation:
           - Analysis propagation: tutorials/propagation.md
           - Spherical-harmonic gravity: tutorials/spherical-harmonics.md
           - Cannonball drag and SRP: tutorials/cannonball-forces.md
-      - Constraints and objectives: constraints.md
       - Relative motion: relative.md
       - Cislunar dynamics: tutorials/cislunar-cr3bp.md
       - Output and visualization: tutorials/output-files.md

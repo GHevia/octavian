@@ -1,8 +1,12 @@
 # Developer Architecture
 
-Start at `solve_resolved_mission` in `octavian/solvers/composable.py`. Its four
+Follow a mission from the Python objects you declare to the numerical
+problem ASSET solves. For the public interface, start with [mission concepts](concepts.md).
+For a source walkthrough, use a [developer checkout](tutorials/development-environment.md).
+
+Start at [`solve_resolved_mission`](https://github.com/GHevia/octavian/blob/dev/octavian/solvers/composable.py). Its four
 calls select a guess, compile the mission, run ASSET and extract the result.
-Open `octavian/compiler/mission.py` next. The function `compile_mission` shows the
+Open [the mission compiler](https://github.com/GHevia/octavian/blob/dev/octavian/compiler/mission.py) next. The function `compile_mission` shows the
 order in which Octavian creates phases, configures ASSET, installs constraints,
 links phases and applies objectives. Stop there to inspect the problem before
 the optimizer runs. Paths below are relative to `octavian/` unless specified.

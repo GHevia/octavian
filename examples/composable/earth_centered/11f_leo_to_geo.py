@@ -1,4 +1,4 @@
-"""Earth-centered example 11f: minimum-time LEO to GEO spiral with illustrative propulsion.
+"""Earth-centered example 11f: LEO to GEO spiral with a propellant objective.
 
 Run: python examples/composable/earth_centered/11f_leo_to_geo.py
 """

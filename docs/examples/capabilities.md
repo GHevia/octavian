@@ -1,25 +1,25 @@
 # Example Capability Index
 
-Octavian's examples are executable mission-design guides, not isolated API
-snippets. Start with the row that matches the task you are trying to perform,
-copy that script, and change its mission declarations.
+Find a task below and open its script in the **Example** column. To run it
+locally, follow the [checkout instructions](../tutorials/getting-started.md#developer-and-contributor-installation).
+For a visual starting point, [browse the gallery](index.md).
 
 All public mission states use SI units unless an argument explicitly selects
 another convention. The canonical cislunar example sets
 `Dynamics.cr3bp(dimensional=False)`, so its inputs, equations, and solved
 trajectory stay in CR3BP distance, velocity, and time units.
 
-## Choose An API
+## Choose an API
 
 | Need | Start here |
 | --- | --- |
 | A standard impulsive transfer or relative hop | [Quick API](quick.md) |
 | Explicit coasts, burns, links, constraints, or force models | [Composable API](composable.md) |
-| Propagation or coordinate analysis without a solve | The quick propagation example and [propagation tutorial](../tutorials/propagation.md). |
+| Propagation or coordinate analysis without a solve | [Quick propagation](quick.md#08-propagation-models) and the [propagation tutorial](../tutorials/propagation.md). |
 | Portable ephemeris files or static trajectory plots | [Output examples](../tutorials/output-files.md) |
-| A versioned JSON or YAML mission artifact | The config example and [config tutorial](../tutorials/config-files.md). |
+| A versioned JSON or YAML mission artifact | The [JSON and YAML tutorial](../tutorials/config-files.md). |
 
-## Quick Missions
+## Quick missions
 
 | Task | Example | Capabilities |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ trajectory stay in CR3BP distance, velocity, and time units.
 | Build a relative hop | [06 relative hop](https://github.com/GHevia/octavian/blob/dev/examples/quick/06_relative_hop.py) | Coast-burn-coast-burn relative sequence. |
 | String relative transfers together | [07 relative transfer chain](https://github.com/GHevia/octavian/blob/dev/examples/quick/07_relative_transfer_chain.py) | Multiple transfers and intermediate coasts. |
 
-## Earth-Centered Composable Missions
+## Earth-centered composable missions
 
 | Task | Example | Capabilities |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ trajectory stay in CR3BP distance, velocity, and time units.
 | Choose thrust frames and attitude coordinates | [12 thrust frames and attitude](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/12_thrust_frames_and_attitude.py) | Free vector, fixed direction, Euler angles, slew limits. |
 | Add cannonball drag and SRP | [13 cannonball drag srp](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/13_cannonball_drag_srp.py) | J2, exponential atmosphere, cannonball properties, BSP Sun. |
 
-## Relative-Motion Composable Missions
+## Relative-motion composable missions
 
 | Task | Example | Capabilities |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ trajectory stay in CR3BP distance, velocity, and time units.
 | Use differential cannonball properties | [27 cannonball drag srp](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/27_cannonball_drag_srp.py) | Chief/deputy drag and SRP differences. |
 | Target classical relative elements | [28 classical relative elements](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/28_classical_relative_elements.py) | Native `[Δa, Δe, Δi, ΔΩ, Δω, ΔM]` propagation and constraints. |
 
-## Cislunar Composable Missions
+## Cislunar composable missions
 
 | Task | Example | Capabilities |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ three examples. It explains where canonical and SI units meet, what
 ``periodic_state`` constrains, and why the perturbed example is a model
 handoff rather than a perturbed CR3BP periodic orbit.
 
-## Configuration And Output
+## Configuration and output
 
 | Task | Example | Capabilities |
 | --- | --- | --- |

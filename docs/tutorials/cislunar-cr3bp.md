@@ -1,15 +1,20 @@
 # Cislunar CR3BP
 
-Octavian's foundational cislunar model is the circular restricted three-body problem
-(CR3BP). It represents two massive bodies on circular orbits about their
-barycenter and a massless spacecraft moving under their gravity.
+Use the circular restricted three-body problem (CR3BP) to study motion near
+the Earth and Moon. Two massive bodies travel on circular orbits about
+their common center of mass. A massless spacecraft moves under their gravity.
+The rotating frame keeps both bodies fixed in the plot.
+
+Follow this page to define a [system](../api.md#octavian.cislunar.model.CR3BPSystem),
+choose units and propagate a state. For worked designs, start with the
+[L1 orbit family](../examples/family.md) or the [L1 to L2 transfer](../examples/libration.md).
 
 The model is useful for early design near Earth–Moon libration points and for
 building initial guesses. It is not an ephemeris model: the Earth–Moon
 distance and rotation rate are constant, the primaries are point masses, and
 the Sun and lunar eccentricity are omitted.
 
-## Define A System
+## Define a system
 
 ```python
 from octavian import CR3BPSystem
@@ -43,10 +48,11 @@ The synodic frame is barycentric. The primary is fixed at
 `[-mu, 0, 0]`, the secondary at `[1-mu, 0, 0]`, and +X points from the
 primary toward the secondary.
 
-## Dimensional And Canonical States
+## Dimensional and canonical states
 
-Composable phases use SI units: meters, meters per second, and seconds.
-Canonical conversion remains explicit:
+By default, phases use metres, metres per second and seconds. Set
+`Dynamics.cr3bp(dimensional=False)` for a canonical phase. Convert the state
+and the time together when crossing between conventions.
 
 ```python
 from octavian.cislunar import (
@@ -62,7 +68,7 @@ Use `nondimensionalize_time` and `dimensionalize_time` for time values. One
 canonical distance unit is the primary-secondary separation; one canonical
 time unit is the inverse mean motion.
 
-## Synodic And Inertial States
+## Synodic and inertial states
 
 ```python
 from octavian.cislunar import (
@@ -92,7 +98,7 @@ known inertial phase.
 These transforms are CR3BP geometry conversions. They do not query SPICE or
 replace high-fidelity ephemeris transformations.
 
-## Propagate And Check Jacobi Conservation
+## Propagate and check Jacobi conservation
 
 ```python
 import numpy as np
@@ -121,7 +127,7 @@ analysis and initial-state generation. Requested times can increase or
 decrease. Tighten `max_step` when long unstable arcs require better invariant
 preservation.
 
-## Composable CR3BP Phases
+## Composable CR3BP phases
 
 ```python
 from octavian import Dynamics, Phase
@@ -165,7 +171,7 @@ intentionally rejected rather than silently approximated.
 Osculating two-body orbital-element constraints are not meaningful in this
 rotating three-body frame. Target Cartesian synodic states directly.
 
-## Solve A Periodic Orbit
+## Solve a periodic orbit
 
 Periodic-orbit correction uses the same composable constraint vocabulary:
 
@@ -211,7 +217,7 @@ targets use `dimensional=False`; the default accepts dimensional `m²/s²`.
 `where` may be `"Front"`, `"Back"`, or `"Path"`, and an optional `tolerance`
 creates symmetric bounds instead of an equality.
 
-## Transfer And Increase Fidelity
+## Transfer and increase fidelity
 
 Compatible CR3BP coasts can be joined with ordinary continuous or impulsive
 links. This supports a direct sequence such as an L1 orbit coast, impulsive
@@ -224,7 +230,7 @@ synodic geometry with the BSP Moon at the handoff epoch keeps the initial
 geometry consistent. The resulting arc is not a CR3BP periodic orbit; it is a
 perturbed-model retargeting problem with explicit boundary corrections.
 
-## Plot The Synodic Geometry
+## Plot the synodic geometry
 
 ```python
 from octavian.viz import save_cr3bp_trajectory_html

@@ -136,3 +136,34 @@ body[data-md-color-primary] { --md-primary-fg-color--dark: #20242b; }
   .filters button { display: none; }
   .filters select { display: block; width: 100%; min-width: 0; padding: .65rem; color: var(--paper); background: var(--surface); border: 1px solid #424852; }
 }
+
+/* The API finder indexes only Python headings on the reference page. */
+#api-finder label { display: block; font-weight: 600; }
+#api-query {
+  display: block;
+  width: 100%;
+  margin: .35rem 0;
+  padding: .55rem .65rem;
+  color: var(--md-default-fg-color);
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--md-default-fg-color--light);
+  border-radius: .15rem;
+  font: inherit;
+}
+#api-query:focus { outline: 2px solid var(--md-typeset-a-color); }
+#api-hint, #api-finder [role=status] { font-size: .72rem; color: var(--md-default-fg-color--light); }
+#api-finder [role=status]:not(:empty) { margin-block: .6rem .3rem; }
+#api-matches { max-height: 40vh; overflow-y: auto; }
+#api-matches a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .15rem .6rem;
+  padding: .45rem .6rem;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+  font: .75rem/1.5 var(--md-code-font), monospace;
+}
+#api-matches a:is(:first-child,:hover,:focus) { background: var(--md-code-bg-color); }
+#api-matches a:focus { outline: 2px solid currentColor; outline-offset: -2px; }
+#api-matches span { color: var(--md-default-fg-color--light); font-size: .68rem; }

@@ -1,37 +1,25 @@
-# Mission Patterns
+# Mission patterns
 
-This tutorial shows how to use the current Octavian options as building blocks.
-Start with the quick API when the mission is a standard inertial transfer,
-relative hop, or chain of relative transfers. Move to the composable API when
-you need explicit phases, links, custom constraints, finite burns, or an
-arbitrary burn topology.
+Use these excerpts to change one part of a working script. For the first
+three patterns, start with the [first transfer](getting-started.md#run-a-first-transfer).
+To match the names in these excerpts, add `x0, xf, MU = start, end, mu`
+after the two state definitions. Each pattern is independent. For runnable scripts with all imports,
+states and vehicle definitions, see the [example index](../examples/capabilities.md).
 
-## Choose the API Layer
+## Choose the API layer
 
-Use `two_burn_rendezvous` when your mission is:
+| If you want to… | Start with | What you control |
+| --- | --- | --- |
+| Connect two inertial states | [`two_burn_rendezvous`](../api.md#octavian.quick.two_burn_rendezvous) | Impulses at departure and arrival, optional initial coast, time bounds and Lambert guesses |
+| Move relative to a chief | [`relative_hop`](../api.md#octavian.quick.relative_hop) or [`relative_transfer_chain`](../api.md#octavian.quick.relative_transfer_chain) | One coast and two impulses, or several transfers separated by natural coasts |
+| Design the sequence yourself | [`Mission`](../api.md#octavian.mission.Mission) and [`Phase`](../api.md#octavian.phase.Phase) | Named phases, continuous or impulsive links, path and orbital targets, finite burns, J2, objectives and per-phase meshes |
 
-- one transfer from `x0` to `xf`,
-- optionally preceded by a bounded precoast,
-- solved with impulsive departure and arrival maneuvers,
-- seeded by Lambert guesses.
+The builders return missions you can inspect. For example, print
+`mission.phases` before solving to see how a quick transfer declares
+its endpoints and maneuvers. Use explicit phases for exact relative
+burns and coasts or a custom sequence of maneuvers.
 
-Use `Mission` and `Phase` directly when you need:
-
-- more than one explicitly named phase,
-- a continuous or impulsive link between phases,
-- path constraints such as minimum radius,
-- terminal orbital-element constraints,
-- finite chemical-burn phases,
-- J2 perturbations,
-- custom objectives or per-phase mesh settings,
-- chief-centered relative motion, including exact finite burns and coasts.
-
-Use `relative_hop` or `relative_transfer_chain` when the relative mission is:
-
-- a bounded coast followed by a two-impulse hop, or
-- multiple two-impulse transfers separated by bounded natural coasts.
-
-## Pattern 1: Standard Two-Impulse Transfer
+## Solve a two-impulse transfer {#pattern-1-standard-two-impulse-transfer}
 
 ```python
 mission = two_burn_rendezvous(
@@ -70,7 +58,7 @@ solving. Repeating the same arrival position keeps both impulses. Conflicting
 positions or velocities raise a validation error. Use one declaration per
 objective kind and set its weight explicitly.
 
-## Pattern 2: Add a Precoast
+## Coast before departure {#pattern-2-add-a-precoast}
 
 ```python
 mission = two_burn_rendezvous(
@@ -92,18 +80,23 @@ many candidate departure times are searched before optimization.
 A lower bound of zero is allowed. The Lambert search uses a small
 positive duration when constructing precoast seeds.
 
-## Pattern 3: Trade Delta-v Against Time
+## Trade Δv against flight time {#pattern-3-trade-delta-v-against-time}
 
 ```python
 slow = two_burn_rendezvous(x0, xf, w_time=0.0)
 fast = two_burn_rendezvous(x0, xf, w_time=2.0)
 ```
 
-The quick API always minimizes total delta-v. `w_time` adds a final-time term to
-the objective. Larger values bias toward shorter transfers, usually at higher
-delta-v.
+With `w_time=0`, the objective is total Δv. A positive weight adds a
+final-time cost. Compare [two solves with the same boundary states](../examples/trade.md)
+to see how the extra term changes flight time and Δv.
 
-## Pattern 4: Explicit Phase Linking
+## Link two phases {#pattern-4-explicit-phase-linking}
+
+This excerpt connects an initial coast to a transfer. Both phases use the
+same `spacecraft` and `dynamics`. The [complete two-phase example](../examples/composable.md#03-precoast-with-impulsive-link)
+defines those objects and the states. See [`Phase`](../api.md#octavian.phase.Phase)
+for constructor arguments and defaults.
 
 ```python
 precoast = Phase(
@@ -138,7 +131,7 @@ velocity as the previous phase ended.
 jump. Add `ImpulsiveDeltaV(where="Front")` on the linked phase to expose that
 jump as a maneuver and objective term.
 
-## Pattern 5: Add Path Constraints
+## Set a minimum radius {#pattern-5-add-path-constraints}
 
 ```python
 constraints.min_radius(r_min_m, where="Path")
@@ -147,7 +140,7 @@ constraints.min_radius(r_min_m, where="Path")
 Path constraints apply along a phase, not only at boundaries. Minimum radius is
 useful for keeping transfer arcs above an altitude floor.
 
-## Pattern 6: Target Orbital Elements
+## Target orbital elements {#pattern-6-target-orbital-elements}
 
 ```python
 constraints.semi_major_axis(target_a_m, where="Back", tol_m=2.0e3)
@@ -159,7 +152,7 @@ Use orbital-element constraints when the final orbit matters more than a single
 Cartesian state. A Cartesian final state can still be supplied as a seed anchor
 for the solver.
 
-## Pattern 7: Use J2 Perturbations
+## Include J2 gravity {#pattern-7-use-j2-perturbations}
 
 ```python
 dynamics = Dynamics(mu_m3ps2=MU, perturbations=Perturbations(j2=True))
@@ -170,7 +163,15 @@ motion. An explicit `Perturbations` object takes precedence over flags on
 `Dynamics`. For a custom model and objective, see the
 [working Python example](../developer-architecture.md#add-an-objective-or-dynamics-model).
 
-## Pattern 8: Finite-Thrust Phases
+### Higher-degree central-body gravity
+
+Use `Dynamics(perturbations=Perturbations(spherical_harmonics=gravity))` on
+coast or powered phases, where `gravity` is a `SphericalHarmonics` model.
+The same declaration works for coupled ECI relative missions. Choose
+`backend="python"` for an ASSET expression or `backend="cpp"` for the default
+native evaluator. See [Spherical-Harmonic Gravity](spherical-harmonics.md).
+
+## Model a finite burn {#pattern-8-finite-thrust-phases}
 
 ```python
 spacecraft = Spacecraft(
@@ -217,7 +218,7 @@ phases and longer powered/coast sequences are supported. Coast phases between
 powered phases carry mass automatically; all phases in that chain must use the
 same spacecraft configuration.
 
-## Pattern 9: Plot the Result
+## Plot the result {#pattern-9-plot-the-result}
 
 ```python
 save_trajectory_html(
@@ -232,7 +233,7 @@ Use maneuver markers for impulsive examples. Use `phase_segments` for
 burn-coast-burn examples so the plot shows which part of the trajectory belongs
 to each phase.
 
-## Pattern 10: Declare Frame And Scaling
+## Set the frame and scaling {#pattern-10-declare-frame-and-scaling}
 
 ```python
 from octavian import Dynamics, SolverScaling
@@ -260,7 +261,7 @@ print(solution.frame)
 print(solution.scaling)
 ```
 
-## Pattern 11: Change The Central Body
+## Change the central body {#pattern-11-change-the-central-body}
 
 ```python
 from octavian import SUN, two_burn_rendezvous
@@ -278,7 +279,7 @@ coefficient, and inertial frame origin together. Named body constants override
 raw `mu_m3ps2` values so the configuration cannot silently mix Earth and Sun
 properties. For a custom object, construct `CelestialBody` explicitly.
 
-## Pattern 12: Optimize Relative Motion With CWH
+## Optimize relative motion with CWH {#pattern-12-optimize-relative-motion-with-cwh}
 
 ```python
 dynamics = Dynamics.cwh(
@@ -442,7 +443,7 @@ The default atmosphere is Earth-only. SRP uses the bundled Earth-centered Sun
 BSP and does not enable solar third-body gravity unless `sun=True` is also set.
 See the Cannonball Drag And SRP tutorial for formulas and fidelity limits.
 
-## Pattern 13: Add Relative Safety And Lighting Geometry
+## Constrain safety and lighting geometry {#pattern-13-add-relative-safety-and-lighting-geometry}
 
 ```python
 constraints.keep_out_sphere(
@@ -466,7 +467,7 @@ a fixed direction over the phase; transform or update that direction when a
 longer arc needs time-varying Sun geometry. Constraint extrema and satisfaction
 flags are included in `solution.result.info["constraint_report"]`.
 
-## Pattern 14: Compose Relative Finite Burns And Coasts
+## Link relative burns and coasts {#pattern-14-compose-relative-finite-burns-and-coasts}
 
 ```python
 dynamics = Dynamics.relative(
@@ -508,7 +509,7 @@ Finite thrust currently requires the exact `"coupled_eci"` formulation;
 `"nonlinear_ric"`, `"coupled_ric"`, and relative-element modes remain
 propulsion-free.
 
-## Pattern 15: Seed A Low-Thrust Spiral
+## Seed a low-thrust spiral {#pattern-15-seed-a-low-thrust-spiral}
 
 ```python
 from octavian import guesses
@@ -541,12 +542,6 @@ law; the vector throttle at every collocation point remains free.
 Use a final Cartesian state only as the target-radius and scaling anchor, then
 constrain terminal orbital elements to leave longitude free. This built-in seed
 assumes a near-circular, approximately coplanar transfer. Adjust `time_scale`
-or provide a future custom seed for strongly eccentric or plane-changing arcs.
-
-## Higher-degree central-body gravity
-
-Use `Dynamics(perturbations=Perturbations(spherical_harmonics=gravity))` on
-coast or powered phases, where `gravity` is a `SphericalHarmonics` model.
-The same declaration works for coupled ECI relative missions. Choose
-`backend="python"` for an ASSET expression or `backend="cpp"` for the optional
-native evaluator. See [Spherical-Harmonic Gravity](spherical-harmonics.md).
+for timing differences. For an inclined target, try a
+[Q-law guess](thrust-control.md#low-thrust-q-law-guesses-and-firing-plots).
+For a strongly eccentric arc, consider [seeding from a trajectory](../api.md#octavian.guesses.trajectory).

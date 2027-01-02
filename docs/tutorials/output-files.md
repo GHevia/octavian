@@ -1,16 +1,37 @@
-# Output Files And Static Plots
+# Output files and static plots
 
-## Matplotlib Images And Windows
+Decide what you want to do with the solved trajectory. For an interactive
+inspection, start with HTML. For a report, [save an image](#matplotlib-images-and-windows).
+To reuse numerical states in another tool, [export an ephemeris](#ephemeris-output-files).
 
-Install the visualization extra to use either the Matplotlib or Plotly
-backend:
+The examples below use `solution` for the result of `mission.solve()`.
+If you're following [Getting Started](getting-started.md), use `solution = sol`.
+That installation includes Plotly and Matplotlib. To add them to a core installation, run
 
 ```bash
 python -m pip install "octavian[viz]"
 ```
 
+## Inspect a trajectory in the browser
+
+After checking the [solver summary](../concepts.md#solution), add the
+following lines to the script and open the two files in your browser.
+
+```python
+plots = solution.viz()
+plots.save_html("trajectory.html")
+plots.save_diagnostics_html("diagnostics.html")
+```
+
+[`solution.viz()`](../api.md#octavian.results.solution.Solution.viz) reads the solution
+frame. For example, a [relative transfer](../examples/rendezvous.md) shows
+the chief at the origin. The diagnostics plot lets you check how the
+deputy's separation changes over time.
+
+## Matplotlib images and windows
+
 Import the plotting function at the top of your script and pass the solved
-trajectory, just as with the HTML visualizers. Choose `save_trajectory_image`
+trajectory. Choose `save_trajectory_image`
 for Earth-centered ECI, `save_relative_trajectory_image` for RIC, or
 `save_cr3bp_trajectory_image` for rotating CR3BP coordinates.
 Trajectory views are 3D by default; set
@@ -89,7 +110,7 @@ Frame-specific functions follow the Plotly naming pattern:
 the Hohmann transfer, CWH rendezvous, canonical L1 orbit, and L1 orbit-family
 composable examples.
 
-### Reference Trajectories
+### Reference trajectories
 
 The standalone ECI, RIC, and CR3BP trajectory visualizers accept `reference_trajectories`.
 Pass a list of dictionaries with `traj` and optional `name` and `color` keys.
@@ -139,7 +160,7 @@ a nominal 1800-second analytical CWH rendezvous (14), and full L1/L2 Lyapunov
 orbits (29). Where an example writes both HTML and PNG, it supplies the same
 reference histories to both renderers.
 
-### Matplotlib Example Gallery
+### Matplotlib example gallery
 
 These mission scripts save a PNG in addition to their existing interactive
 HTML output. Run them from the repository root after installing `octavian[viz]`.
@@ -170,7 +191,7 @@ selected limits and equal spatial scales. Their HTML files retain the full
 Earth–Moon context. Modify the ordinary Matplotlib axes before calling
 `save_figure_image(figure, "orbit.png")` to choose a different view.
 
-## Ephemeris Output Files
+## Ephemeris output files
 
 Octavian keeps optimization and file formatting separate. A successful
 `Solution` can first produce one validated, SI-unit `Ephemeris`, then write
@@ -201,7 +222,7 @@ solution = mission.solve()
 solution.export_ephemeris("trajectory.oem")
 ```
 
-## Formats
+### Formats
 
 | Extension | Format | Output units | Typical use |
 |---|---|---|---|
@@ -213,7 +234,7 @@ solution.export_ephemeris("trajectory.oem")
 Files are not overwritten by default. Pass `overwrite=True` when replacement
 is intentional.
 
-## Relative Solutions
+### Relative solutions
 
 A relative solution may contain three useful histories:
 
@@ -241,7 +262,7 @@ solution.export_ephemeris(
 This prevents a chief-centered RIC trajectory from being silently labeled as
 an Earth-centered inertial ephemeris.
 
-## Frame And NAIF Metadata
+### Frame and NAIF metadata
 
 Exporters do not rotate state values. `frame_name` describes the frame already
 represented by the selected trajectory. Absolute Octavian histories default
