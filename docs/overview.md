@@ -1,13 +1,13 @@
 # Octavian
 
-Octavian is a Python-first astrodynamics and trajectory optimization toolkit
-built around readable mission scripts.
+Octavian is a Python toolkit for astrodynamics and trajectory optimization.
+You describe the spacecraft, forces, maneuvers and targets in a mission
+script. Octavian translates those choices into a numerical problem for
+ASSET. You can inspect the solution in Python, plot the flight or export
+an ephemeris. For a trajectory with a known starting state and no decisions
+to optimize, you can propagate it directly.
 
-The project is organized around a mission-script workflow: write the trajectory
-intent in Python, compile it into solver structures, solve with ASSET-backed
-optimization, then inspect summaries and Plotly trajectory views.
-
-## What Octavian Covers Today
+## Mission design capabilities {#what-octavian-covers-today}
 
 - Two-impulse rendezvous and transfer design.
 - Optional precoast phases before impulsive transfers.
@@ -17,7 +17,7 @@ optimization, then inspect summaries and Plotly trajectory views.
   constraints.
 - Finite chemical and low-thrust phases with mass depletion, frame-aware
   thrust directions, and kinematic Euler-angle controls.
-- J2, Sun/Moon gravity, exponential drag, and cannonball SRP in inertial and
+- J2, EGM2008 spherical harmonics, Sun/Moon gravity, exponential drag, and cannonball SRP in inertial and
   exact relative dynamics.
 - CWH, nonlinear RIC, coupled chief/deputy, relative-element, and CR3BP
   propagation through one analysis namespace.
@@ -27,35 +27,45 @@ optimization, then inspect summaries and Plotly trajectory views.
   markers.
 - STK, CCSDS OEM, SPICE BSP/SPK, and CSV trajectory output.
 
-## Documentation Map
+## Documentation map
+
+### Learn the workflow
 
 - [Getting Started](tutorials/getting-started.md) covers installation, ASSET, and the basic mission workflow.
-- [Release Notes](release-notes.md) explain what changed and how to upgrade existing mission scripts.
-- [Feature Guide](feature-guide.md) maps common needs to APIs, tutorials, and executable examples.
-- [Analysis Propagation](tutorials/propagation.md) collects two-body, relative, ROE, and CR3BP propagators.
-- [Development Environment](tutorials/development-environment.md) gives the supported isolated ASSET setup.
-- [JSON And YAML Missions](tutorials/config-files.md) documents the optional declarative config interface.
-- [Mission Patterns](tutorials/mission-patterns.md) shows how to combine the current options into real scripts.
 - [Concepts](concepts.md) explains the mission, phase, constraint, variable, link, and solution model.
+- [Feature Guide](feature-guide.md) maps common needs to APIs, tutorials, and executable examples.
+- [Mission Patterns](tutorials/mission-patterns.md) shows how to link coasts, burns and targets.
+- [JSON and YAML missions](tutorials/config-files.md) documents the optional declarative config interface.
+
+### Adapt an example
+
+- [Quick API examples](examples/quick.md) cover the high-level helper scripts.
+- [Composable API examples](examples/composable.md) cover each lower-level mission-building example.
+- [Example Capability Index](examples/capabilities.md) maps design tasks across every regime to executable scripts.
+- [Analysis Propagation](tutorials/propagation.md) collects two-body, relative, ROE, and CR3BP propagators.
+- [Cislunar Design Guide](examples/cislunar.md) builds from CR3BP propagation through periodic orbits, transfers, and perturbed-model recapture.
+- [Output and visualization](tutorials/output-files.md) covers ephemeris files, Matplotlib images, desktop windows and frame-aware plotting.
+- [API Reference](api.md) lets you search for a class, function, method or module by name.
+
+### Develop and maintain Octavian
+
+- [Development Environment](tutorials/development-environment.md) gives the supported isolated ASSET setup.
 - [Developer Architecture](developer-architecture.md) traces a mission through the compiler, solver and result extraction.
 - [Project Principles](project-principles.md) explains the design philosophy behind the API.
-- [Quick API Examples](examples/quick.md) documents the high-level helper scripts.
-- [Composable API Examples](examples/composable.md) documents each lower-level mission-building example.
-- [Example Capability Index](examples/index.md) maps design tasks across every regime to executable scripts.
-- [Cislunar Design Guide](examples/cislunar.md) builds from CR3BP propagation through periodic orbits, transfers, and perturbed-model recapture.
+- [Release Notes](release-notes.md) explain what changed and how to upgrade existing mission scripts.
 - [GitHub Pages](publishing.md) explains how this site is deployed.
-- [Output And Visualization](tutorials/output-files.md) covers ephemeris files,
-  Matplotlib images and desktop windows, and frame-aware plotting.
-- [API Reference](api.md) is generated from numpy-style docstrings with mkdocstrings.
 
-The files under `examples/` are executable mission and analysis scripts. They
-are designed to be copied and edited from top to bottom, without application
-entry-point boilerplate around the declarations.
+[Validation and limitations](validation.md) explains which checks support the numerical results.
 
-## Local Docs
+Copy a script from `examples/` and edit the inputs near the top. The solve
+and output commands follow the mission definition.
+
+## Preview the documentation {#local-docs}
+
+From the root of a development checkout, run the preview and build commands separately.
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 python -m mkdocs serve
-python -m mkdocs build
+python -m mkdocs build --strict
 ```

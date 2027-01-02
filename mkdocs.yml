@@ -10,7 +10,16 @@ theme:
   name: material
   custom_dir: docs/overrides
   font: false
-  features: [navigation.tabs, navigation.indexes, content.code.copy, search.highlight]
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Use dark documentation
+    - scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Use light documentation
+  features: [navigation.tabs, navigation.indexes, navigation.top, content.code.copy, search.highlight]
   logo: assets/octavian_logo.PNG
   favicon: assets/octavian_logo.PNG
 
@@ -20,17 +29,22 @@ plugins:
       handlers:
         python:
           options:
-            docstring_style: numpy
+            docstring_style: auto
+            heading_level: 3
             show_source: true
             show_root_heading: true
             show_signature_annotations: true
 
 hooks:
   - tools/website_plots.py
+  - tools/website_api.py
 extra_css: [assets/site.css]
 extra_javascript:
   - assets/plots.js
 markdown_extensions:
+  - attr_list
+  - pymdownx.snippets:
+      check_paths: true
   - pymdownx.highlight
   - pymdownx.superfences
   - pymdownx.arithmatex:
@@ -47,13 +61,13 @@ nav:
           - Concepts: concepts.md
       - Mission construction:
           - Mission patterns: tutorials/mission-patterns.md
+          - Constraints and objectives: constraints.md
           - JSON and YAML missions: tutorials/config-files.md
           - Thrust direction and attitude: tutorials/thrust-control.md
       - Dynamics and propagation:
           - Analysis propagation: tutorials/propagation.md
           - Spherical-harmonic gravity: tutorials/spherical-harmonics.md
           - Cannonball drag and SRP: tutorials/cannonball-forces.md
-      - Constraints and objectives: constraints.md
       - Relative motion: relative.md
       - Cislunar dynamics: tutorials/cislunar-cr3bp.md
       - Output and visualization: tutorials/output-files.md
@@ -68,11 +82,19 @@ nav:
       - Low-thrust orbit raising: examples/raising.md
       - Relative rendezvous: examples/rendezvous.md
       - Earth–Moon periodic orbit families: examples/family.md
+      - Chemical burn with J2: examples/chemical.md
+      - Three-burn rendezvous: examples/waypoint.md
+      - L1 to L2 transfer: examples/libration.md
+      - Relative drift: examples/drift.md
+      - Gravity comparison: examples/gravity.md
+      - Time trade study: examples/trade.md
+      - Example Capability Index: examples/capabilities.md
       - Quick API: examples/quick.md
       - Composable API: examples/composable.md
       - Cislunar design guide: examples/cislunar.md
   - API Reference: api.md
   - About:
+      - Validation and limitations: validation.md
       - Project overview: overview.md
       - Project principles: project-principles.md
       - Release notes: release-notes.md

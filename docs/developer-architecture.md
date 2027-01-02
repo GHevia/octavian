@@ -1,15 +1,19 @@
 # Developer Architecture
 
-Start at `solve_resolved_mission` in `octavian/solvers/composable.py`. Its four
+Follow a mission from the Python objects you declare to the numerical
+problem ASSET solves. For the public interface, start with [mission concepts](concepts.md).
+For a source walkthrough, use a [developer checkout](tutorials/development-environment.md).
+
+Start at [`solve_resolved_mission`](https://github.com/GHevia/octavian/blob/dev/octavian/solvers/composable.py). Its four
 calls select a guess, compile the mission, run ASSET and extract the result.
-Open `octavian/compiler/mission.py` next. The function `compile_mission` shows the
+Open [the mission compiler](https://github.com/GHevia/octavian/blob/dev/octavian/compiler/mission.py) next. The function `compile_mission` shows the
 order in which Octavian creates phases, configures ASSET, installs constraints,
 links phases and applies objectives. Stop there to inspect the problem before
 the optimizer runs. Paths below are relative to `octavian/` unless specified.
 
 ## Follow a solve from an example
 
-Open `examples/composable/earth_centered/08_chemical_burn_j2.py`. This example
+Open [08 chemical burn j2](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/08_chemical_burn_j2.py). This example
 has a departure burn, a coast and an arrival burn. Follow the final state
 constraint, the gravity field and the propellant objective through the same solve.
 
@@ -95,7 +99,7 @@ accepting convergence.
 
 ## Choosing an initial guess
 
-Open `examples/quick/01_two_impulse_free_time.py`. The call to
+Open [01 two impulse free time](https://github.com/GHevia/octavian/blob/dev/examples/quick/01_two_impulse_free_time.py). The call to
 `two_burn_rendezvous` in `quick.py` delegates to `builders/rendezvous.py`.
 Inspect `mission.phases` immediately. Both endpoint constraints and both
 impulse variables are already present. A precoast adds a predecessor and an

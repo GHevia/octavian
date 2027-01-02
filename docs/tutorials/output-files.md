@@ -1,16 +1,37 @@
-# Output Files And Static Plots
+# Output files and static plots
 
-## Matplotlib Images And Windows
+Decide what you want to do with the solved trajectory. For an interactive
+inspection, start with HTML. For a report, [save an image](#matplotlib-images-and-windows).
+To reuse numerical states in another tool, [export an ephemeris](#ephemeris-output-files).
 
-Install the visualization extra to use either the Matplotlib or Plotly
-backend:
+The examples below use `solution` for the result of `mission.solve()`.
+If you're following [Getting Started](getting-started.md), use `solution = sol`.
+That installation includes Plotly and Matplotlib. To add them to a core installation, run
 
 ```bash
 python -m pip install "octavian[viz]"
 ```
 
+## Inspect a trajectory in the browser
+
+After checking the [solver summary](../concepts.md#solution), add the
+following lines to the script and open the two files in your browser.
+
+```python
+plots = solution.viz()
+plots.save_html("trajectory.html")
+plots.save_diagnostics_html("diagnostics.html")
+```
+
+[`solution.viz()`](../api.md#octavian.results.solution.Solution.viz) reads the solution
+frame. For example, a [relative transfer](../examples/rendezvous.md) shows
+the chief at the origin. The diagnostics plot lets you check how the
+deputy's separation changes over time.
+
+## Matplotlib images and windows
+
 Import the plotting function at the top of your script and pass the solved
-trajectory, just as with the HTML visualizers. Choose `save_trajectory_image`
+trajectory. Choose `save_trajectory_image`
 for Earth-centered ECI, `save_relative_trajectory_image` for RIC, or
 `save_cr3bp_trajectory_image` for rotating CR3BP coordinates.
 Trajectory views are 3D by default; set
@@ -85,11 +106,11 @@ Frame-specific functions follow the Plotly naming pattern:
 `trajectory_figure`, `relative_trajectory_figure`,
 `cr3bp_trajectory_figure`, and `trajectory_diagnostics_figure`, with matching
 `save_*_image` and `show_*` helpers. The complete standalone workflow is
-`examples/outputs/02_matplotlib_plots.py`. Planar image output also appears in
+[02 matplotlib plots](https://github.com/GHevia/octavian/blob/dev/examples/outputs/02_matplotlib_plots.py). Planar image output also appears in
 the Hohmann transfer, CWH rendezvous, canonical L1 orbit, and L1 orbit-family
 composable examples.
 
-### Reference Trajectories
+### Reference trajectories
 
 The standalone ECI, RIC, and CR3BP trajectory visualizers accept `reference_trajectories`.
 Pass a list of dictionaries with `traj` and optional `name` and `color` keys.
@@ -139,7 +160,7 @@ a nominal 1800-second analytical CWH rendezvous (14), and full L1/L2 Lyapunov
 orbits (29). Where an example writes both HTML and PNG, it supplies the same
 reference histories to both renderers.
 
-### Matplotlib Example Gallery
+### Matplotlib example gallery
 
 These mission scripts save a PNG in addition to their existing interactive
 HTML output. Run them from the repository root after installing `octavian[viz]`.
@@ -148,14 +169,14 @@ without a display. Saving an image closes its figure and does not open a GUI.
 
 | Example | Static trajectory output | View and purpose |
 | --- | --- | --- |
-| `examples/quick/01_two_impulse_free_time.py` | `traj_quick_hohmann_transfer.png` | ECI XY: equatorial Hohmann transfer with departure/arrival burns. |
-| `examples/composable/earth_centered/01_single_phase_terminal_dv_objective.py` | `traj_composable_hohmann_terminal_dv_objective.png` | ECI XY: Hohmann transfer between full circular reference orbits. |
-| `examples/composable/earth_centered/09_impulse_vs_chemical_burn.py` | `traj_composable_chemical_reference.png` | ECI XY: finite chemical burns and the corresponding impulsive Lambert transfer. |
-| `examples/composable/relative/16_cwh_relative_rendezvous.py` | `traj_composable_cwh_relative_rendezvous.png` | RIC XY: optimized rendezvous and a fixed-time analytical reference. |
-| `examples/composable/earth_centered/07_terminal_orbital_elements.py` | `traj_composable_terminal_orbital_elements.png` | 3D ECI: inclined two-impulse transfer with the one-impulse solution as a reference. |
-| `examples/composable/relative/23_safety_ellipse_transfer.py` | `traj_safety_ellipse_transfer.png` | 3D RIC: cross-track separation, surrounding coasts, phase colors, and burns. |
-| `examples/composable/cislunar/31_periodic_orbit_transfer.py` | `traj_L1_to_L2_periodic_orbits.png` | Synodic XY in km: planar transfer with both reference Lyapunov orbits and burns. |
-| `examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py` | `traj_jacobi_targeted_L1_periodic_orbit.png` | Synodic XY in DU: the Jacobi-selected planar Lyapunov orbit. |
+| [01 two impulse free time](https://github.com/GHevia/octavian/blob/dev/examples/quick/01_two_impulse_free_time.py) | `traj_quick_hohmann_transfer.png` | ECI XY: equatorial Hohmann transfer with departure/arrival burns. |
+| [01 single phase terminal dv objective](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/01_single_phase_terminal_dv_objective.py) | `traj_composable_hohmann_terminal_dv_objective.png` | ECI XY: Hohmann transfer between full circular reference orbits. |
+| [09 impulse vs chemical burn](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/09_impulse_vs_chemical_burn.py) | `traj_composable_chemical_reference.png` | ECI XY: finite chemical burns and the corresponding impulsive Lambert transfer. |
+| [16 cwh relative rendezvous](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/16_cwh_relative_rendezvous.py) | `traj_composable_cwh_relative_rendezvous.png` | RIC XY: optimized rendezvous and a fixed-time analytical reference. |
+| [07 terminal orbital elements](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/07_terminal_orbital_elements.py) | `traj_composable_terminal_orbital_elements.png` | 3D ECI: inclined two-impulse transfer with the one-impulse solution as a reference. |
+| [23 safety ellipse transfer](https://github.com/GHevia/octavian/blob/dev/examples/composable/relative/23_safety_ellipse_transfer.py) | `traj_safety_ellipse_transfer.png` | 3D RIC: cross-track separation, surrounding coasts, phase colors, and burns. |
+| [31 periodic orbit transfer](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/31_periodic_orbit_transfer.py) | `traj_L1_to_L2_periodic_orbits.png` | Synodic XY in km: planar transfer with both reference Lyapunov orbits and burns. |
+| [33 jacobi targeted periodic orbit](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py) | `traj_jacobi_targeted_L1_periodic_orbit.png` | Synodic XY in DU: the Jacobi-selected planar Lyapunov orbit. |
 
 Choose the projection from the physical geometry: XY preserves a planar orbit's
 shape without an artificial viewing angle, while 3D reveals inclination and
@@ -170,7 +191,7 @@ selected limits and equal spatial scales. Their HTML files retain the full
 Earth–Moon context. Modify the ordinary Matplotlib axes before calling
 `save_figure_image(figure, "orbit.png")` to choose a different view.
 
-## Ephemeris Output Files
+## Ephemeris output files
 
 Octavian keeps optimization and file formatting separate. A successful
 `Solution` can first produce one validated, SI-unit `Ephemeris`, then write
@@ -201,7 +222,7 @@ solution = mission.solve()
 solution.export_ephemeris("trajectory.oem")
 ```
 
-## Formats
+### Formats
 
 | Extension | Format | Output units | Typical use |
 |---|---|---|---|
@@ -213,7 +234,7 @@ solution.export_ephemeris("trajectory.oem")
 Files are not overwritten by default. Pass `overwrite=True` when replacement
 is intentional.
 
-## Relative Solutions
+### Relative solutions
 
 A relative solution may contain three useful histories:
 
@@ -241,7 +262,7 @@ solution.export_ephemeris(
 This prevents a chief-centered RIC trajectory from being silently labeled as
 an Earth-centered inertial ephemeris.
 
-## Frame And NAIF Metadata
+### Frame and NAIF metadata
 
 Exporters do not rotate state values. `frame_name` describes the frame already
 represented by the selected trajectory. Absolute Octavian histories default
@@ -263,4 +284,4 @@ Earth (`399`), Moon (`301`), and Sun (`10`) center IDs are inferred from normal
 Octavian solution metadata. Custom centers require `center_id=`.
 
 The complete executable workflow is
-`examples/outputs/01_ephemeris_files.py` in the repository.
+[01 ephemeris files](https://github.com/GHevia/octavian/blob/dev/examples/outputs/01_ephemeris_files.py) in the repository.

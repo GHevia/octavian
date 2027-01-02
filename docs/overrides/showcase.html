@@ -2,17 +2,18 @@
 {% block content %}
 {% set mission = missions[page.meta.mission] %}
 {% set figure %}
-{% if mission.plot %}
 <div class="plot">
-  <iframe loading="lazy" allowfullscreen title="{{ page.title }} — interactive trajectory" src="{{ mission.plot | url }}"></iframe>
-  <a target="_blank" rel="noopener" href="{{ mission.plot | url }}">Open full-window plot ↗</a>
-  <button type="button" hidden>Full screen</button>
+  <img class="projection" src="{{ mission.image | url }}" alt="{{ page.title }} — static projection">
+  {% if mission.plot %}
+  <iframe hidden allowfullscreen title="{{ page.title }} — interactive plot" data-src="{{ mission.plot | url }}"></iframe>
+  <div class="actions">
+    <button type="button" hidden class="interactive">Load interactive plot</button>
+    <a target="_blank" rel="noopener" href="{{ mission.plot | url }}">Full-window plot ↗</a>
+    <button type="button" hidden class="fullscreen">Full screen</button>
+  </div>
+  {% endif %}
 </div>
-{% endif %}
-<details {% if not mission.plot %}open{% endif %}>
-  <summary>Static trajectory</summary>
-  <img class="projection" src="{{ mission.image | url }}" alt="{{ page.title }} — trajectory preview">
-</details>
 {% endset %}
 {{ page.content | replace('<!-- trajectory -->', figure) }}
+<p><a href="{{ 'validation/' | url }}">Validation and limitations</a> · <a href="{{ 'examples/' | url }}">All examples</a></p>
 {% endblock %}

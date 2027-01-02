@@ -49,7 +49,7 @@ dynamics = Dynamics.relative(
 
 ## Reproduce locally
 
-After [setting up ASSET](../tutorials/getting-started.md), run the following
+After [setting up ASSET](../tutorials/getting-started.md#developer-and-contributor-installation), run the following
 from the repository root and open `traj_safety_ellipse_transfer.html`.
 
 ```bash

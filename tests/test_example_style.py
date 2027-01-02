@@ -31,7 +31,7 @@ def test_python_examples_compile_and_have_module_docstrings() -> None:
 
 def test_capability_index_lists_every_executable_example() -> None:
     """The task-oriented index must not omit a runnable Python/config example."""
-    capability_index = (ROOT / "docs" / "examples" / "index.md").read_text(encoding="utf-8")
+    capability_index = (ROOT / "docs" / "examples" / "capabilities.md").read_text(encoding="utf-8")
     omitted = [
         path.relative_to(ROOT).as_posix()
         for path in sorted(EXAMPLES_DIR.rglob("*"))

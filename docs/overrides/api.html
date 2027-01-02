@@ -1,0 +1,6 @@
+{% extends "main.html" %}
+{% block scripts %}
+  {{ super() }}
+  <script id="api-exports" type="application/json">{{ api_exports | tojson }}</script>
+  <script src="{{ 'assets/api-search.js' | url }}"></script>
+{% endblock %}

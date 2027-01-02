@@ -38,8 +38,16 @@ class Phase:
         dynamics: Translational dynamics configuration.
         initial_state: Optional Cartesian state used to seed the phase.
         final_state: Optional Cartesian state used to seed the phase.
+        epoch: Optional phase metadata. Use Mission.initial_epoch for ephemeris timing.
         constraints: Boundary, path, geometry, and element constraints.
+        events: Events applied at phase boundaries.
+        variables: Solver choices such as an impulsive velocity change.
+        previous: Preceding phase from which omitted spacecraft and dynamics are inherited.
+        link: Continuity or impulse rule at the boundary with the preceding phase.
         tof_bounds_s: Lower and upper phase-end time or duration.
+        tof_is_relative: Interpret the bounds as a duration when true. By default
+            they bound the phase end time measured from mission start.
+        info: Phase metadata, including the thruster name under the key "thruster".
         minimum_duration_s: Positive duration floor used by seeding and optimization.
         initial_guess: Optional spiral/Q-law guess configuration or an
             explicit dense history from ``guesses.trajectory(...)``.

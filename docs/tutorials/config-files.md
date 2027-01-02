@@ -1,16 +1,14 @@
-# JSON And YAML Mission Files
+# JSON and YAML mission files
 
-Python mission scripts remain Octavian's primary interface. They support loops,
-functions, generated states, external data, and any other ordinary Python
-workflow. The config reader is an optional declarative front end for users who
-prefer a literal file that can be generated, reviewed, or exchanged without
-embedding Python code.
+Use a mission file to share a set of named states, vehicles and phases
+that someone else can inspect and run. The [configuration reader](../api.md#octavian.config.load_mission)
+builds the same `Mission`, `Phase`, `Spacecraft`, `Dynamics`, constraint,
+variable and objective objects as a Python script. Both use the same solver.
 
-Both interfaces construct the same `Mission`, `Phase`, `Spacecraft`,
-`Dynamics`, constraint, variable, and objective objects. There is no separate
-config solver.
+## Run a two-impulse transfer from JSON {#run-the-shipped-json-mission}
 
-## Run The Shipped JSON Mission
+From the root of a [developer checkout](getting-started.md#developer-and-contributor-installation),
+run the [example mission](https://github.com/GHevia/octavian/blob/dev/examples/config/01_two_impulse_transfer.json).
 
 ```bash
 python -m octavian.config examples/config/01_two_impulse_transfer.json
@@ -32,7 +30,7 @@ print(solution.summary())
 Use `load_mission_mapping(data)` or `mission_from_dict(data)` when another
 program has already produced a Python mapping.
 
-## Install YAML Support
+## Install YAML support
 
 JSON support uses only the Python standard library. YAML uses PyYAML's safe
 loader and is available through an optional extra:
@@ -86,7 +84,7 @@ mission:
   nrevs_to_try: [0]
 ```
 
-## How The Schema Is Organized
+## How the schema is organized
 
 The top level contains five explicit keys:
 
@@ -95,7 +93,7 @@ The top level contains five explicit keys:
 | `schema_version` | Required integer version; currently `1`. |
 | `states` | Named Cartesian states in meters and meters per second. |
 | `spacecraft` | Named vehicles, thrusters, and cannonball properties. |
-| `dynamics` | Named two-body or CWH environments. |
+| `dynamics` | Named two-body, CWH or nonlinear relative environments. |
 | `mission` | Ordered phases, objectives, solver options, and mission-level settings. |
 
 Phases refer to named objects instead of repeating them. A phase connection is
@@ -119,9 +117,9 @@ phase inherits omitted spacecraft and dynamics through the same `Phase`
 behavior used by Python scripts. Omitting `previous` creates an independent
 phase; list order alone does not add a hidden connection.
 
-## Supported Declarations
+## Supported declarations
 
-Schema version 1 covers the current public mission building blocks:
+Schema version 1 supports the following declarations.
 
 - two-body dynamics with `central_body`, optional spherical-harmonic/J2/Moon/Sun/drag/SRP
   perturbations, frame, and scaling;
@@ -145,7 +143,28 @@ Type names use lowercase snake case, such as `semi_major_axis`,
 `keep_out_sphere`, and `low_thrust_spiral`. Mission inputs use SI units unless
 the field name explicitly names another unit.
 
-## Validation And Safety
+### Spherical-harmonic coefficients
+
+To use the bundled Earth field, set the following entry inside `perturbations`.
+
+```json
+{
+  "spherical_harmonics": {"model": "EGM2008", "degree": 200, "order": 200}
+}
+```
+
+The field supplies its published GM for both central and harmonic gravity.
+It uses uniform Z rotation and accepts the rotation, epoch-angle and backend
+settings below. Choose either `model` or custom arrays.
+
+For a custom field, `perturbations.spherical_harmonics` accepts `cosine`, `sine`,
+`reference_radius_m`, optional integer `degree`/`order`, `backend` (`python` or
+`cpp`), and `rotation_rate_radps`, `reference_angle_rad`, `reference_time_s`.
+C/S are square, fully normalized coefficient arrays indexed by degree/order.
+Do not also enable `j2`. See [Spherical-Harmonic Gravity](spherical-harmonics.md)
+for normalization and frame conventions.
+
+## Validation and safety
 
 The loader rejects unknown keys, duplicate phase names, unsupported types, and
 unresolved references with a path such as
@@ -156,25 +175,8 @@ YAML is parsed with `yaml.safe_load`; Python object tags and executable YAML
 constructors are not accepted. The config format never evaluates Python code
 or imports user-selected classes.
 
-## When To Use Python Instead
+## When to use Python instead
 
 Use a Python mission script when the configuration needs computed ephemeris
 states, parameter sweeps, custom bodies, reusable functions, external services,
-or a new model that is not yet represented by schema version 1. Config files
-are a convenience surface, not a restriction on Octavian's Python-first API.
-
-### Spherical-harmonic coefficients
-
-The `perturbations.spherical_harmonics` object accepts `cosine`, `sine`,
-`reference_radius_m`, optional integer `degree`/`order`, `backend` (`python` or
-`cpp`), and `rotation_rate_radps`, `reference_angle_rad`, `reference_time_s`.
-C/S are square, fully normalized coefficient arrays indexed by degree/order.
-Do not also enable `j2`. See [Spherical-Harmonic Gravity](spherical-harmonics.md)
-for normalization and frame conventions.
-
-For the bundled Earth field, use `"spherical_harmonics": {"model": "EGM2008",
-"degree": 200, "order": 200}` instead of coefficient arrays. The field automatically
-supplies its published GM to central and harmonic gravity; no manual
-`mu_m3ps2` or `central_body` replacement is needed. The model uses uniform Z
-rotation and accepts the usual rotation/epoch-angle/backend settings. Custom
-arrays and `model` cannot be combined.
+or a new model that is not yet represented by schema version 1. Use ordinary Python loops and functions for generated states or repeated solves.

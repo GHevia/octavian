@@ -1,11 +1,15 @@
 # Spherical-harmonic gravity
 
-`SphericalHarmonics` adds zonal, tesseral, and sectoral gravity terms to the
-existing point-mass EOM. It works with coast, mass-carrying coast, finite-burn,
-low-thrust, and coupled ECI chief/deputy phases, as well as numerical
-`propagate.inertial` and `propagate.relative` histories.
+At a given radius, a point mass produces the same inward acceleration at every latitude and longitude. Earth's
+equatorial bulge changes that acceleration, and smaller variations depend
+on longitude. Use [`SphericalHarmonics`](../api.md#octavian.gravity.SphericalHarmonics)
+to add zonal, tesseral and sectoral terms to the point-mass equations of motion.
 
-## Published Earth coefficients: no manual arrays required
+You can use one field for coasts with or without a mass state, finite burns,
+low-thrust flight and coupled Earth-centered inertial (ECI) chief/deputy
+phases. The same field works in `propagate.inertial` and `propagate.relative`.
+
+## Model Earth with EGM2008 {#published-earth-coefficients-no-manual-arrays-required}
 
 ```python
 from octavian import Dynamics, Perturbations, SphericalHarmonics
@@ -16,11 +20,18 @@ dynamics = Dynamics(
 )
 ```
 
-This loads a **bundled, offline 200×200 subset of NGA EGM2008**. No coefficient
-calculation, network access, Java, or database account is required. NGA recommends
+[`SphericalHarmonics.earth()`](../api.md#octavian.gravity.SphericalHarmonics.earth)
+loads the **200×200 subset of NGA EGM2008** included in Octavian. It works
+offline without Java or a database account. NGA recommends
 [EGM2008 over legacy EGM96](https://earth-info.nga.mil/index.php?dir=wgs84&action=wgs84).
-The full published model extends beyond this subset; Octavian bundles through
-200×200 and rejects larger requests rather than silently padding with zeros.
+The full published model extends beyond the bundled subset. The Earth
+factory rejects requests above degree or order 200.
+
+Choose the degree and order based on the terms you need. Degree controls
+spatial detail. Order controls variation with longitude. For example,
+`degree=2, order=0` keeps just the J2 correction. An 8×8 field also
+captures variations with longitude. See [gravity beyond J2](../examples/gravity.md)
+for the difference along one orbit history.
 
 ```python
 gravity = SphericalHarmonics.earth(degree=20, order=20)
@@ -29,14 +40,13 @@ small_python_field = SphericalHarmonics.earth(degree=4, backend="python")
 
 The factory loads fully normalized, **tide-free** C/S values, the published
 reference radius (6378136.3 m), and reference GM (3.986004415e14 m³/s²).
-The selected field supplies GM automatically to `Dynamics`, ASSET EOMs and
+The selected field supplies GM automatically to `Dynamics`, ASSET equations of motion and
 numerical propagation. It takes precedence over the general central-body GM,
 so point-mass and harmonic acceleration always use the same published constant.
-No replacement of `EARTH`, coefficient conversion, or manual parameter copying
-is needed. Custom fields without `reference_mu_m3ps2` use the caller's GM.
+Custom fields without `reference_mu_m3ps2` use the caller's GM.
 
 ```python
-from octavian import propagate, state
+from octavian import Perturbations, SphericalHarmonics, propagate, state
 from octavian.dynamics import PerturbedECI
 
 forces = Perturbations(spherical_harmonics=SphericalHarmonics.earth(degree=20, order=20))
@@ -46,8 +56,10 @@ ode = PerturbedECI(spherical_harmonics=forces.spherical_harmonics)
 
 Uniform Z rotation defaults to 7.292115e-5 rad/s. Set `reference_angle_rad` and
 `reference_time_s` to your mission's orientation convention; the factory does
-not turn an arbitrary mission epoch into an ITRF transform. Tides, nutation,
-precession, polar motion, and time-varying coefficients remain separate work.
+not turn an arbitrary mission epoch into an ITRF transform. The field omits tides, nutation,
+precession, polar motion and time-varying coefficients.
+
+### Source and reproducibility
 
 The dataset manifest records source URL, original archive SHA-256, uncompressed
 subset SHA-256, constants, tide system, and citation. The runtime checks the
@@ -56,7 +68,7 @@ coefficient digits are retained unchanged. The gzip subset adds about 636 KiB.
 Source: Pavlis et al. (2012), [EGM2008](https://doi.org/10.1029/2011JB008916).
 The [ICGEM model database](https://icgem.gfz.de/tom_longtime) provides other
 published models; automatic network fetching and a generic model-file importer
-are not part of this API. Custom arrays still work through the constructor.
+are not part of this API. For other models, [supply coefficient arrays](#coefficients-units-and-orientation).
 
 ## Propagation, optimization, and third bodies
 
@@ -79,9 +91,9 @@ history = propagate.inertial(
 )
 ```
 
-This is the quick propagation entry point: no `Mission`, `Phase`, or solver
-is needed. It uses fixed-step RK4; set `max_step_s` and check step convergence
-for your accuracy needs. C++ evaluates the harmonic force, while Python drives
+[`propagate.inertial`](propagation.md#inertial-propagation-with-optional-perturbations)
+integrates the initial state directly with fixed-step RK4. Reduce
+`max_step_s` and compare the final state to check convergence. C++ evaluates the harmonic force, while Python drives
 the numerical integration. For ASSET adaptive integration use the ODEs below.
 Pass the same `forces` to `Dynamics(perturbations=forces)` for optimization.
 Set `Mission.initial_epoch` for Sun/Moon tables, and set the gravity field's
@@ -89,28 +101,19 @@ prime-meridian angle independently.
 
 These flags do not add the Sun's or Moon's own spherical harmonics. Custom
 central-body coefficient arrays are accepted, but the bundled field is Earth
-only. General non-Earth third-body ephemerides, arbitrary body poles, and
-body-fixed frame transformations need separate features.
+only. For other central bodies, account separately for third-body ephemerides,
+pole orientation and body-fixed frame transformations.
 
 Examples:
 
-- `examples/composable/earth_centered/08_chemical_burn_j2.py`: C++ degree
+- [08 chemical burn j2](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/08_chemical_burn_j2.py): C++ degree
   2/order 0 J2-only finite burns and coast.
-- `examples/composable/earth_centered/10_sun_moon_perturbations.py`: optimized
+- [10 sun moon perturbations](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/10_sun_moon_perturbations.py): optimized
   transfer with 8×8 EGM2008 and Sun/Moon gravity.
-- `examples/composable/earth_centered/14_high_fidelity_propagation.py`: six-hour
+- [14 high fidelity propagation](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/14_high_fidelity_propagation.py): six-hour
   propagation through the short public API.
-- `examples/composable/earth_centered/15_spherical_harmonics.py`: direct ASSET
+- [15 spherical harmonics](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/15_spherical_harmonics.py): direct ASSET
   integration of point-mass, J2, and 8×8 EGM2008, saving PNG/CSV outputs.
-
-Developer timing comparisons live in
-`native/spherical_harmonics/runtime_comparison.py`. They compare Python/C++
-construction, forces, derivatives, and adaptive integration at identical settings.
-The manually triggered **Harmonics benchmark** GitHub Actions workflow runs
-the full comparison and saves its output as an artifact. Run it locally with
-`python native/spherical_harmonics/runtime_comparison.py`. PR and release CI
-keep short 4×4 backend comparisons and native high-degree correctness checks;
-they do not run repeated 8×8/10×10 Python expression benchmarks.
 
 ## Use the ODEs in your own ASSET formulation
 
@@ -139,12 +142,28 @@ For Sun/Moon in a direct ASSET formulation, pass `third_body_tables` containing
 of elapsed seconds. `octavian.data.ephemeris.sample_sun_moon_positions_eci_tod`
 and `asset_asrl.VectorFunctions.InterpTable1D` provide the sampling and table
 building blocks. Tables and state vectors must share the same frame, time zero,
-and time coverage. A convenience factory for configured ODEs and ephemeris
-tables would be a separate API feature; the existing ODE constructors are public.
+and time coverage.
 Composable missions reject Sun/Moon flags for a non-Earth central body because
 their bundled ephemerides are Earth-centered.
 
 ## Coefficients, units, and orientation
+
+### What the cosine and sine inputs mean
+
+`cosine[n, m]` is the dimensionless fully normalized coefficient Cbar_nm;
+`sine[n, m]` is Sbar_nm. They are amplitudes, not angles or precomputed trig
+functions. They multiply `cos(m * longitude)` and `sin(m * longitude)` in the
+potential below. Degree n describes spatial complexity; order m describes the
+longitude dependence. For m=0 the term is longitude-independent (zonal), and
+S[n,0] is zero. C22/S22 together specify a degree-two longitude pattern.
+
+Use coefficients from a gravity model for the body, with its published GM and
+reference radius. The Earth examples use measured EGM2008 coefficients; custom
+arrays remain available for other bodies or test fields. See the
+[ICGEM coefficient explanation](https://icgem.gfz.de/faq) and
+[model file format](https://icgem.gfz.de/docs/ICGEM-Format-2023.pdf).
+
+### Array layout and normalization
 
 Supply square C/S arrays indexed by `[degree, order]`, with zero entries above
 the diagonal and zero `S[:, 0]`. The model copies them into immutable tuples.
@@ -179,6 +198,8 @@ degree one must be zero, assuming a center-of-mass origin. `j2=True` together
 with a harmonic field is rejected to prevent double counting. A zonal-only
 model uses `order=0`; J2 alone has `C[2,0] = -J2/sqrt(5)`.
 
+### Orientation and validity
+
 The coefficient frame rotates about the inertial +Z axis by
 `reference_angle_rad + rotation_rate_radps * (time_s - reference_time_s)`.
 The angle measures the body's prime meridian from inertial +X toward +Y.
@@ -190,6 +211,80 @@ motion, arbitrary pole orientation, or time-varying/tidal coefficients.
 The exterior gravity expansion is intended for positions outside the field's
 bounding sphere; high-degree expansions can diverge inside it.
 
+## Accuracy checks and degree limits
+
+[The gravity test suite](https://github.com/GHevia/octavian/blob/dev/tests/test_spherical_harmonics.py) checks the following properties.
+
+- C20 against the existing analytic J2 acceleration, including the poles.
+- Acceleration against finite differences of an independent latitude/longitude
+  Legendre potential through 20×20, including a truncated-order field.
+- A closed-form single Cnn/Snn term through degree 100, using factorial
+  normalization rather than the implementation's recurrence.
+- Python/C++ agreement, pole behavior, Jacobian and adjoint-Hessian finite
+  differences at 50×50 and 100×100; symmetry and zero divergence of the exterior
+  gravity gradient for high-degree sectoral fields.
+- Body rotation/time derivatives, integration, and solver optimization.
+
+These are numerical implementation checks, not certification of a measured
+Earth model or arbitrary degrees. For mission validation, compare a published
+coefficient model against an independent trusted gravity implementation using
+identical coefficients, normalization, GM, radius, body orientation, and epoch.
+Also check degree-truncation and integration-tolerance convergence. Current
+orientation is uniform rotation about Z, not a full Earth orientation model.
+
+### Degree and order limits
+
+Custom coefficient arrays have no hard-coded maximum degree or order. Arrays of shape `(N+1, N+1)` support
+maximum degree N, with order M ≤ N. Synthetic regression tests reach 100×100.
+[Comparisons with Orekit](#recorded-six-hour-egm2008-result) cover EGM2008 through 200×200. Higher degrees need
+their own accuracy and performance validation. For full
+order, degrees 2…N contain `(N+1)**2 - 4` potentially nonzero real coefficients
+(C plus S): 437 at 20×20, 2,597 at 50×50, and 10,197 at 100×100. The arrays also
+contain required zero/unused slots. Zero-padding a low-degree field does not
+add physical detail. Work scales approximately quadratically for the native
+square-field recurrence; the Python ASSET expression tree becomes expensive
+around 10×10.
+
+## Gravity validation against Orekit
+
+Octavian and Orekit independently read the same EGM2008 coefficient file.
+The checks compared every selected coefficient, Earth’s gravitational
+parameter and the reference radius before propagating either orbit.
+Octavian evaluated the field with its Cartesian recurrence and integrated
+with ASSET. Orekit used the Holmes–Featherstone gravity model.
+
+The two tests answer different questions.
+
+- **Do the force equations agree?** Evaluate both models at identical
+  positions and times, including points near the poles and at high altitude.
+  The limit for the acceleration difference was 10⁻¹¹ m/s².
+- **How far do the trajectories diverge?** Propagate an inclined and a
+  near-polar low Earth orbit for six hours, then compare the state histories
+  every 180 seconds. Repeat with tighter integration tolerances. The limits
+  were 1 mm in position, 1 µm/s in velocity and 10⁻⁹ m/s² in acceleration.
+
+Both models used point-mass gravity plus a static EGM2008 field rotating
+uniformly about the Z axis at 7.292115 × 10⁻⁵ rad/s. The rotation angle was
+0.4 rad at 1,234 s. The comparison excluded tides, time-varying Earth
+orientation, drag, radiation pressure and third-body gravity.
+
+### Recorded six-hour EGM2008 result
+
+All 12 comparisons passed (two orbit types × three degrees × two tolerance
+settings). Each row reports the maximum across both orbit cases and both
+settings, over all 121 samples:
+
+| degree/order | position [m] | velocity [m/s] | history acceleration [m/s²] | same-state force [m/s²] |
+| --- | ---: | ---: | ---: | ---: |
+| 20×20 | 2.168e-04 | 1.362e-07 | 4.956e-10 | 7.692e-17 |
+| 100×100 | 2.085e-04 | 3.112e-07 | 2.805e-10 | 2.187e-16 |
+| 200×200 | 3.267e-04 | 4.007e-07 | 4.284e-10 | 4.165e-16 |
+
+The reference used Orekit-JPype 13.1.8.0. These differences apply to the
+specified orbits, force models and integrator settings. See the
+[other Orekit comparisons](../validation.md#cross-tool-comparisons)
+for solar and lunar gravity and J2.
+
 ## Python and C++ backends
 
 The Python implementation constructs ordinary ASSET vector-function expressions,
@@ -199,7 +294,7 @@ longitude and divisions by distance to the pole. Explicit Cartesian derivative i
 the next degree of harmonics. ASSET differentiates the resulting
 expressions for optimization.
 
-The optional C++ backend runs the recurrence in compiled loops and returns a
+The default C++ backend runs the recurrence in compiled loops and returns a
 native ASSET `VectorFunction`. It evaluates acceleration and its derivatives
 without crossing into Python during integration or optimization. Truncated
 Taylor arithmetic through third order differentiates the potential analytically;
@@ -214,6 +309,17 @@ Use the Python backend for small fields and transparent inspection; use C++ for
 higher degree/order fields. Selecting `cpp` without an installed extension raises
 an actionable error and never silently switches backends.
 
+### Benchmark the backends
+
+Developer timing comparisons live in
+`native/spherical_harmonics/runtime_comparison.py`. They compare Python/C++
+construction, forces, derivatives, and adaptive integration at identical settings.
+The manually triggered **Harmonics benchmark** GitHub Actions workflow runs
+the full comparison and saves its output as an artifact. Run it locally with
+`python native/spherical_harmonics/runtime_comparison.py`. PR and release CI
+keep short 4×4 backend comparisons and native high-degree correctness checks;
+they do not run repeated 8×8/10×10 Python expression benchmarks.
+
 ## Pip installation and backend selection
 
 The release build bundles the compiled backend into Octavian wheels for:
@@ -227,8 +333,7 @@ On those platforms, `pip install octavian` installs the binary alongside the
 Python implementation: no compiler, headers, or ASSET source build is required.
 The default is `backend="cpp"`. Select `backend="python"` explicitly for readable
 ASSET expressions or installations without the extension. There is no silent
-fallback on a missing or incompatible binary. These wheels are delivered when this change is
-released; a checkout alone does not install them.
+fallback on a missing or incompatible binary. For a source checkout, follow the build instructions below.
 
 Source distributions and editable installations compile the same extension by
 default. There is no separate native-package installation step.
@@ -283,101 +388,3 @@ Release wheels are built by the same default hook and tested outside the source
 checkout. The six Linux/Windows and Python 3.10–3.12 jobs also test default editable
 installs in fresh environments. Publishing ships those native wheels plus the
 source distribution, without a competing pure-Python wheel.
-
-## Accuracy checks and degree limits
-
-`tests/test_spherical_harmonics.py` checks:
-
-- C20 against the existing analytic J2 acceleration, including the poles.
-- Acceleration against finite differences of an independent latitude/longitude
-  Legendre potential through 20×20, including a truncated-order field.
-- A closed-form single Cnn/Snn term through degree 100, using factorial
-  normalization rather than the implementation's recurrence.
-- Python/C++ agreement, pole behavior, Jacobian and adjoint-Hessian finite
-  differences at 50×50 and 100×100; symmetry and zero divergence of the exterior
-  gravity gradient for high-degree sectoral fields.
-- Body rotation/time derivatives, integration, and solver optimization.
-
-These are numerical implementation checks, not certification of a measured
-Earth model or arbitrary degrees. For mission validation, compare a published
-coefficient model against an independent trusted gravity implementation using
-identical coefficients, normalization, GM, radius, body orientation, and epoch.
-Also check degree-truncation and integration-tolerance convergence. Current
-orientation is uniform rotation about Z, not a full Earth orientation model.
-
-There is no hard-coded maximum degree/order. Arrays of shape `(N+1, N+1)` support
-maximum degree N, with order M ≤ N. Synthetic regression coverage reaches 100×100; the separate Actium/Orekit
-campaign validates measured EGM2008 fields through 200×200. Higher degrees need
-their own accuracy and performance validation. For full
-order, degrees 2…N contain `(N+1)**2 - 4` potentially nonzero real coefficients
-(C plus S): 437 at 20×20, 2,597 at 50×50, and 10,197 at 100×100. The arrays also
-contain required zero/unused slots. Zero-padding a low-degree field does not
-add physical detail. Work scales approximately quadratically for the native
-square-field recurrence; the Python ASSET expression tree becomes expensive
-around 10×10.
-
-## What the cosine and sine inputs mean
-
-`cosine[n, m]` is the dimensionless fully normalized coefficient Cbar_nm;
-`sine[n, m]` is Sbar_nm. They are amplitudes, not angles or precomputed trig
-functions. They multiply `cos(m * longitude)` and `sin(m * longitude)` in the
-potential above. Degree n describes spatial complexity; order m describes the
-longitude dependence. For m=0 the term is longitude-independent (zonal), and
-S[n,0] is zero. C22/S22 together specify a degree-two longitude pattern.
-
-Use coefficients from a gravity model for the body, with its published GM and
-reference radius. The Earth factory and both examples use measured EGM2008 coefficients; custom
-arrays remain available for other bodies or test fields. See the
-[ICGEM coefficient explanation](https://icgem.gfz.de/faq) and
-[model file format](https://icgem.gfz.de/docs/ICGEM-Format-2023.pdf).
-
-## Independent validation through Actium/Orekit
-
-The independent [Actium repository](https://github.com/GHevia/actium) provides
-[`validation/validate_spherical_harmonics.py`](https://github.com/GHevia/actium/blob/main/validation/validate_spherical_harmonics.py).
-Its installable reference package never imports Octavian. Orekit independently
-parses the same ICGEM coefficient file and evaluates Holmes–Featherstone gravity;
-the bridge then compares Octavian/ASSET and Orekit numerical propagation.
-
-Run in the Octavian development environment after installing the Actium checkout
-and Java 11+ (or Actium's `jdk` extra):
-
-```bash
-git clone https://github.com/GHevia/actium.git ../actium
-PYTHONNOUSERSITE=1 conda run -n octavian-dev python -m pip install -e "../actium[dev,jdk]"
-PYTHONNOUSERSITE=1 conda run -n octavian-dev python ../actium/validation/validate_spherical_harmonics.py
-```
-
-The introductory script compares one 200×200 orbit in five sequential steps.
-The detailed campaign in `validation/regression/spherical_harmonics.py` chooses
-20×20, 100×100, and 200×200, six hours and 121
-identical samples for inclined and near-polar LEO, with two tolerance settings.
-It verifies every coefficient and both constants via independent readers,
-evaluates forces at identical states (including near-pole and high-altitude
-points), and compares position/velocity/acceleration histories. Tolerance
-sensitivity is recorded for each integrator. CSV, PNG, and JSON reports are
-written under Actium's `validation/results/spherical_harmonics` before any
-nonzero failure exit. Gates are 1 mm, 1 µm/s, 1e-9 m/s² history acceleration,
-and 1e-11 m/s² same-state force disagreement.
-
-Both engines use identical uniform Z rotation and point mass plus static
-EGM2008 only. This validates the implemented gravity/EOM and integration; it
-does not claim equivalence to a full high-fidelity ITRF/tides/drag/SRP model.
-See [Actium’s validation guide](https://github.com/GHevia/actium/blob/main/validation/README.md)
-and the generated `summary.json` for measured results.
-
-### Recorded six-hour EGM2008 result
-
-All 12 comparisons passed (two orbit types × three degrees × two tolerance
-settings). Each row reports the maximum across both orbit cases and both
-settings, over all 121 samples:
-
-| degree/order | position [m] | velocity [m/s] | history acceleration [m/s²] | same-state force [m/s²] |
-| --- | ---: | ---: | ---: | ---: |
-| 20×20 | 2.168e-04 | 1.362e-07 | 4.956e-10 | 7.692e-17 |
-| 100×100 | 2.085e-04 | 3.112e-07 | 2.805e-10 | 2.187e-16 |
-| 200×200 | 3.267e-04 | 4.007e-07 | 4.284e-10 | 4.165e-16 |
-
-These bounds apply to the documented matched-physics campaign, not arbitrary
-missions or full Earth-orientation models. The recorded reference uses
-Orekit-JPype 13.1.8.0. See Actium’s `validation/results/spherical_harmonics/summary.json` for every case and convergence metrics.

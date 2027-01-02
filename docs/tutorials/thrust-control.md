@@ -1,10 +1,22 @@
-# Thrust Direction And Kinematic Attitude
+# Thrust direction and kinematic attitude
 
-Finite-thrust phases use `Phase.thrust_control` to separate propulsion from
-the choice of direction variables. The translational force and propellant
-model remain unchanged.
+A thruster sets the available force and fuel consumption. A [`ThrustControl`](../api.md#octavian.control.ThrustControl)
+on a [`Phase`](../api.md#octavian.phase.Phase) tells the optimizer how the
+vehicle can point that force. These choices use the same translational
+dynamics and propellant model.
 
-## Free Vector-Throttle Control
+| Steering requirement | Control |
+| --- | --- |
+| Choose throttle and direction freely | [Vector throttle](#free-vector-throttle-control) |
+| Vary throttle along a fixed axis | [Prescribed direction](#prescribed-direction) |
+| Limit rotation rates or carry attitude through a coast | [Euler angles](#euler-angle-kinematics) |
+
+For a long spiral, choose the steering model first, then supply a
+[low-thrust initial guess](#low-thrust-q-law-guesses-and-firing-plots).
+The guess gives the solver a starting path. The phase constraints determine
+which paths it can accept.
+
+## Free vector-throttle control
 
 The default is a dimensionless three-component vector. Its norm is throttle
 and is bounded by one; its direction is the thrust direction.
@@ -24,7 +36,7 @@ by the propagated chief.
 Use this representation when the optimizer should choose both throttle and
 direction freely.
 
-## Prescribed Direction
+## Prescribed direction
 
 Fixed control removes direction from the decision vector and leaves only
 scalar throttle:
@@ -44,7 +56,7 @@ always_in_track = ThrustControl.fixed(
 Input vectors are normalized. A fixed inertial direction remains constant in
 inertial space. A fixed RIC direction follows the local orbital frame.
 
-## Euler-Angle Kinematics
+## Euler-angle kinematics
 
 Euler control adds yaw, pitch, and roll states. It uses a 3-2-1 convention
 relative to the selected frame, and the body +X axis is the thrust direction.
@@ -75,7 +87,7 @@ axis independently. Internally, Octavian normalizes the optimizer variables
 for conditioning; returned histories are always in physical radians per
 second.
 
-## Attach Control To A Phase
+## Attach control to a phase
 
 ```python
 from octavian import Phase
@@ -93,7 +105,7 @@ burn = Phase(
 The same declarations work for ordinary inertial dynamics and exact
 `Dynamics.relative(..., propagation_mode="coupled_eci")` deputy burns.
 
-## Continuous Burn-Coast-Burn Attitude
+## Continuous burn-coast-burn attitude
 
 In a powered chain, a kinematic attitude can continue through an intermediate
 coast:
@@ -126,7 +138,7 @@ boundaries. Every phase from the first through the last powered phase must use
 the same Euler reference frame. Set `thrust_control` explicitly on a later
 phase only when changing another compatible setting such as its angle bounds.
 
-## Read The Result
+## Read control and attitude histories {#read-the-result}
 
 ```python
 solution = mission.solve()
@@ -147,15 +159,17 @@ For powered Euler phases, `phase_control_trajectories` contains
 powered phase for reproducible output.
 
 See
-`examples/composable/earth_centered/12_thrust_frames_and_attitude.py`
+[12 thrust frames and attitude](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/12_thrust_frames_and_attitude.py)
 for a complete executable mission.
 
 ## Low-thrust Q-law guesses and firing plots
 
-Use a Q-law guess when an inertial low-thrust transfer changes the orbit's
+Use a [Q-law guess](../api.md#octavian.guesses.low_thrust_qlaw) when an inertial low-thrust transfer changes the orbit's
 size, eccentricity vector, or plane:
 
 ```python
+from octavian import guesses
+
 initial_guess = guesses.low_thrust_qlaw(throttle=0.85, plane_tol_deg=0.05)
 ```
 
@@ -354,7 +368,7 @@ Inspect `result.info["powered_phases"]` for per-phase `equivalent_dv_mps`
 and `propellant_used_kg`. The method `result.total_dv_mps()` always counts
 discrete maneuvers only.
 
-Use `solution.validate_dynamics(max_step_s=10)` to reintegrate each solved
+Use [`solution.validate_dynamics(max_step_s=10)`](../api.md#octavian.results.solution.Solution.validate_dynamics) to reintegrate each solved
 phase's compiled ODE under its control interpolant with independent RK4. The
 result reports native endpoint state errors. Supply component-wise
 `state_tolerances` in native units to get a pass/fail check. Each phase starts
@@ -411,7 +425,7 @@ for throttle. Explicit coast phases have zero thrust. These plots show the
 sampled/interpolated solved control, not an independently validated switching
 schedule.
 
-See `examples/composable/earth_centered/11b_low_thrust_plane_change.py` for a
+See [11b low thrust plane change](https://github.com/GHevia/octavian/blob/dev/examples/composable/earth_centered/11b_low_thrust_plane_change.py) for a
 100 mN, 23 kg small-satellite orbit raise from 7,000 to 7,200 km with a
 two-degree inclination change, reference orbits, and both throttle and firing
 views. Semi-major axis, circularity, and inclination are equality targets, while arrival

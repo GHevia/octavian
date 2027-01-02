@@ -1,21 +1,23 @@
-# Designing In The Cislunar Regime
+# Designing in the cislunar regime
 
-The cislunar examples form one continuous design progression:
+Begin with [CR3BP coordinates and units](../tutorials/cislunar-cr3bp.md).
+Then correct a periodic orbit and use it for a transfer, an ephemeris
+comparison or a family study. Each example number links to its script.
 
-| Step | Design model | Purpose |
+| Example | Design model | Purpose |
 | --- | --- | --- |
-| 27 | Dimensional CR3BP | Learn the system, propagation, transforms, invariant, and plotting. |
-| 28 | Canonical CR3BP inside ASSET | Correct a planar L1 Lyapunov orbit with direct front/back periodicity. |
-| 29 | Dimensional CR3BP inside ASSET | Coast on L1, transfer impulsively, insert at L2, and coast on L2. |
-| 30 | Earth-centered ephemeris perturbation model | Re-target the nominal CR3BP endpoints under J2, Sun/Moon gravity, and SRP. |
-| 31 | Canonical CR3BP target | Select a different L1 family member by Jacobi constant instead of initial x. |
-| 32 | Canonical CR3BP continuation | Trace neighboring L1 family members while retaining the family and phase conditions. |
+| [29](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/29_earth_moon_cr3bp.py) | Dimensional CR3BP | Learn the system, propagation, transforms, invariant, and plotting. |
+| [30](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/30_canonical_periodic_orbit.py) | Canonical CR3BP inside ASSET | Correct a planar L1 Lyapunov orbit with direct front/back periodicity. |
+| [31](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/31_periodic_orbit_transfer.py) | Dimensional CR3BP inside ASSET | Coast on L1, transfer impulsively, insert at L2, and coast on L2. |
+| [32](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/32_high_fidelity_recapture.py) | Earth-centered ephemeris perturbation model | Re-target the nominal CR3BP endpoints under J2, Sun/Moon gravity, and SRP. |
+| [33](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/33_jacobi_targeted_periodic_orbit.py) | Canonical CR3BP target | Select a different L1 family member by Jacobi constant instead of initial x. |
+| [34](https://github.com/GHevia/octavian/blob/dev/examples/composable/cislunar/34_jacobi_targeted_periodic_orbit_family.py) | Canonical CR3BP continuation | Trace neighboring L1 family members while retaining the family and phase conditions. |
 
 This separation is intentional. Canonical CR3BP units make orbit families
 easy to compare with published initial conditions; SI units keep Octavian's
 mission, spacecraft, maneuver, and ephemeris interfaces consistent.
 
-## Units At The Solver Boundary
+## Units at the solver boundary
 
 Let one distance unit be the primary-secondary separation and one time unit be
 the inverse system mean motion. A canonical state is converted explicitly:
@@ -46,7 +48,7 @@ Its phase states and returned trajectory are in DU and VU, and its
 with the shared `Phase` API. This is an actual canonical solve, not an SI solve
 whose inputs and outputs are merely converted.
 
-## Correct A Periodic Orbit
+## Correct a periodic orbit
 
 Example 30 starts from a published-style canonical L1 seed. Its essential
 ASSET declarations are:
@@ -78,7 +80,7 @@ constraints.periodic_state(("x", "y", "vx", "vy"))
 That is useful for a planar formulation when out-of-plane components are
 separately fixed.
 
-## Select The Orbit By Jacobi Constant
+## Select the orbit by Jacobi constant
 
 Example 33 replaces example 30's fixed initial x coordinate with a target
 invariant:
@@ -112,7 +114,7 @@ phase condition, and restricts the next period to a narrow neighborhood of the
 last one. Those three continuation choices prevent a locally successful solve
 from jumping to another periodic family or an integer multiple of the orbit.
 
-## Transfer Between Periodic Orbits
+## Transfer between periodic orbits
 
 Example 31 expresses the trajectory architecture directly as three ASSET
 phases:
@@ -136,10 +138,11 @@ production work, replace the family seeds, add geometric path constraints,
 or introduce intermediate coast/transfer phases using the same `previous`
 and `link` pattern.
 
-## Hand Off To A Perturbed Model
+## Hand off to a perturbed model
 
-Example 32 demonstrates a model transition without pretending the circular
-model and ephemeris model are the same system:
+Example 32 uses a circular-model trajectory to initialize a second solve
+with time-dependent ephemerides. The steps below show where the reference
+frame changes.
 
 1. Propagate one nominal L1 orbit in the CR3BP synodic frame.
 2. Sample the BSP Moon throughout the arc and embed the canonical solution in
@@ -157,7 +160,7 @@ design needs a precisely defined epoch-to-epoch boundary map, often with
 additional targeting variables; Octavian does not silently substitute that
 problem.
 
-## Current Model Boundaries
+## Current model boundaries
 
 - CR3BP composable phases are ballistic and use a rotating barycentric frame.
 - Impulsive links between compatible CR3BP phases are supported.
@@ -171,10 +174,9 @@ problem.
 - Two-body osculating-element constraints are not meaningful as direct
   rotating-frame CR3BP constraints; use Cartesian synodic components.
 
-These boundaries are surfaced in the examples so a design script fails
-clearly instead of appearing to provide a fidelity it does not have.
+Check the frame and force model before interpreting a boundary correction.
 
-## Run The Progression
+## Run the progression
 
 ```bash
 python examples/composable/cislunar/29_earth_moon_cr3bp.py

@@ -28,7 +28,7 @@ constraints_for_phase = [
 
 ## Reproduce locally
 
-Follow the [ASSET environment setup](../tutorials/getting-started.md).
+Follow the [ASSET environment setup](../tutorials/getting-started.md#developer-and-contributor-installation).
 From the repository root run
 
 ```bash

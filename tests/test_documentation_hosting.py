@@ -125,3 +125,83 @@ def test_plot_renderers_accept_feasibility_without_optimality(kind, monkeypatch)
     solution.ok = False
     with pytest.raises(RuntimeError, match="infeasible"):
         render(env, "test.html")
+
+
+def test_gallery_matches_the_asset_manifest():
+    from tools.website_plots import EXAMPLES
+
+    docs = ROOT / "docs"
+    cards = (docs / "overrides/cards.html").read_text(encoding="utf-8")
+    manifest = (docs / "publishing.md").read_text(encoding="utf-8")
+    assert set(re.findall(r"^    \('([a-z]+)',", cards, re.M)) == set(EXAMPLES)
+    for key, (script, filename) in EXAMPLES.items():
+        assert (docs / "assets/plots" / filename).is_file()
+        assert script in manifest and filename in manifest and f"{key}.svg" in manifest
+
+
+def test_published_plot_uses_local_runtime(tmp_path):
+    from types import SimpleNamespace
+
+    from tools.website_plots import on_post_build
+
+    plots = tmp_path / "assets/plots"
+    plots.mkdir(parents=True)
+    plot = plots / "gravity.html"
+    plot.write_text(
+        '<head></head><body><script src="https://cdn.plot.ly/plotly-4.min.js"></script></body>',
+        encoding="utf-8",
+    )
+    config = SimpleNamespace(site_dir=tmp_path)
+    on_post_build(config)
+    content = plot.read_text(encoding="utf-8")
+    assert "cdn.plot.ly" not in content
+    assert "../plotly.min.js" in content and "../plot-layout.js" in content
+    assert (plots.parent / "plotly.min.js").is_file()
+    on_post_build(config)
+    assert plot.read_text(encoding="utf-8") == content
+
+
+def test_api_navigation_and_downloadable_tutorial(tmp_path):
+    """Check the rendered destinations the API finder and first-run guide use."""
+    import inspect
+    import json
+    import subprocess
+    import sys
+
+    import octavian
+
+    pytest.importorskip("mkdocs")
+    subprocess.run(
+        [sys.executable, "-m", "mkdocs", "build", "--strict", "--site-dir", str(tmp_path)],
+        cwd=ROOT,
+        check=True,
+    )
+    reference = (tmp_path / "api/index.html").read_text(encoding="utf-8")
+    assert 'id="api-query"' in reference and "assets/api-search.js" in reference
+    # Every public class and function, including aliases, needs a real
+    # destination even when mkdocstrings uses a re-exporting module.
+    metadata = re.search(r'id="api-exports" type="application/json">(.*?)</script>', reference)
+    assert metadata
+    exports = json.loads(metadata[1])
+    for name in octavian.__all__:
+        obj = getattr(octavian, name)
+        if inspect.isroutine(obj) or inspect.isclass(obj):
+            assert name in exports.values(), name
+    assert exports["octavian.quick.state"] == "state"
+    assert exports["octavian.solvers.preconfigured.solve"] == "solve"
+    assert exports["octavian.study.grid"] == "study_grid"
+    index = json.loads((tmp_path / "search/search_index.json").read_text(encoding="utf-8"))
+    locations = {item["location"] for item in index["docs"]}
+    for symbol in (*exports, "octavian.phase", "octavian.mission.Mission.solve"):
+        assert f'id="{symbol}" class="doc doc-heading"' in reference
+        assert f"api/#{symbol}" in locations
+    assert 'href="#octavian.phase.Phase"' in reference
+
+    guide = (tmp_path / "tutorials/getting-started/index.html").read_text(encoding="utf-8")
+    assert "assets/first_transfer.py" in guide and "first_transfer.html" in guide
+    script = tmp_path / "assets/first_transfer.py"
+    assert script.read_bytes() == (ROOT / "docs/assets/first_transfer.py").read_bytes()
+
+    validation = (tmp_path / "validation/index.html").read_text(encoding="utf-8")
+    assert 'id="cross-tool-comparisons"' in validation
+    assert 'href="../tutorials/spherical-harmonics/#recorded-six-hour-egm2008-result"' in validation

@@ -201,4 +201,4 @@ Maintainer steps are documented in
 
 For published Earth spherical harmonics, `SphericalHarmonics.earth()` loads
 NGA EGM2008 through 200×200 offline, using the default compiled backend.
-See [Earth gravity and independent Actium/Orekit validation](https://octavianastro.org/tutorials/spherical-harmonics/).
+See [Earth gravity](https://octavianastro.org/tutorials/spherical-harmonics/) and [propagation validation against Orekit](https://octavianastro.org/validation/#cross-tool-comparisons).

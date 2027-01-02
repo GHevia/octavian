@@ -1,19 +1,34 @@
-# Analysis Propagation
+# Analysis propagation
 
-Optimization missions are built with `Mission` and `Phase`. For propagation
-and initial-condition studies that do not need a solve, start with the
-`octavian.propagate` namespace:
+If you know the initial state and want to see where the spacecraft goes,
+choose a model and a sequence of output times. [`octavian.propagate`](../api.md#octavian.propagate)
+returns the state history without running an optimizer. Use a
+[mission](mission-patterns.md) when you want the solver to choose maneuvers
+or flight times.
 
-```python
-from octavian import propagate
-```
+See the [gravity comparison](../examples/gravity.md) and [formation drift](../examples/drift.md)
+for two ways to interpret the resulting histories. The
+[comparisons with Orekit](../validation.md#cross-tool-comparisons)
+show how closely the propagators agree when they use the same force model.
 
-It collects the package's analysis propagators without hiding which physical
-model is selected.
+## Available models
 
-## Inertial Propagation With Optional Perturbations
+| Call | Model | Return |
+| --- | --- | --- |
+| [`propagate.inertial`](../api.md#octavian.propagate.inertial) | Cartesian RK4 with optional harmonics or J2, third-body gravity, drag, and SRP | `[r, v, time]` array |
+| [`propagate.mean_elements`](../api.md#octavian.propagate.mean_elements) | First-order secular J2 with paired short-period reconstruction | `MeanElementHistory` |
+| [`propagate.two_body`](../api.md#octavian.propagate.two_body) | Elliptic point-mass inertial motion | `[r, v, time]` array |
+| [`propagate.cwh`](../api.md#octavian.propagate.cwh) | Linear circular-chief CWH | `[RIC state, time]` array |
+| [`propagate.nonlinear_ric`](../api.md#octavian.propagate.nonlinear_ric) | Exact circular-chief RIC before linearization | `[RIC state, time]` array |
+| [`propagate.relative`](../api.md#octavian.propagate.relative) | Coupled chief/deputy absolute states | `RelativePropagationResult` |
+| [`propagate.relative_elements`](../api.md#octavian.propagate.relative_elements) | D'Amico or classical relative elements | `RelativeElementPropagationResult` |
+| [`propagate.cr3bp`](../api.md#octavian.propagate.cr3bp) | Dimensional or canonical synodic CR3BP | `[state, time]` array |
 
-`propagate.inertial` is the Earth-centered counterpart to `propagate.cr3bp`:
+Every ordinary state-history array has seven columns, with time last. Relative result objects also retain the related histories for the same times.
+
+## Inertial propagation with optional perturbations
+
+[`propagate.inertial`](../api.md#octavian.propagate.inertial) is the Earth-centered counterpart to `propagate.cr3bp`:
 it takes a Cartesian initial state and output times and returns `[r, v, t]`
 rows in SI units. It integrates Cartesian equations directly, including for
 circular and equatorial states. No solver or mission is needed.
@@ -49,24 +64,7 @@ Pass the history directly as `reference_trajectories=[{"name": "Reference",
 nominal Keplerian period is a useful display span; perturbed orbits need not
 close after that time. See the [reference plotting guide](output-files.md#reference-trajectories).
 
-## Available Models
-
-| Call | Model | Return |
-| --- | --- | --- |
-| `propagate.inertial(...)` | Cartesian RK4 with optional harmonics or J2, third-body gravity, drag, and SRP | `[r, v, time]` array |
-| `propagate.mean_elements(...)` | First-order secular J2 with paired short-period reconstruction | `MeanElementHistory` |
-| `propagate.two_body(...)` | Elliptic point-mass inertial motion | `[r, v, time]` array |
-| `propagate.cwh(...)` | Linear circular-chief CWH | `[RIC state, time]` array |
-| `propagate.nonlinear_ric(...)` | Exact circular-chief RIC before linearization | `[RIC state, time]` array |
-| `propagate.relative(...)` | Coupled chief/deputy absolute states | `RelativePropagationResult` |
-| `propagate.relative_elements(...)` | D'Amico or classical relative elements | `RelativeElementPropagationResult` |
-| `propagate.cr3bp(...)` | Dimensional or canonical synodic CR3BP | `[state, time]` array |
-
-Every ordinary state-history array has seven columns, with time last. The
-relative result objects keep multiple useful views together instead of
-discarding information.
-
-## Mean Elements And Short-Period Reconstruction
+## Mean elements and short-period reconstruction
 
 For a long unpowered arc, use `propagate.mean_elements` to study how J2
 rotates the orbit over time. Use `history.to_osculating()` when you need
@@ -188,7 +186,7 @@ for the rate equations and reconstruction.
 compares both models from the same Cartesian state and plots element
 oscillations and accumulated position error over two days.
 
-## Inertial And Reduced Relative Histories
+## Inertial and reduced relative histories
 
 ```python
 import numpy as np
@@ -215,7 +213,7 @@ CWH is deliberately named in the call. Use `nonlinear_ric` when the full
 circular-chief relative equations are needed, or `relative` to propagate an
 arbitrary chief and deputy as absolute Cartesian states.
 
-## Coupled Relative Propagation
+## Coupled relative propagation
 
 ```python
 relative_initial = state(
@@ -238,7 +236,7 @@ The same call accepts Moon/Sun gravity, drag, and SRP. Supply
 `chief_spacecraft` and `deputy_spacecraft` for differential cannonball forces,
 and `initial_epoch` whenever an ephemeris is required.
 
-## Relative Elements Without Duplicate Propagation
+## Relative elements without duplicate propagation
 
 `relative_elements` returns both representations from one coupled numerical
 history:
@@ -278,21 +276,19 @@ history = propagate.cr3bp(
 )
 ```
 
-The `dimensional` flag applies to both state and time. See the Cislunar CR3BP
-tutorial for conversions, Jacobi diagnostics, and composable optimization.
+The `dimensional` flag applies to both state and time. See the [cislunar tutorial](cislunar-cr3bp.md) for conversions, Jacobi diagnostics, and composable optimization.
 
-## Specialized Functions Remain Available
+## Domain-specific imports {#specialized-functions-remain-available}
 
-The umbrella namespace is additive. Existing imports such as
+You can also import
 `octavian.relative.propagate_cwh`,
 `octavian.relative.propagate_relative_numerical`, and
-`octavian.cislunar.propagate_cr3bp` remain supported for code that benefits
-from the domain-specific module layout.
+`octavian.cislunar.propagate_cr3bp` directly from their scientific modules.
 
 The complete executable overview is
-`examples/quick/08_propagation_models.py`.
+[08 propagation models](https://github.com/GHevia/octavian/blob/dev/examples/quick/08_propagation_models.py).
 
-## Native Two-Body Integration
+## Native two-body integration
 
 For adaptive numerical point-mass propagation, `TwoBodyECI` defaults to
 ASSET's specialized C++ Kepler ODE and integrator. Its entire integration
@@ -314,8 +310,8 @@ history = integrator.integrate_dense(
 Rows contain `[r, v, time]` in SI units. Pass `backend="expression"` to
 compare against the generic ASSET expression integrator. Both are compiled;
 the specialized backend also specializes the integration loop for Kepler
-dynamics. Existing phase creation and variable groups remain available.
-`propagate.two_body` already uses ASSET's analytical C++ Cartesian Kepler
+dynamics. Both support phase creation and variable groups.
+`propagate.two_body` uses ASSET's analytical C++ Cartesian Kepler
 propagation when ASSET is installed; it is useful for direct evaluation at
 arbitrary times. The numerical integrator above is a separate option.
 

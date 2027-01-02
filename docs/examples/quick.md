@@ -1,19 +1,21 @@
-# Quick API Examples
+# Quick API examples
 
 The quick examples use high-level builders for common inertial and relative
 impulsive workflows. They are the best starting point when you want a compact
 mission script and do not need to manage every phase yourself.
 
-The files are deliberately flat scripts rather than importable application
-modules. Read them from constants to states to mission to solution, then copy
-one and edit it as a Python configuration file.
+Start with the [Hohmann example](hohmann.md) for an inertial transfer
+or a [relative hop](#06-relative-hop) for a deputy moving around a chief.
+Run commands from a [developer checkout](../tutorials/getting-started.md#developer-and-contributor-installation).
+Read each script from the initial states through the mission and solution.
+Copy a script to try different states or bounds.
 
 Quick examples 01–04 propagate departure and target states into full reference
 orbits with `propagate.inertial`. Each writes an XY PNG alongside its HTML
 using the same basename. Example 04 uses the winning case's target state,
 so its reference matches the selected solution.
 
-## Shared Quick API Terms
+## Shared quick API terms
 
 | Setting | What it controls |
 | --- | --- |
@@ -31,9 +33,9 @@ Relative quick builders use RIC boundary states. They accept a chief ECI state,
 one or more relative targets, exact or CWH dynamics, optional perturbations,
 and duration bounds for every coast and transfer.
 
-## 01: Hohmann Transfer Between Circular Orbits
+## 01: Hohmann transfer between circular orbits
 
-Path: `examples/quick/01_two_impulse_free_time.py`
+[01_two_impulse_free_time.py](https://github.com/GHevia/octavian/blob/dev/examples/quick/01_two_impulse_free_time.py)
 
 Run:
 
@@ -67,9 +69,9 @@ Expected output:
 
 [Inspect the solved Hohmann transfer and its reference orbits](hohmann.md).
 
-## 02: Precoast Plus Circular-Orbit Transfer
+## 02: Precoast plus circular-orbit transfer
 
-Path: `examples/quick/02_two_impulse_precoast_impulsive_link.py`
+[02_two_impulse_precoast_impulsive_link.py](https://github.com/GHevia/octavian/blob/dev/examples/quick/02_two_impulse_precoast_impulsive_link.py)
 
 Run:
 
@@ -99,11 +101,9 @@ Expected output:
 - Printed solution summary.
 - `traj_quick_precoast_circular_transfer.html`.
 
-Screenshot placeholder: `docs/assets/screenshots/quick-02-precoast-circular-transfer.png`.
+## 03: Delta-v versus time trade
 
-## 03: Delta-v Versus Time Trade
-
-Path: `examples/quick/03_time_tradeoff.py`
+[03_time_tradeoff.py](https://github.com/GHevia/octavian/blob/dev/examples/quick/03_time_tradeoff.py)
 
 Run:
 
@@ -133,14 +133,9 @@ Expected output:
 - `traj_quick_time_tradeoff_dv_only.html`.
 - `traj_quick_time_tradeoff_dv_plus_time.html`.
 
-Screenshot placeholders:
+## 04: Batch target-radius sweep
 
-- `docs/assets/screenshots/quick-03-dv-only.png`.
-- `docs/assets/screenshots/quick-03-dv-plus-time.png`.
-
-## 04: Batch Target-Radius Sweep
-
-Path: `examples/quick/04_batch_targets.py`
+[04_batch_targets.py](https://github.com/GHevia/octavian/blob/dev/examples/quick/04_batch_targets.py)
 
 Run:
 
@@ -179,11 +174,9 @@ time limit to manufacture a seed. A zero pre-coast lower bound is also valid;
 seeding uses the solver's positive minimum pre-coast duration (0.0001 s by
 default) so the initial phase has strictly increasing sample times.
 
-Screenshot placeholder: `docs/assets/screenshots/quick-04-batch-best.png`.
+## 05: Idealized Sun-centered transfer
 
-## 05: Idealized Sun-Centered Transfer
-
-Path: `examples/quick/05_sun_centered_transfer.py`
+[05_sun_centered_transfer.py](https://github.com/GHevia/octavian/blob/dev/examples/quick/05_sun_centered_transfer.py)
 
 Run:
 
@@ -201,9 +194,9 @@ The endpoints are synthetic circular heliocentric states. This example does not
 yet use planetary ephemerides or patch planet-centered departure and arrival
 arcs.
 
-## 06: Relative Hop
+## 06: Relative hop
 
-Path: `examples/quick/06_relative_hop.py`
+[06_relative_hop.py](https://github.com/GHevia/octavian/blob/dev/examples/quick/06_relative_hop.py)
 
 Run:
 
@@ -228,9 +221,9 @@ Expected outputs:
 - `traj_quick_relative_hop.html`.
 - `diagnostics_quick_relative_hop.html`.
 
-## 07: Chained Relative Transfers
+## 07: Chained relative transfers
 
-Path: `examples/quick/07_relative_transfer_chain.py`
+[07_relative_transfer_chain.py](https://github.com/GHevia/octavian/blob/dev/examples/quick/07_relative_transfer_chain.py)
 
 Run:
 
@@ -255,10 +248,23 @@ Expected outputs:
 - `traj_quick_relative_transfer_chain.html`.
 - `diagnostics_quick_relative_transfer_chain.html`.
 
-## When to Leave the Quick API
+## 08: Propagation models
 
-Use the composable API when the mission needs explicit phase boundaries,
-continuous links, finite burns, path constraints, native relative-element
+[Compare the propagation functions](https://github.com/GHevia/octavian/blob/dev/examples/quick/08_propagation_models.py)
+using the same chief orbit and several relative state representations.
+The script also propagates the Earth–Moon L4 equilibrium in canonical units.
+
+```bash
+python examples/quick/08_propagation_models.py
+```
+
+Compare the printed deputy offsets after 300 seconds with the
+[assumptions for each model](../tutorials/propagation.md#available-models).
+
+## When to leave the quick API
+
+Use the [composable API](composable.md) when the mission needs explicit phase boundaries,
+continuous links, finite burns, per-phase path constraints, native relative-element
 targeting, an arbitrary burn topology, or custom per-phase behavior. The
 relative quick builders already support J2, Sun, and Moon perturbations through
 exact coupled propagation.
